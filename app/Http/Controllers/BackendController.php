@@ -4,14 +4,14 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
-class Demo1Controller extends Controller
+class BackendController extends Controller
 {
     public function index()
     {
-        return view('pages.demo1.index', [
-            'pageTitle' => 'Demo 1 - Sidebar Layout',
+        return view('pages.backend.index', [
+            'pageTitle' => 'Backend - Sidebar Layout',
             'pageDescription' => 'Central Hub for Personal Customization',
-            'currentDemo' => 'demo1',
+            'currentDemo' => 'Backend',
         ]);
     }
 }

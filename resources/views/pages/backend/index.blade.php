@@ -1,9 +1,9 @@
-@extends('layouts.demo1.base')
+@extends('layouts.backend.base')
 @section('content')
-    @include('pages.demo1.content')
+    @include('pages.backend.content')
 @endsection
-<x-demo1.navigation-menu>
-</x-demo1.navigation-menu>
+<x-backend.navigation-menu>
+</x-backend.navigation-menu>
 <x-shared.theme-mode>
 </x-shared.theme-mode>
 

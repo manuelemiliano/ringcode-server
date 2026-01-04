@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="en">
 <head>
-    @include('layouts.demo1.partials.head')
-    @stack('demo1_css')
+    @include('layouts.backend.partials.head')
+    @stack('backend_css')
 </head>
 <body class="antialiased flex h-full text-base text-foreground bg-background demo1 kt-sidebar-fixed kt-header-fixed">
 <!-- Theme Mode -->
@@ -36,12 +36,12 @@
 <!-- Main -->
 <div class="flex grow">
     <!-- Sidebar -->
-    @include('layouts.demo1.partials.sidebar')
+    @include('layouts.backend.partials.sidebar')
     <!-- End of Sidebar -->
     <!-- Wrapper -->
     <div class="kt-wrapper flex grow flex-col">
         <!-- Header -->
-        @include('layouts.demo1.partials.header')
+        @include('layouts.backend.partials.header')
         <!-- End of Header -->
         <!-- Content -->
         <main class="grow pt-5" id="content" role="content">
@@ -49,7 +49,7 @@
         </main>
         <!-- End of Content -->
         <!-- Footer -->
-        @include('layouts.demo1.partials.footer')
+        @include('layouts.backend.partials.footer')
         <!-- End of Footer -->
     </div>
     <!-- End of Wrapper -->
@@ -58,10 +58,10 @@
 @yield('modales')
 <!-- End of Page -->
 <!-- Scripts -->
-@include('layouts.demo1.partials.scripts')
-<script src="assets/js/layouts/demo1.js">
+@include('layouts.backend.partials.scripts')
+<script src="assets/js/layouts/backend.js">
 </script>
-@stack('demo1_js')
+@stack('backend_js')
 <!-- End of Scripts -->
 </body>
 </html>
