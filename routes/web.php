@@ -2,15 +2,17 @@
 // routes/web.php
 
 use App\Http\Controllers\{
-    BackendController
+    DashboardsController,
+    ProfileController
 };
 use Illuminate\Support\Facades\Route;
 
-// Redirect root to demo1
-Route::get('/', function () {
-    return redirect('/backend');
-});
+// Redirect root to dashboard
+Route::get('/', function () { return redirect('/dashboards'); });
 
-// Demo routes
-Route::get('/backend', [BackendController::class, 'index'])->name('backend.index');
-Route::get('/dashboards/darksidebar', [BackendController::class, 'darksidebar'])->name('backend.darksidebar');
+// Dashboard routes
+Route::get('/dashboards', [DashboardsController::class, 'index'])->name('dashboards.index');
+Route::get('/dashboards/darksidebar', [DashboardsController::class, 'darksidebar'])->name('dashboards.darksidebar');
+
+// Profiles routes
+Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');

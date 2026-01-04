@@ -1,6 +1,6 @@
 @extends('layouts.backend.base')
 @section('content')
-    @include('pages.dashboards.content')
+    @include('pages.dashboards.content.index')
 @endsection
 <x-backend.navigation-menu>
 </x-backend.navigation-menu>
