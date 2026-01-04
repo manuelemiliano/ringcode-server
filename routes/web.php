@@ -13,3 +13,4 @@ Route::get('/', function () {
 
 // Demo routes
 Route::get('/backend', [BackendController::class, 'index'])->name('backend.index');
+Route::get('/dashboards/darksidebar', [BackendController::class, 'darksidebar'])->name('backend.darksidebar');
