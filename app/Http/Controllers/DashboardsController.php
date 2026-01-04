@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 
 class DashboardsController extends Controller
 {
-    public function index(){ return view('pages.dashboards.index'); }
-    public function darksidebar(){ return view('pages.dashboards.darksidebar'); }
+    public function index(){ return view('pages.dashboards.index', [
+            'pageTitle' => 'Algo'
+        ]); }
+    public function darksidebar(){ return view('pages.dashboards.index'); }
 }

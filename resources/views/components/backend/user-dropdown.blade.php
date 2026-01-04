@@ -1,3 +1,3 @@
 <div>
-    <!-- You must be the change you wish to see in the world. - Mahatma Gandhi -->
+    <!-- Live as if you were to die tomorrow. Learn as if you were to live forever. - Mahatma Gandhi -->
 </div>

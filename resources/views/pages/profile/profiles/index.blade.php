@@ -2,7 +2,7 @@
 @section('content')
     @include('pages.profile.profiles.content.index')
 @endsection
-<x-backend.navigation-menu>
+<x-backend.navigation-menu :active="$currentRoute">
 </x-backend.navigation-menu>
 <x-shared.theme-mode>
 </x-shared.theme-mode>

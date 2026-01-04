@@ -1,3 +1,3 @@
 <div>
-    <!-- Simplicity is the essence of happiness. - Cedric Bledsoe -->
+    <!-- People find pleasure in different ways. I find it in keeping my mind clear. - Marcus Aurelius -->
 </div>
