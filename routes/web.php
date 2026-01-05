@@ -6,6 +6,9 @@ use App\Http\Controllers\{
     ProfileController,
     ProjectsController,
     AccountController,
+    BillingController,
+    MembersController,
+    SecurityController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -58,3 +61,30 @@ Route::get('/account/apikeys', [AccountController::class, 'apikeys'])->name('acc
 Route::get('/account/appearance', [AccountController::class, 'appearance'])->name('account.appearance');
 Route::get('/account/invite', [AccountController::class, 'invite'])->name('account.invite');
 Route::get('/account/activity', [AccountController::class, 'activity'])->name('account.activity');
+
+//BillingController
+Route::get('/billing', [BillingController::class, 'basic'])->name('billing.basic');
+Route::get('/billing/enterprise', [BillingController::class, 'enterprise'])->name('billing.enterprise');
+Route::get('/billing/plans', [BillingController::class, 'plans'])->name('billing.plans');
+Route::get('/billing/history', [BillingController::class, 'history'])->name('billing.history');
+
+//SecurityController
+Route::get('/security', [SecurityController::class, 'index'])->name('security.index');
+Route::get('/security/overview', [SecurityController::class, 'overview'])->name('security.overview');
+Route::get('/security/ipaddresses', [SecurityController::class, 'ipaddresses'])->name('security.ipaddresses');
+Route::get('/security/privacy', [SecurityController::class, 'privacy'])->name('security.privacy');
+Route::get('/security/device', [SecurityController::class, 'device'])->name('security.device');
+Route::get('/security/backup', [SecurityController::class, 'backup'])->name('security.backup');
+Route::get('/security/sessions', [SecurityController::class, 'sessions'])->name('security.sessions');
+Route::get('/security/log', [SecurityController::class, 'log'])->name('security.log');
+
+//MembersController
+Route::get('/members/index', [MembersController::class, 'index'])->name('members.index');
+Route::get('/members/teams', [MembersController::class, 'teams'])->name('members.teams');
+Route::get('/members/teaminfo', [MembersController::class, 'teaminfo'])->name('members.teaminfo');
+Route::get('/members/membersstarter', [MembersController::class, 'membersstarter'])->name('members.membersstarter');
+Route::get('/members/teammembers', [MembersController::class, 'teammembers'])->name('members.teammembers');
+Route::get('/members/importmembers', [MembersController::class, 'importmembers'])->name('members.importmembers');
+Route::get('/members/roles', [MembersController::class, 'roles'])->name('members.roles');
+Route::get('/members/toggler', [MembersController::class, 'toggler'])->name('members.toggler');
+Route::get('/members/check', [MembersController::class, 'check'])->name('members.check');
