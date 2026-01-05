@@ -1,0 +1,1 @@
+@include('pages.authentication.classic.content.classicsignin')
