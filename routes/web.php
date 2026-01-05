@@ -5,6 +5,7 @@ use App\Http\Controllers\{
     DashboardsController,
     ProfileController,
     ProjectsController,
+    AccountController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -39,3 +40,21 @@ Route::get('/profile/activity', [ProfileController::class, 'activity'])->name('p
 Route::get('/profile/card', [ProfileController::class, 'card'])->name('profile.card');
 Route::get('/profile/list', [ProfileController::class, 'list'])->name('profile.list');
 Route::get('/profile/empty', [ProfileController::class, 'empty'])->name('profile.empty');
+
+
+//account
+Route::get('/account', [AccountController::class, 'index'])->name('account.index');
+Route::get('/account/user', [AccountController::class, 'user'])->name('account.user');
+Route::get('/account/company', [AccountController::class, 'company'])->name('account.company');
+Route::get('/account/sidebar', [AccountController::class, 'sidebar'])->name('account.sidebar');
+Route::get('/account/enterprise', [AccountController::class, 'enterprise'])->name('account.enterprise');
+Route::get('/account/plain', [AccountController::class, 'plain'])->name('account.plain');
+Route::get('/account/modal', [AccountController::class, 'modal'])->name('account.modal');
+
+//varios
+Route::get('/account/integrations', [AccountController::class, 'integrations'])->name('account.integrations');
+Route::get('/account/notifications', [AccountController::class, 'notifications'])->name('account.notifications');
+Route::get('/account/apikeys', [AccountController::class, 'apikeys'])->name('account.apikeys');
+Route::get('/account/appearance', [AccountController::class, 'appearance'])->name('account.appearance');
+Route::get('/account/invite', [AccountController::class, 'invite'])->name('account.invite');
+Route::get('/account/activity', [AccountController::class, 'activity'])->name('account.activity');
