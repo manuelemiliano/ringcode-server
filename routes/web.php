@@ -9,6 +9,7 @@ use App\Http\Controllers\{
     BillingController,
     MembersController,
     SecurityController,
+    NetworkController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -88,3 +89,19 @@ Route::get('/members/importmembers', [MembersController::class, 'importmembers']
 Route::get('/members/roles', [MembersController::class, 'roles'])->name('members.roles');
 Route::get('/members/toggler', [MembersController::class, 'toggler'])->name('members.toggler');
 Route::get('/members/check', [MembersController::class, 'check'])->name('members.check');
+
+//NetworkController
+Route::get('/network/index', [NetworkController::class, 'index'])->name('network.index');
+
+Route::get('/network/cardmini', [NetworkController::class, 'cardmini'])->name('network.cardmini');
+Route::get('/network/cardteam', [NetworkController::class, 'cardteam'])->name('network.cardteam');
+Route::get('/network/cardauthor', [NetworkController::class, 'cardauthor'])->name('network.cardauthor');
+Route::get('/network/cardnft', [NetworkController::class, 'cardnft'])->name('network.cardnft');
+Route::get('/network/cardsocial', [NetworkController::class, 'cardsocial'])->name('network.cardsocial');
+
+Route::get('/network/tableteam', [NetworkController::class, 'tableteam'])->name('network.tableteam');
+Route::get('/network/tableroster', [NetworkController::class, 'tableroster'])->name('network.tableroster');
+Route::get('/network/tablemarket', [NetworkController::class, 'tablemarket'])->name('network.tablemarket');
+Route::get('/network/tablesaas', [NetworkController::class, 'tablesaas'])->name('network.tablesaas');
+Route::get('/network/tablestore', [NetworkController::class, 'tablestore'])->name('network.tablestore');
+Route::get('/network/tablevisitors', [NetworkController::class, 'tablevisitors'])->name('network.tablevisitors');
