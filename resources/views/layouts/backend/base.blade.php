@@ -41,7 +41,17 @@
     <!-- Wrapper -->
     <div class="kt-wrapper flex grow flex-col">
         <!-- Header -->
-        @include('layouts.backend.partials.header')
+         <?php
+         if(str_starts_with($currentRoute, 'store')){
+            ?>
+            @include('layouts.backend.partials.headerstore')
+            <?php
+         }else{
+            ?>
+            @include('layouts.backend.partials.header')
+            <?php
+         }
+         ?>
         <!-- End of Header -->
         <!-- Content -->
         <main class="grow pt-5" id="content" role="content">
