@@ -7,25 +7,13 @@
         <span class="text-secondary-foreground">
          2025©
         </span>
-                <a class="text-secondary-foreground hover:text-primary" href="https://keenthemes.com">
-                    Keenthemes Inc.
+                <a class="text-secondary-foreground hover:text-primary" href="#">
+                    Framedev v.12
                 </a>
             </div>
             <nav class="flex order-1 md:order-2 gap-4 font-normal text-sm text-secondary-foreground">
-                <a class="hover:text-primary" href="https://keenthemes.com/metronic/tailwind/docs">
-                    Docs
-                </a>
-                <a class="hover:text-primary" href="https://1.envato.market/Vm7VRE">
-                    Purchase
-                </a>
-                <a class="hover:text-primary" href="https://keenthemes.com/metronic/tailwind/docs/getting-started/license">
-                    FAQ
-                </a>
-                <a class="hover:text-primary" href="https://devs.keenthemes.com">
-                    Support
-                </a>
-                <a class="hover:text-primary" href="https://keenthemes.com/metronic/tailwind/docs/getting-started/license">
-                    License
+                <a class="hover:text-primary" target="_blank" href="https://github.com/activemediacdmx/Framedev12">
+                    GitHub
                 </a>
             </nav>
         </div>

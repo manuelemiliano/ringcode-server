@@ -1,1 +1,0 @@
-@include('pages.authentication.classic.content.classic2fa')
