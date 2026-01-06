@@ -11,6 +11,7 @@ use App\Http\Controllers\{
     SecurityController,
     NetworkController,
     AuthenticationController,
+    StoreController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -108,13 +109,11 @@ Route::get('/network/tablestore', [NetworkController::class, 'tablestore'])->nam
 Route::get('/network/tablevisitors', [NetworkController::class, 'tablevisitors'])->name('network.tablevisitors');
 
 //AuthenticationController
-/*
-touch {deactivated.blade.php,error404.blade.php,welcome.blade.php,error500.blade.php,brand2fa.blade.php,brandcheck.blade.php,brandsignin.blade.php,brandsignup.blade.php,brandresetenter.blade.php,brandresetcheck.blade.php,brandresetchange.blade.php,brandresetchanged.blade.php,classiccheck.blade.php,classic2fa.blade.php,classicsignin.blade.php,classicsignup.blade.php,classicresetchange.blade.php,classicresetcheck.blade.php,classicresetenter.blade.php,classicresetchanged.blade.php}
-*/
 Route::get('/authentication/deactivated', [AuthenticationController::class, 'deactivated'])->name('authentication.deactivated');
 Route::get('/authentication/error404', [AuthenticationController::class, 'error404'])->name('authentication.error404');
 Route::get('/authentication/welcome', [AuthenticationController::class, 'welcome'])->name('authentication.welcome');
 Route::get('/authentication/error500', [AuthenticationController::class, 'error500'])->name('authentication.error500');
+
 Route::get('/authentication/brand2fa', [AuthenticationController::class, 'brand2fa'])->name('authentication.brand2fa');
 Route::get('/authentication/brandcheck', [AuthenticationController::class, 'brandcheck'])->name('authentication.brandcheck');
 Route::get('/authentication/brandsignin', [AuthenticationController::class, 'brandsignin'])->name('authentication.brandsignin');
@@ -123,6 +122,7 @@ Route::get('/authentication/brandresetenter', [AuthenticationController::class, 
 Route::get('/authentication/brandresetcheck', [AuthenticationController::class, 'brandresetcheck'])->name('authentication.brandresetcheck');
 Route::get('/authentication/brandresetchange', [AuthenticationController::class, 'brandresetchange'])->name('authentication.brandresetchange');
 Route::get('/authentication/brandresetchanged', [AuthenticationController::class, 'brandresetchanged'])->name('authentication.brandresetchanged');
+
 Route::get('/authentication/classiccheck', [AuthenticationController::class, 'classiccheck'])->name('authentication.classiccheck');
 Route::get('/authentication/classic2fa', [AuthenticationController::class, 'classic2fa'])->name('authentication.classic2fa');
 Route::get('/authentication/classicsignin', [AuthenticationController::class, 'classicsignin'])->name('authentication.classicsignin');
@@ -131,3 +131,17 @@ Route::get('/authentication/classicresetchange', [AuthenticationController::clas
 Route::get('/authentication/classicresetcheck', [AuthenticationController::class, 'classicresetcheck'])->name('authentication.classicresetcheck');
 Route::get('/authentication/classicresetenter', [AuthenticationController::class, 'classicresetenter'])->name('authentication.classicresetenter');
 Route::get('/authentication/classicresetchanged', [AuthenticationController::class, 'classicresetchanged'])->name('authentication.classicresetchanged');
+
+//StoreController
+Route::get('/store/product', [StoreController::class, 'product'])->name('store.product');
+Route::get('/store/shopping', [StoreController::class, 'shopping'])->name('store.shopping');
+Route::get('/store/wishlist', [StoreController::class, 'wishlist'])->name('store.wishlist');
+Route::get('/store/home', [StoreController::class, 'home'])->name('store.home');
+Route::get('/store/orders', [StoreController::class, 'orders'])->name('store.orders');
+Route::get('/store/receipt', [StoreController::class, 'receipt'])->name('store.receipt');
+Route::get('/store/searchgrid', [StoreController::class, 'searchgrid'])->name('store.searchgrid');
+Route::get('/store/searchlist', [StoreController::class, 'searchlist'])->name('store.searchlist');
+Route::get('/store/checkoutplaced', [StoreController::class, 'checkoutplaced'])->name('store.checkoutplaced');
+Route::get('/store/checkoutsummary', [StoreController::class, 'checkoutsummary'])->name('store.checkoutsummary');
+Route::get('/store/checkoutpayment', [StoreController::class, 'checkoutpayment'])->name('store.checkoutpayment');
+Route::get('/store/checkoutshipping', [StoreController::class, 'checkoutshipping'])->name('store.checkoutshipping');
