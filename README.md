@@ -1,59 +1,124 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+1. Actualizar Sistema e Instalar Dependencias 
+sudo su
+apt-get update
+apt-get upgrade
+sudo apt install nginx
+sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+2. Instalar Composer 
+curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin --filename=composer
 
-## About Laravel
+3. clonar framedev
+sudo chown -R manuelaguado:manuelaguado /var/www
+cd /var/www/
+git clone https://github.com/activemediacdmx/Framedev12.git framedev12
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+4. Permisos
+sudo chown -R www-data:www-data /var/www/framedev12 
+cd /var/www/framedev12
+sudo chmod -R 755 /var/www/framedev12
+sudo chmod -R 775 /var/www/framedev12/storage
+sudo chmod -R 775 /var/www/framedev12/bootstrap/cache
+sudo usermod -aG www-data manuelaguado
+sudo chown -R manuelaguado:www-data /var/www/framedev12
+composer install
+cp .env.example .env
+sudo chmod 775 .env
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+5. Configurar Nginx 
+sudo nano /etc/nginx/sites-available/framedev
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+server {
+    listen 80;
+    server_name tu_dominio.com www.tu_dominio.com; # O la IP de tu servidor
+    root /var/www/framedev12/public;
 
-## Learning Laravel
+    index index.php index.html;
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock; # Verifica tu versión de PHP
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
 
-## Laravel Sponsors
+    location ~ /\.ht {
+        deny all;
+    }
+}
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+sudo ln -s /etc/nginx/sites-available/framedev /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl restart nginx
 
-### Premium Partners
+6. Instalar MariaDB
+sudo apt install mariadb-server mariadb-client
+sudo mysql_secure_installation
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+      Enter current password for root (enter for none): (root SO password)
+      Switch to unix_socket authentication [Y/n]: n
+      Change the root password? [Y/n]: Y
+      Remove anonymous users? [Y/n]: Y
+      Disallow root login remotely? [Y/n]: n 
+      Remove test database and access to it? [Y/n]: Y
+      Reload privilege tables now? [Y/n]: Y
 
-## Contributing
+7. Instalar Node
+sudo apt update && sudo apt upgrade -y
+sudo apt install nodejs
+sudo apt install npm
+node -v
+npm -v
+wget -q -O- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+. ~/.bashrc
+nvm --version
+nvm install node
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+8. Instalar dependencias adicionales
+npm install
 
-## Code of Conduct
+10. Configuracion de ambiente
+php artisan key:generate
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+11. crear base de datos y ejecutar:
+php artisan migrate
 
-## Security Vulnerabilities
+12. Configurar Vite para Asset Building
+// vitels.config.js
+import { defineConfig } from 'vite';
+import laravel from 'laravel-vite-plugin';
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+export default defineConfig({
+    plugins: [
+        laravel({
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.js'
+            ],
+            refresh: true,
+        }),
+    ],
+    build: {
+        rollupOptions: {
+            external: [
+                // Exclude Metronic assets from Vite bundling
+                /^\/assets\/.*/
+            ]
+        }
+    }
+});
 
-## License
+13. Construir assets para produccion
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+npm run build
+
+14. Optimize Laravel for production
+
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+composer install --optimize-autoloader --no-dev
