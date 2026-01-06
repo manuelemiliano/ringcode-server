@@ -1,19 +1,32 @@
-1. Actualizar Sistema e Instalar Dependencias 
+# Guía de Instalación y Configuración de Framedev12 en Servidor Ubuntu
+
+## 1. Actualizar el sistema e instalar dependencias
+
+```bash
 sudo su
 apt-get update
 apt-get upgrade
 sudo apt install nginx
 sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
+```
 
-2. Instalar Composer 
+## 2. Instalar Composer
+
+```bash
 curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin --filename=composer
+```
 
-3. clonar framedev
+## 3. Clonar el repositorio de Framedev
+
+```bash
 sudo chown -R manuelaguado:manuelaguado /var/www
 cd /var/www/
 git clone https://github.com/activemediacdmx/Framedev12.git framedev12
+```
 
-4. Permisos
+## 4. Configurar permisos
+
+```bash
 sudo chown -R www-data:www-data /var/www/framedev12 
 cd /var/www/framedev12
 sudo chmod -R 755 /var/www/framedev12
@@ -24,10 +37,19 @@ sudo chown -R manuelaguado:www-data /var/www/framedev12
 composer install
 cp .env.example .env
 sudo chmod 775 .env
+```
 
-5. Configurar Nginx 
+## 5. Configurar Nginx
+
+Crea el archivo de configuración del sitio:
+
+```bash
 sudo nano /etc/nginx/sites-available/framedev
+```
 
+Y agrega el siguiente contenido:
+
+```nginx
 server {
     listen 80;
     server_name tu_dominio.com www.tu_dominio.com; # O la IP de tu servidor
@@ -49,24 +71,38 @@ server {
         deny all;
     }
 }
+```
 
+Habilita el sitio y recarga Nginx:
+
+```bash
 sudo ln -s /etc/nginx/sites-available/framedev /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl restart nginx
+```
 
-6. Instalar MariaDB
+## 6. Instalar MariaDB
+
+```bash
 sudo apt install mariadb-server mariadb-client
 sudo mysql_secure_installation
+```
 
-      Enter current password for root (enter for none): (root SO password)
-      Switch to unix_socket authentication [Y/n]: n
-      Change the root password? [Y/n]: Y
-      Remove anonymous users? [Y/n]: Y
-      Disallow root login remotely? [Y/n]: n 
-      Remove test database and access to it? [Y/n]: Y
-      Reload privilege tables now? [Y/n]: Y
+Durante la ejecución de `mysql_secure_installation`, responde así:
 
-7. Instalar Node
+```
+Enter current password for root (enter for none): (presiona Enter si no hay contraseña)
+Switch to unix_socket authentication [Y/n]: n
+Change the root password? [Y/n]: Y
+Remove anonymous users? [Y/n]: Y
+Disallow root login remotely? [Y/n]: n 
+Remove test database and access to it? [Y/n]: Y
+Reload privilege tables now? [Y/n]: Y
+```
+
+## 7. Instalar Node.js y NVM
+
+```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install nodejs
 sudo apt install npm
@@ -76,18 +112,33 @@ wget -q -O- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bas
 . ~/.bashrc
 nvm --version
 nvm install node
+```
 
-8. Instalar dependencias adicionales
+## 8. Instalar dependencias de Node
+
+```bash
 npm install
+```
 
-10. Configuracion de ambiente
+## 10. Configuración del entorno de Laravel
+
+```bash
 php artisan key:generate
+```
 
-11. crear base de datos y ejecutar:
+## 11. Crear base de datos y ejecutar migraciones
+
+Primero crea la base de datos en MariaDB, luego ejecuta:
+
+```bash
 php artisan migrate
+```
 
-12. Configurar Vite para Asset Building
-// vitels.config.js
+## 12. Configurar Vite para Asset Building
+
+Crea o edita el archivo `vite.config.js`:
+
+```js
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 
@@ -110,15 +161,23 @@ export default defineConfig({
         }
     }
 });
+```
 
-13. Construir assets para produccion
+## 13. Construir assets para producción
 
+```bash
 npm run build
+```
 
-14. Optimize Laravel for production
+## 14. Optimizar Laravel para producción
 
+```bash
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-
 composer install --optimize-autoloader --no-dev
+```
+
+--- 
+
+> 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.
