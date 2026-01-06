@@ -65,7 +65,7 @@
     <!-- End of Wrapper -->
 </div>
 <!-- End of Main -->
-@yield('modales')
+@include('layouts.backend.modales')
 <!-- End of Page -->
 <!-- Scripts -->
 @include('layouts.backend.partials.scripts')
