@@ -202,6 +202,28 @@ REDIS_PASSWORD=null
 REDIS_PORT=6379
 ```
 
+## 17.  Configurar encolamiento  Redis + Laravel Horizon
+Abre tu archivo .env y edita/agrega estas líneas:
+
+```bash
+# 1. Cambiar el QUEUE_CONNECTION
+QUEUE_CONNECTION=redis
+php artisan horizon:install
+```
+
+## 18.  Publicar assets Laravel Horizon
+Ejecuta la migración (Horizon usa tablas internas de caché/redis, no crea tablas SQL nuevas, pero el comando migrate refresca el estado):
+
+```bash
+php artisan horizon:install
+php artisan migrate
+```
+
+## 19.  En desarrollo, en lugar de usar php artisan queue:work, ahora usarás:
+
+```bash
+php artisan horizon
+```
 
 --- 
 
