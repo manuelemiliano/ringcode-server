@@ -1,13 +1,3 @@
-<!--
-Product: Metronic is a toolkit of UI components built with Tailwind CSS for developing scalable web applications quickly and efficiently
-Version: v9.4.0
-Author: Keenthemes
-Contact: support@keenthemes.com
-Website: https://www.keenthemes.com
-Support: https://devs.keenthemes.com
-Follow: https://www.twitter.com/keenthemes
-License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
--->
 <!DOCTYPE html>
 <html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="en">
  <head><base href="../../../../">
@@ -81,7 +71,8 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
   <div class="grid lg:grid-cols-2 grow">
    <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
     <div class="kt-card max-w-[370px] w-full">
-     <form action="#" class="kt-card-content flex flex-col gap-5 p-10" id="sign_in_form" method="get">
+     <form action="{{ route('login.post') }}" method="POST" class="kt-card-content flex flex-col gap-5 p-10" id="sign_in_form">
+      @csrf <!-- Token de seguridad obligatorio -->
       <div class="text-center mb-2.5">
        <h3 class="text-lg font-medium text-mono leading-none mb-2.5">
         Sign in
@@ -115,12 +106,23 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
        <span class="border-t border-border w-full">
        </span>
       </div>
+
+    <!-- Campo usuario correo -->
       <div class="flex flex-col gap-1">
        <label class="kt-form-label font-normal text-mono">
         Email
        </label>
-       <input class="kt-input" placeholder="email@email.com" type="text" value=""/>
+       <input type="text" id="login" name="login" 
+            class="kt-input" 
+            placeholder="email@email.com" 
+            value="{{ old('login') }}"/>
+        @error('login')
+            <span class="text-xs text-red-500 mt-1">{{ $message }}</span>
+        @enderror
       </div>
+
+
+      <!-- Campo contraseña -->
       <div class="flex flex-col gap-1">
        <div class="flex items-center justify-between gap-1">
         <label class="kt-form-label font-normal text-mono">
@@ -131,7 +133,9 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
         </a>
        </div>
        <div class="kt-input" data-kt-toggle-password="true">
-        <input name="user_password" placeholder="Enter Password" type="password" value=""/>
+        <input  type="password" 
+                id="password" name="password" 
+                placeholder="Enter Password" value=""/>
         <button class="kt-btn kt-btn-sm kt-btn-ghost kt-btn-icon bg-transparent! -me-1.5" data-kt-toggle-password-trigger="true" type="button">
          <span class="kt-toggle-password-active:hidden">
           <i class="ki-filled ki-eye text-muted-foreground">
@@ -144,13 +148,15 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
         </button>
        </div>
       </div>
+
+      <!-- Campo recordarme -->
       <label class="kt-label">
-       <input class="kt-checkbox kt-checkbox-sm" name="check" type="checkbox" value="1"/>
+       <input id="remember" name="remember" class="kt-checkbox kt-checkbox-sm" name="check" type="checkbox" value="1"/>
        <span class="kt-checkbox-label">
         Remember me
        </span>
       </label>
-      <button class="kt-btn kt-btn-primary flex justify-center grow">
+      <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow">
        Sign In
       </button>
      </form>

@@ -81,7 +81,7 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
      Framedev página pública
     </h3>
     <br/><br/>
-    <a class="kt-btn kt-btn-primary flex justify-center" href="{{ route(name: 'login.index') }}">
+    <a class="kt-btn kt-btn-primary flex justify-center" href="{{ route(name: 'signin.index') }}">
      Login
     </a>
    </div>

@@ -1,6 +1,6 @@
 @extends('layouts.backend.base')
 @section('content')
-    @include('pages.dashboards.content.index')
+    @include('pages.administracion.content.index')
 @endsection
 <x-backend.navigation-menu :active="$currentRoute">
 </x-backend.navigation-menu>

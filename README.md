@@ -217,6 +217,8 @@ Ejecuta la migración (Horizon usa tablas internas de caché/redis, no crea tabl
 ```bash
 php artisan horizon:install
 php artisan migrate
+# para crear usuario y datos base
+php artisan migrate:fresh --seed
 ```
 
 ## 19.  En desarrollo, en lugar de usar php artisan queue:work, ahora usarás:

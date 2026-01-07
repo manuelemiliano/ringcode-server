@@ -102,10 +102,12 @@
                             <input class="kt-switch" data-kt-theme-switch-state="dark"
                                 data-kt-theme-switch-toggle="true" name="check" type="checkbox" value="1" />
                         </div>
-                        <a class="kt-btn kt-btn-outline justify-center w-full"
-                            href="html/demo1/authentication/classic/sign-in.html">
+                        <form action="{{ route('logout') }}" method="POST">
+                            @csrf <!-- Token de seguridad indispensable -->
+                            <button type="submit" class="kt-btn kt-btn-outline justify-center w-full">
                             Salir
-                        </a>
+                            </button>
+                        </form>
                     </div>
                 </div>
             </div>

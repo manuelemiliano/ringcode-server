@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
-class DashboardsController extends Controller
+class SigninController extends Controller
 {
-    public function index(){ return view('pages.dashboards.index', [
+    public function index(){ return view('pages.signin.index', [
             'pageTitle' => 'Framedev'
     ]); }
 }

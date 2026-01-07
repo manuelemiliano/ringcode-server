@@ -1,11 +1,11 @@
    <!-- Sidebar -->
 <div class="kt-sidebar bg-background border-e border-e-border fixed z-20 hidden lg:flex flex-col items-stretch shrink-0 [--kt-drawer-enable:true] lg:[--kt-drawer-enable:false]" data-kt-drawer="true" data-kt-drawer-class="kt-drawer kt-drawer-start top-0 bottom-0" id="sidebar" data-kt-drawer-initialized="true">
     <div class="kt-sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0" id="sidebar_header">
-     <a class="dark:hidden" href="{{ route('dashboards.index') }}">
+     <a class="dark:hidden" href="{{ route('administracion.index') }}">
       <img class="default-logo min-h-[22px] max-w-none" src="{{ asset('assets/media/app/default-logo.svg') }}">
       <img class="small-logo min-h-[22px] max-w-none" src="{{ asset('assets/media/app/mini-logo.svg') }}">
      </a>
-     <a class="hidden dark:block" href="{{ route('dashboards.index') }}">
+     <a class="hidden dark:block" href="{{ route('administracion.index') }}">
       <img class="default-logo min-h-[22px] max-w-none" src="{{ asset('assets/media/app/default-logo-dark.svg') }}">
       <img class="small-logo min-h-[22px] max-w-none" src="{{ asset('assets/media/app/mini-logo.svg') }}">
      </a>
@@ -27,7 +27,7 @@
        </div>
 
        <!-- Información personal -->
-       <div class="kt-menu-item kt-menu-item-accordion {{ \Illuminate\Support\Str::startsWith($currentRoute, ['dashboards', 'framework']) ? 'here show' : '' }}" data-kt-menu-item-toggle="accordion" data-kt-menu-item-trigger="click">
+       <div class="kt-menu-item kt-menu-item-accordion {{ \Illuminate\Support\Str::startsWith($currentRoute, ['administracion', 'framework']) ? 'here show' : '' }}" data-kt-menu-item-toggle="accordion" data-kt-menu-item-trigger="click">
         <div class="kt-menu-link flex items-center grow cursor-pointer border border-transparent gap-[10px] ps-[10px] pe-[10px] py-[6px]" tabindex="0">
          <span class="kt-menu-icon items-start text-muted-foreground w-[20px]">
           <i class="ki-filled ki-profile-circle text-lg">
@@ -61,7 +61,7 @@
        </div>
 
        <!-- Opciones administrativas del Framework -->
-       <div class="kt-menu-item kt-menu-item-accordion {{ \Illuminate\Support\Str::startsWith($currentRoute, ['dashboards', 'framework']) ? 'here show' : '' }}" data-kt-menu-item-toggle="accordion" data-kt-menu-item-trigger="click">
+       <div class="kt-menu-item kt-menu-item-accordion {{ \Illuminate\Support\Str::startsWith($currentRoute, ['administracion', 'framework']) ? 'here show' : '' }}" data-kt-menu-item-toggle="accordion" data-kt-menu-item-trigger="click">
         <div class="kt-menu-link flex items-center grow cursor-pointer border border-transparent gap-[10px] ps-[10px] pe-[10px] py-[6px]" tabindex="0">
          <span class="kt-menu-icon items-start text-muted-foreground w-[20px]">
           <i class="ki-filled ki-setting-4 text-lg">

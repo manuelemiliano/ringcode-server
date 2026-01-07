@@ -5,9 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 
 use App\Http\Controllers\{
-    DashboardsController,
+    AdministracionController,
     PublicController,
-    LoginController,
+    SigninController,
+    AuthController,
 };
 
 // Redirect root to dashboard
@@ -15,7 +16,14 @@ Route::get('/', function () { return redirect('/public'); });
 
 // Public Site
 Route::get('/', [PublicController::class, 'index'])->name('public.index');
-Route::get('/login', [LoginController::class, 'index'])->name('login.index');
+Route::get('/signin', [SigninController::class, 'index'])->name('signin.index');
 
-// Dashboard routes
-Route::get('/dashboards', [DashboardsController::class, 'index'])->name('dashboards.index');
+// Rutas de Autenticación
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Rutas Protegidas (Administración)
+Route::middleware('auth')->group(function () {
+    Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+});
