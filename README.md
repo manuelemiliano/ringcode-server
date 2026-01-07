@@ -175,8 +175,33 @@ npm run build
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
-composer install --optimize-autoloader --no-dev
+composer install
 ```
+
+## 15. Instalar Redis
+
+```bash
+sudo apt install redis
+sudo apt install php-redis
+```
+
+## 16.  Configurar el archivo .env
+Abre tu archivo .env y edita/agrega estas líneas:
+
+```bash
+# 1. Cambiar el almacén de caché
+CACHE_STORE=redis
+
+# 2. (Opcional) Si quieres que las sesiones también vuelen en RAM
+SESSION_DRIVER=redis 
+
+# 3. Configuración de conexión (Si usas Sail, cambia host a 'redis')
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+REDIS_PORT=6379
+```
+
 
 --- 
 

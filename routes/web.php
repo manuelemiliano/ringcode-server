@@ -1,10 +1,12 @@
 <?php
 // routes/web.php
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+
 
 use App\Http\Controllers\{
     DashboardsController,
 };
-use Illuminate\Support\Facades\Route;
 
 // Redirect root to dashboard
 Route::get('/', function () { return redirect('/dashboards'); });
