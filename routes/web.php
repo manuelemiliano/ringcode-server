@@ -9,14 +9,36 @@ use App\Http\Controllers\{
     PublicController,
     SigninController,
     AuthController,
+    ForgotPasswordController,
+    ResetPasswordController,
 };
 
-// Redirect root to dashboard
+// Redirect public user
 Route::get('/', function () { return redirect('/public'); });
 
 // Public Site
 Route::get('/', [PublicController::class, 'index'])->name('public.index');
 Route::get('/signin', [SigninController::class, 'index'])->name('signin.index');
+
+// recuperar contraseña
+// Mostrar formulario
+Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])
+    ->middleware('guest')
+    ->name('password.request');
+// Procesar envío
+Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
+    ->middleware('guest')
+    ->name('password.email');
+// Mostrar formulario de cambio (Viene del link del correo)
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])
+    ->middleware('guest')
+    ->name('password.reset');
+
+// Procesar el cambio
+Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
+    ->middleware('guest')
+    ->name('password.update');
+    
 
 // Rutas de Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
