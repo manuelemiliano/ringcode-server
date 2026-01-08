@@ -1,0 +1,62 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use App\Models\Catalogo;
+
+class CatalogoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // 1. Crear la Categoría Padre (El agrupador)
+        // Usamos firstOrCreate para evitar duplicados si corres el seeder dos veces
+        $grupoLostPass = Catalogo::firstOrCreate(
+            ['catalogo' => 'SYS_LOST_PASSWORD'], // Buscamos por código único
+            [
+                'catalogo_id' => null, // Es raíz, no tiene padre
+                'etiqueta' => 'Estatus Recuperación Contraseña',
+                'activo' => 'true',
+                'orden' => 1
+            ]
+        );
+
+        // 2. Crear los Estatus (Hijos)
+        
+        // Estatus: PENDIENTE (El usuario pidió el link pero no lo ha usado)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'LP_PENDIENTE'], 
+            [
+                'catalogo_id' => $grupoLostPass->id, // Lo vinculamos al padre
+                'etiqueta' => 'Pendiente',
+                'activo' => 'true',
+                'orden' => 1,
+                'valor' => 'pending' // Valor auxiliar por si sirve en lógica
+            ]
+        );
+
+        // Estatus: USADO (El usuario ya cambió su contraseña con este token)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'LP_USADO'], 
+            [
+                'catalogo_id' => $grupoLostPass->id,
+                'etiqueta' => 'Usado',
+                'activo' => 'true',
+                'orden' => 2,
+                'valor' => 'used'
+            ]
+        );
+
+        // Estatus: EXPIRADO (El tiempo de validez pasó)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'LP_EXPIRADO'], 
+            [
+                'catalogo_id' => $grupoLostPass->id,
+                'etiqueta' => 'Expirado',
+                'activo' => 'true',
+                'orden' => 3,
+                'valor' => 'expired'
+            ]
+        );
+    }
+}

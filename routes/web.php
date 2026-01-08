@@ -24,6 +24,12 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Rutas Protegidas (Administración)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth','no-cache'])->group(function () {
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+});
+
+
+Route::fallback(function () {
+    // Al entrar aquí, el middleware 'web' ya corrió, así que Auth funciona.
+    return response()->view('errors.404', [], 404);
 });

@@ -128,7 +128,7 @@
         <label class="kt-form-label font-normal text-mono">
          Password
         </label>
-        <a class="text-sm kt-link shrink-0" href="html/demo1/authentication/branded/reset-password/enter-email.html">
+        <a tabindex="-1" class="text-sm kt-link shrink-0" href="javascript:void(0)">
          Forgot Password?
         </a>
        </div>
