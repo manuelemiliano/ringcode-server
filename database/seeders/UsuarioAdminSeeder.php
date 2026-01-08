@@ -21,7 +21,7 @@ class UsuarioAdminSeeder extends Seeder
                 'nombres' => 'Administrador',
                 'apellido_paterno' => 'Sistema',
                 'correo' => 'admin@email.com',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make('090180452'),
             ]
         );
 
