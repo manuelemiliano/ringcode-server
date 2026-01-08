@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\{
     AdministracionController,
     PublicController,
-    SigninController,
     AuthController,
     ForgotPasswordController,
     ResetPasswordController,
@@ -18,7 +17,6 @@ Route::get('/', function () { return redirect('/public'); });
 
 // Public Site
 Route::get('/', [PublicController::class, 'index'])->name('public.index');
-Route::get('/signin', [SigninController::class, 'index'])->name('signin.index');
 
 // recuperar contraseña
 // Mostrar formulario

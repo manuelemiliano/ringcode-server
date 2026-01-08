@@ -71,6 +71,19 @@
   <div class="grid lg:grid-cols-2 grow">
    <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
     <div class="kt-card max-w-[370px] w-full">
+
+        <!-- BLOQUE DE ERRORES GENERALES -->
+        @if ($errors->any())
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4 text-sm">
+                <strong class="font-bold">¡Ups! Algo salió mal:</strong>
+                <ul class="mt-1 list-disc list-inside">
+                        @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                        @endforeach
+                </ul>
+                </div>
+        @endif        
+        
      <form action="{{ route('password.update') }}" method="POST" class="kt-card-content flex flex-col gap-5 p-10" id="reset_password_change_password_form">
       @csrf
       <input type="hidden" name="token" value="{{ $token }}">
@@ -89,9 +102,6 @@
        <label class="kt-input" data-kt-toggle-password="true">
         <input  type="password" id="password" name="password" 
                 placeholder="Ingrese su nueva contraseña"/>
-        @error('password')
-            <span class="text-xs text-red-500 mt-1">{{ $message }}</span>
-        @enderror
         <div class="kt-btn kt-btn-sm kt-btn-ghost kt-btn-icon bg-transparent! -me-1.5" data-kt-toggle-password-trigger="true">
          <span class="kt-toggle-password-active:hidden">
           <i class="ki-filled ki-eye text-muted-foreground">
@@ -103,6 +113,9 @@
          </span>
         </div>
        </label>
+        @error('password')
+            <span class="text-xs text-red-500 mt-1">{{ $message }}</span>
+        @enderror
       </div>
       <div class="flex flex-col gap-1">
        <label class="kt-form-label font-normal text-mono">

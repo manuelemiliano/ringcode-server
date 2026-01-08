@@ -114,7 +114,7 @@ License: https://keenthemes.com/metronic/tailwind/docs/getting-started/license
        </i>
       </button>
         <div class="mt-6 text-center">
-            <a href="{{ route('signin.index') }}" class="text-sm text-gray-600 hover:text-blue-600 font-medium flex items-center justify-center gap-1">
+            <a href="{{ route('login') }}" class="text-sm text-gray-600 hover:text-blue-600 font-medium flex items-center justify-center gap-1">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
                 </svg>

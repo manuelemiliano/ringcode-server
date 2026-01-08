@@ -47,7 +47,7 @@ class ResetPasswordController extends Controller
         $tiempoLimite = Carbon::parse($registroToken->created_at)->addMinutes(60);
         
         if (now()->greaterThan($tiempoLimite)) {
-            // Opcional: Podrías marcarlo como EXPIRADO aquí
+            // Opcional: se puede expirar aqui
             return back()->withErrors(['email' => 'El enlace ha expirado. Solicita uno nuevo.']);
         }
 
