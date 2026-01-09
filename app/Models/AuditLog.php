@@ -17,10 +17,11 @@ class AuditLog extends Model
         'usuario_nombre',
         'permiso',
         'url',
-        'metodo',      // GET, POST, PUT
+        'metodo',
         'ip',
-        'user_agent',  // Navegador
-        'payload',     // Datos enviados (Request)
+        'user_agent',
+        'status', // <--- AGREGAR ESTO
+        'payload',
         'created_at'
     ];
 }

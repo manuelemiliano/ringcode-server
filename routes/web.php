@@ -40,8 +40,13 @@ Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
 
 // Rutas de Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('auditar:intento_login') // <--- AGREGAR ESTO
+        ->name('login.post');
+Route::post('/logout', [AuthController::class, 'logout'])
+        ->middleware(['auth', 'auditar:cierre_sesion']) // <--- AGREGAR ESTO
+        ->name('logout');
+
 
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar'])->group(function () {

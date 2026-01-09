@@ -39,6 +39,7 @@ sudo systemctl status mongod
 #Inicio Automático
 sudo systemctl enable mongod
 
+#Connector php
 sudo add-apt-repository ppa:ondrej/php
 sudo apt-get update
 sudo apt-get install php8.3-mongodb
@@ -261,6 +262,77 @@ php artisan migrate:fresh --seed
 php artisan horizon
 ```
 
+Para ejecutar Horizon en segundo plano ("background") y que no se cierre al cerrar la terminal, tienes dos opciones principales dependiendo del entorno (Desarrollo vs. Producción).
+
+### Opción A: La forma rápida (Para Desarrollo/Pruebas)
+
+Si solo quieres liberarte de la terminal momentáneamente pero no es un servidor crítico, usa nohup. Esto evita que el proceso muera cuando cierras la sesión SSH.
+
+Ejecuta este comando:
+
+```bash
+nohup php artisan horizon > /dev/null 2>&1 &
+```
+* nohup: "No Hang Up". Ignora la señal de cierre de terminal.
+* > /dev/null 2>&1: Envía toda la salida (logs) al vacío para no llenar tu disco de texto o crear un archivo nohup.out.
+* &: Ejecuta el proceso en segundo plano.
+
+```bash
+ps aux | grep horizon
+kill -9 [NUMERO_PID]
+```
+### Opción B: La forma Profesional (Para Producción - Recomendada)
+
+Laravel recomienda oficialmente usar Supervisor. Es un gestor de procesos que se asegura de que Horizon esté siempre corriendo. Si Horizon falla o se cierra por error, Supervisor lo reinicia automáticamente.
+
+#### Paso 1: Instalar Supervisor
+
+```bash
+sudo apt-get install supervisor
+```
+
+#### Paso 2: Crear el archivo de configuración
+
+Crea un archivo para tu proyecto:
+
+```bash
+sudo nano /etc/supervisor/conf.d/horizon.conf
+```
+
+Pega el siguiente contenido (Ajusta user y /path/to/your/project con tus rutas reales):
+
+```bash
+[program:horizon]
+process_name=%(program_name)s
+# CAMBIA LA RUTA AL ARTISAN DE TU PROYECTO:
+command=php /var/www/framedev12/artisan horizon
+# ACTIVA EL REINICIO AUTOMÁTICO:
+autostart=true
+autorestart=true
+# USUARIO LINUX QUE EJECUTA EL COMANDO (ej: manuelaguado o www-data):
+user=manuelaguado
+redirect_stderr=true
+stdout_logfile=/var/www/framedev12/storage/logs/horizon.log
+stopwaitsecs=3600
+```
+
+#### Paso 3: Iniciar Supervisor
+
+Una vez guardado el archivo, ejecuta estos comandos para leer la configuración y arrancar el proceso:
+
+```bash
+sudo supervisorctl reread
+sudo supervisorctl update
+sudo supervisorctl start horizon
+```
+
+#### ¿Cómo verificar si está corriendo?
+
+En cualquier momento puedes ejecutar:
+
+```bash
+sudo supervisorctl status
+```
 
 --- 
 

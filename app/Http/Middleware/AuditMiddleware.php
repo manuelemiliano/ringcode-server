@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -10,47 +11,60 @@ use Illuminate\Support\Facades\Cache;
 
 class AuditMiddleware
 {
-    // Agregamos $accionManual como tercer parámetro
     public function handle(Request $request, Closure $next, $accionManual = null)
     {
+        // 1. CAPTURAR USUARIO ANTES (Vital para Logout)
+        // Guardamos quién es antes de que el controlador pueda destruir la sesión
+        $userBefore = auth()->user();
+
+        // 2. EJECUTAR LA PETICIÓN
         $response = $next($request);
+
+        // 3. CAPTURAR USUARIO DESPUÉS (Vital para Login)
+        // Guardamos quién es ahora (útil si acabas de iniciar sesión)
+        $userAfter = auth()->user();
+
+        // 4. LÓGICA DE SELECCIÓN DE USUARIO
+        // Si hay usuario ahora (Login), úsalo. Si no, usa el que había antes (Logout).
+        $userToLog = $userAfter ?? $userBefore;
+
+        // ---------------------------------------------------------
+        // AUDITORÍA
+        // ---------------------------------------------------------
 
         $logData = null;
 
-        // CASO A: Auditoría Manual (Rutas Públicas o Específicas)
-        // Uso: ->middleware('auditar:intento_login')
         if ($accionManual) {
-            $logData = $this->prepararDatos($request, $accionManual);
+            // Pasamos $userToLog al helper
+            $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog);
         } 
-        
-        // CASO B: Auditoría Automática (Basada en Permisos @can)
         else {
             $route = Route::current();
-            $middlewares = $route->gatherMiddleware();
-            $permisoSlug = null;
+            
+            if ($route) {
+                $middlewares = $route->gatherMiddleware();
+                $permisoSlug = null;
 
-            // Buscamos el middleware 'can'
-            foreach ($middlewares as $m) {
-                if (str_starts_with($m, 'can:')) {
-                    $permisoSlug = explode(':', $m)[1];
-                    break;
+                foreach ($middlewares as $m) {
+                    if (is_string($m) && str_starts_with($m, 'can:')) {
+                        $permisoSlug = explode(':', $m)[1];
+                        break;
+                    }
                 }
-            }
 
-            if ($permisoSlug) {
-                // Consultamos si es auditable (Cacheado en Redis)
-                $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
-                    $perm = Permission::where('slug', $permisoSlug)->first();
-                    return $perm ? $perm->auditable : false;
-                });
+                if ($permisoSlug) {
+                    $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
+                        $perm = Permission::where('slug', $permisoSlug)->first();
+                        return $perm ? $perm->auditable : false;
+                    });
 
-                if ($esAuditable) {
-                    $logData = $this->prepararDatos($request, $permisoSlug);
+                    if ($esAuditable) {
+                        $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog);
+                    }
                 }
             }
         }
 
-        // Si tenemos datos para auditar, despachamos el Job a Horizon/Mongo
         if ($logData) {
             ProcessAuditLog::dispatch($logData);
         }
@@ -58,20 +72,21 @@ class AuditMiddleware
         return $response;
     }
 
-    private function prepararDatos(Request $request, $accion)
+    /**
+     * Ahora recibe el $user explícitamente en lugar de buscarlo con auth()
+     */
+    private function prepararDatos(Request $request, $accion, $response, $user)
     {
-        // Detectar usuario (Si es guest, guardamos 'Anonimo' o el IP)
-        $user = auth()->user();
-
         return [
             'usuario_id'     => $user ? $user->id : null,
-            'usuario_nombre' => $user ? $user->usuario : 'Invitado', // O $request->input('email')
-            'permiso'        => $accion, // Aquí va el slug del permiso O el nombre manual
+            // Si hay usuario, usamos su nombre. Si no, Invitado.
+            'usuario_nombre' => $user ? $user->usuario : 'Invitado', 
+            'permiso'        => $accion,
             'url'            => $request->fullUrl(),
             'metodo'         => $request->method(),
             'ip'             => $request->ip(),
             'user_agent'     => $request->userAgent(),
-            // Importante: No guardar passwords en el log
+            'status'         => $response->getStatusCode(),
             'payload'        => $request->except(['password', 'password_confirmation', '_token']), 
             'created_at'     => now(),
         ];

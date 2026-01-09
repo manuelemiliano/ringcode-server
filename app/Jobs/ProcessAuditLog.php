@@ -2,19 +2,30 @@
 
 namespace App\Jobs;
 
+use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use App\Models\AuditLog; // Importante importar el modelo
 
 class ProcessAuditLog implements ShouldQueue
 {
-    use Queueable;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /**
+     * Propiedad para guardar los datos que vienen del Middleware.
+     * Es vital que sea pública para que Laravel la serialice.
+     */
+    public $data;
 
     /**
      * Create a new job instance.
+     * Aquí recibimos el array $data y lo guardamos en la propiedad de la clase.
      */
-    public function __construct()
+    public function __construct(array $data)
     {
-        //
+        $this->data = $data;
     }
 
     /**
@@ -22,14 +33,20 @@ class ProcessAuditLog implements ShouldQueue
      */
     public function handle(): void
     {
-        // Este código se ejecuta en segundo plano
-        // Simplemente inserta en MongoDB
-        \App\Models\AuditLog::create($this->data);
+        // Insertamos en MongoDB usando el modelo
+        AuditLog::create($this->data);
     }
 
-    public function tags()
+    /**
+     * Etiquetas para buscar en Horizon.
+     */
+    public function tags(): array
     {
-        // Esto te permitirá buscar en Horizon por el nombre del usuario o el permiso
-        return ['auditoria', 'user:'.$this->data['usuario_id'], $this->data['permiso']];
+        // Usamos '??' para evitar errores si el usuario_id viene nulo (invitado)
+        return [
+            'auditoria', 
+            'user:' . ($this->data['usuario_id'] ?? 'invitado'), 
+            'accion:' . $this->data['permiso']
+        ];
     }
 }
