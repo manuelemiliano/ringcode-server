@@ -10,9 +10,35 @@ sudo apt install nginx
 sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
 ```
 
-Instalar MongoDB:
+## 1.5 Instalar MongoDB:
 
 ```bash
+# Instalar dependencias necesarias
+sudo apt-get install gnupg curl
+
+# Importar la llave GPG de MongoDB
+curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc | \
+   sudo gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg \
+   --dearmor
+
+# Añadir el repositorio a tu lista de fuentes
+echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-7.0.list
+
+sudo apt-get update
+sudo apt-get install -y mongodb-org
+
+# Recargar el demonio de control de servicios
+sudo systemctl daemon-reload
+
+# Iniciar el servicio
+sudo systemctl start mongod
+
+# Verificar estado
+sudo systemctl status mongod
+
+#Inicio Automático
+sudo systemctl enable mongod
+
 sudo add-apt-repository ppa:ondrej/php
 sudo apt-get update
 sudo apt-get install php8.3-mongodb
