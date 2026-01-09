@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'horizon.auth' => \App\Http\Middleware\HorizonAuthBasic::class,
             'no-cache' => \App\Http\Middleware\PreventBackHistory::class,
+            'auditar' => \App\Http\Middleware\AuditMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

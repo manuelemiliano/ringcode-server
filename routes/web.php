@@ -25,7 +25,7 @@ Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkReques
     ->name('password.request');
 // Procesar envío
 Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
-    ->middleware('guest')
+    ->middleware(['guest', 'auditar:solicitud_reset_password'])
     ->name('password.email');
 // Mostrar formulario de cambio (Viene del link del correo)
 Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])
@@ -34,7 +34,7 @@ Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showRese
 
 // Procesar el cambio
 Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
-    ->middleware('guest')
+    ->middleware(['guest', 'auditar:cambio_password_exitoso'])
     ->name('password.update');
     
 
@@ -44,7 +44,7 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache'])->group(function () {
+Route::middleware(['auth','no-cache','auditar'])->group(function () {
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
 });
 

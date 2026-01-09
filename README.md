@@ -10,6 +10,14 @@ sudo apt install nginx
 sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
 ```
 
+Instalar MongoDB:
+
+```bash
+sudo add-apt-repository ppa:ondrej/php
+sudo apt-get update
+sudo apt-get install php8.3-mongodb
+```
+
 ## 2. Instalar Composer
 
 ```bash
@@ -226,6 +234,7 @@ php artisan migrate:fresh --seed
 ```bash
 php artisan horizon
 ```
+
 
 --- 
 
