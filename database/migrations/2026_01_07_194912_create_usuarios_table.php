@@ -27,10 +27,18 @@ return new class extends Migration
             $table->string('correo')->unique();
             // password: varchar(255)
             $table->string('password');
+            //remember token
+            $table->rememberToken();
+            // status de usuario login bloqueo
+            $table->unsignedBigInteger('cat_status')->nullable();
             // created_at y updated_at: timestamp
             $table->timestamps();
             // softDeletes (Borrado lógico, sugerido por buenas prácticas anteriores)
             $table->softDeletes();
+
+            $table->foreign('cat_status')
+              ->references('id')
+              ->on('catalogos');
         });
     }
 

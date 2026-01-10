@@ -1,0 +1,41 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Usuario;
+
+class AdminPermissionsSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // 1. Crear el permiso de gestión de sesiones
+        $permisoSession = Permission::firstOrCreate(
+            ['slug' => 'sessions.manage'],
+            [
+                'name' => 'Gestionar Sesiones Activas',
+                'description' => 'Ver y desconectar usuarios logueados',
+                'module' => 'Seguridad',
+                'auditable' => true // ¡Para probar que se audite la expulsión!
+            ]
+        );
+
+        // 2. Crear el Rol "Super Admin"
+        $rolAdmin = Role::firstOrCreate(
+            ['name' => 'Super Admin'],
+            ['description' => 'Acceso total al sistema']
+        );
+
+        // 3. Asignar permiso al Rol
+        // syncWithoutDetaching evita borrar otros permisos si ya tuviera
+        $rolAdmin->permissions()->syncWithoutDetaching([$permisoSession->id]);
+
+        // 4. Asignar Rol al Usuario ID 1 (Tú)
+        $usuario = Usuario::find(1);
+        if ($usuario) {
+            $usuario->roles()->syncWithoutDetaching([$rolAdmin->id]);
+        }
+    }
+}

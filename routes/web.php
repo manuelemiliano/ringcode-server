@@ -11,6 +11,9 @@ use App\Http\Controllers\{
     ForgotPasswordController,
     ResetPasswordController,
 };
+use App\Http\Controllers\Admin\{
+    ActiveSessionController,
+};
 
 // Redirect public user
 Route::get('/', function () { return redirect('/public'); });
@@ -49,8 +52,16 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache','auditar'])->group(function () {
+Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+    // Gestión de Sesiones
+    Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
+        ->middleware('can:sessions.manage')
+        ->name('admin.sessions.index');
+
+    Route::delete('/sesiones-activas/{id}', [ActiveSessionController::class, 'destroy'])
+        ->middleware('can:sessions.manage') // Mismo permiso
+        ->name('admin.sessions.destroy');
 });
 
 

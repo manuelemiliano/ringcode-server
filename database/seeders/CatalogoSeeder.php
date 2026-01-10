@@ -58,5 +58,47 @@ class CatalogoSeeder extends Seeder
                 'valor' => 'expired'
             ]
         );
+
+
+        
+        // 1. Agrupador
+        $grupoEstatusUser = Catalogo::firstOrCreate(
+            ['catalogo' => 'SYS_ESTATUS_USUARIO'],
+            [
+                'etiqueta' => 'Estatus de Usuario',
+                'activo' => 'true'
+            ]
+        );
+
+        // 2. Opción: Activo (Acceso Normal)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'USR_ACTIVO'],
+            [
+                'catalogo_id' => $grupoEstatusUser->id,
+                'etiqueta' => 'Activo',
+                'orden' => 1
+            ]
+        );
+
+        // 3. Opción: Bloqueo Temporal (Por intentos fallidos)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'USR_BLOQUEO_TEMP'],
+            [
+                'catalogo_id' => $grupoEstatusUser->id,
+                'etiqueta' => 'Bloqueado Temporalmente',
+                'orden' => 2
+            ]
+        );
+
+        // 4. Opción: Bloqueo Manual (Baja administrativa)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'USR_SUSPENDIDO'],
+            [
+                'catalogo_id' => $grupoEstatusUser->id,
+                'etiqueta' => 'Suspendido Administrativamente',
+                'orden' => 3
+            ]
+        );
+
     }
 }

@@ -23,6 +23,7 @@ class Usuario extends Authenticatable
         'apellido_materno',
         'correo',
         'password',
+        'cat_status',
     ];
 
     protected $hidden = [
@@ -41,6 +42,12 @@ class Usuario extends Authenticatable
     {
         return $this->belongsToMany(Role::class, 'role_user', 'usuario_id', 'role_id')
                     ->withTimestamps();
+    }
+
+    // Relación con el estatus
+    public function estatus()
+    {
+        return $this->belongsTo(Catalogo::class, 'cat_status', 'id');
     }
 
     // Relación 1:N con Tokens de Recuperación (Tabla 'lost_password')
