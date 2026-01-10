@@ -25,6 +25,11 @@ class AuthController extends Controller
     // Procesar el login
     public function login(Request $request)
     {
+        // Leer configuración (con valores por defecto si no existen)
+        $maxIntentos = ConfiguracionSistema::getValor('login_max_attempts', 5);
+        $minutosBloqueo = ConfiguracionSistema::getValor('login_decay_minutes', 3);
+        $segundosBloqueo = $minutosBloqueo * 60;
+
         // 1. Validar los datos
         $request->validate([
             'login' => 'required', // Puede ser usuario o correo
@@ -36,7 +41,7 @@ class AuthController extends Controller
         $throttleKey = Str::lower($request->input('login')) . '|' . $request->ip();
 
         // 1.6 VERIFICAR SI YA ESTÁ BLOQUEADO POR INTENTOS
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        if (RateLimiter::tooManyAttempts($throttleKey, $maxIntentos)) {
             
             // Acción adicional: Marcar en BD como bloqueado temporalmente (Feedback Visual)
             $this->bloquearUsuarioEnBD($request->input('login'));
@@ -135,7 +140,7 @@ class AuthController extends Controller
         }
 
         // 4. FALLO: Incrementar contador
-        RateLimiter::hit($throttleKey, 180); // 180 segundos de castigo (3 min)
+        RateLimiter::hit($throttleKey, $segundosBloqueo); // segundos de castigo
 
         // 6. Si falla, regresar con error
         return back()->withErrors([

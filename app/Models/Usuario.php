@@ -91,4 +91,61 @@ class Usuario extends Authenticatable
     {
         return $this->roles->contains('name', $roleName);
     }
+
+    /**
+     * Relación con todas las configuraciones (Históricas y Activas)
+     */
+    public function configuraciones()
+    {
+        return $this->hasMany(ConfiguracionUsuario::class, 'usuario_id');
+    }
+
+    /**
+     * Recupera una configuración VIGENTE específica.
+     * Uso: $user->getConfig('paginacion', 10);
+     */
+    public function getConfig($clave, $default = null)
+    {
+        // Buscamos el ID del estatus ACTIVO (Cacheado idealmente)
+        // Nota: En producción, cachea este ID para no consultarlo siempre
+        $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+
+        $config = $this->configuraciones()
+                       ->where('clave', $clave)
+                       ->where('cat_status', $idActivo)
+                       ->first();
+
+        return $config ? $config->valor : $default;
+    }
+
+    /**
+     * Guarda o actualiza una configuración.
+     * Mueve la anterior a histórico automáticamente.
+     */
+    public function setConfig($clave, $valor)
+    {
+        $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+        $idHistorico = \App\Models\Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
+
+        // 1. Buscar si ya tiene una configuración activa para esa clave
+        $actual = $this->configuraciones()
+                       ->where('clave', $clave)
+                       ->where('cat_status', $idActivo)
+                       ->first();
+
+        // 2. Si existe y el valor es diferente, la mandamos al histórico
+        if ($actual) {
+            if ($actual->valor == $valor) return; // No hay cambios
+            
+            $actual->cat_status = $idHistorico;
+            $actual->save();
+        }
+
+        // 3. Crear la nueva configuración vigente
+        $this->configuraciones()->create([
+            'clave' => $clave,
+            'valor' => $valor,
+            'cat_status' => $idActivo
+        ]);
+    }
 }

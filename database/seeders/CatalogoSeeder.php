@@ -100,5 +100,23 @@ class CatalogoSeeder extends Seeder
             ]
         );
 
+        // Grupo: Estatus de Configuración
+        $grupoConfig = Catalogo::firstOrCreate(
+            ['catalogo' => 'SYS_ESTATUS_CONFIG'],
+            ['etiqueta' => 'Estatus de Configuración', 'activo' => 'true']
+        );
+
+        // Opción: ACTIVO (El valor vigente)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'CFG_ACTIVO'],
+            ['catalogo_id' => $grupoConfig->id, 'etiqueta' => 'Vigente/Activo', 'orden' => 1]
+        );
+
+        // Opción: HISTORICO (Valores pasados)
+        Catalogo::firstOrCreate(
+            ['catalogo' => 'CFG_HISTORICO'],
+            ['catalogo_id' => $grupoConfig->id, 'etiqueta' => 'Histórico', 'orden' => 2]
+        );
+
     }
 }

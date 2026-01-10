@@ -14,7 +14,6 @@ use App\Http\Controllers\Admin\{
 };
 
 
-
 // Redirect public user
 Route::get('/', function () { return redirect('/public'); });
 

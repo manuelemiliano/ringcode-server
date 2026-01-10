@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             CatalogoSeeder::class,
             UsuarioAdminSeeder::class,
             AdminPermissionsSeeder::class,
+            SystemConfigSeeder::class,
         ]);
     }
 }
