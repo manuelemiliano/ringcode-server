@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,
         ]);
+
+        // Esto le dice al middleware 'guest': 
+        // "Si ya está logueado, mándalo a esta ruta"
+        $middleware->redirectUsersTo(fn () => route('administracion.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

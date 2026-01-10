@@ -79,7 +79,7 @@
                             </a>
                         </li>
                         <li>
-                            <a class="kt-dropdown-menu-link" href="https://devs.keenthemes.com">
+                            <a class="kt-dropdown-menu-link" href="{{route('public.index')}}">
                                 <i class="ki-filled ki-message-programming">
                                 </i>
                                 Sitio Público

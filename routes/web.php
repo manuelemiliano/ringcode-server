@@ -42,9 +42,11 @@ Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
     
 
 // Rutas de Autenticación
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::get('/login', [AuthController::class, 'showLogin'])
+        ->middleware('guest')
+        ->name('login');
 Route::post('/login', [AuthController::class, 'login'])
-        ->middleware('auditar:intento_login') // <--- AGREGAR ESTO
+        ->middleware(['guest','auditar:intento_login']) // <--- AGREGAR ESTO
         ->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])
         ->middleware(['auth', 'auditar:cierre_sesion']) // <--- AGREGAR ESTO

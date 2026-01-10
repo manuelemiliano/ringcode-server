@@ -9,30 +9,8 @@
       <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
        <div class="flex flex-col justify-center gap-2">
         <h1 class="text-xl font-medium leading-none text-mono">
-         SaaS Users
+         Usuarios Logueados en Tiempo Real
         </h1>
-        <div class="flex items-center flex-wrap gap-1.5 font-medium">
-         <span class="text-base text-secondary-foreground">
-          All Members:
-         </span>
-         <span class="text-base text-foreground font-semibold me-2">
-          49,053
-         </span>
-         <span class="text-base text-secondary-foreground">
-          Pro Licenses
-         </span>
-         <span class="text-base text-foreground font-semibold">
-          1724
-         </span>
-        </div>
-       </div>
-       <div class="flex items-center gap-2.5">
-        <a class="kt-btn kt-btn-outline" href="#">
-         Import CSV
-        </a>
-        <a class="kt-btn kt-btn-primary" href="#">
-         Add Member
-        </a>
        </div>
       </div>
      </div>
@@ -41,62 +19,16 @@
      <div class="kt-container-fixed">
       <div class="grid gap-5 lg:gap-7.5">
        <div class="kt-card kt-card-grid min-w-full">
-        <div class="kt-card-header flex-wrap gap-2">
-         <h3 class="kt-card-title text-sm">
-          Showing 10 of 49,053 users
-         </h3>
-         <div class="flex flex-wrap gap-2 lg:gap-5">
-          <div class="flex">
-           <label class="kt-input">
-            <i class="ki-filled ki-magnifier">
-            </i>
-            <input placeholder="Search users" type="text" value=""/>
-           </label>
-          </div>
-          <div class="flex flex-wrap gap-2.5">
-           <select class="kt-select w-36" data-kt-select="true" data-kt-select-placeholder="Select a status">
-            <option value="1">
-             Active
-            </option>
-            <option value="2">
-             Disabled
-            </option>
-            <option value="2">
-             Pending
-            </option>
-           </select>
-           <select class="kt-select w-36" data-kt-select="true" data-kt-select-placeholder="Select a sort">
-            <option value="1">
-             Latest
-            </option>
-            <option value="2">
-             Older
-            </option>
-            <option value="3">
-             Oldest
-            </option>
-           </select>
-           <button class="kt-btn kt-btn-outline kt-btn-primary">
-            <i class="ki-filled ki-setting-4">
-            </i>
-            Filters
-           </button>
-          </div>
-         </div>
-        </div>
         <div class="kt-card-content">
          <div class="grid" data-kt-datatable="true" data-kt-datatable-page-size="10">
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="w-[60px] text-center">
-               <input class="kt-checkbox kt-checkbox-sm" data-kt-datatable-check="true" type="checkbox"/>
-              </th>
               <th class="min-w-[300px]">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 Subscriber
+                 Usuario
                 </span>
                 <span class="kt-table-col-sort">
                 </span>
@@ -105,7 +37,7 @@
               <th class="min-w-[200px]">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 Products
+                 Rol
                 </span>
                 <span class="kt-table-col-sort">
                 </span>
@@ -114,7 +46,7 @@
               <th class="min-w-[175px]">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 License
+                 IP / Navegador
                 </span>
                 <span class="kt-table-col-sort">
                 </span>
@@ -123,7 +55,7 @@
               <th class="min-w-[175px]">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 Last Payment
+                 Inicio de Sesión
                 </span>
                 <span class="kt-table-col-sort">
                 </span>
@@ -132,16 +64,7 @@
               <th class="min-w-[137px]">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 Enforce 2FA
-                </span>
-                <span class="kt-table-col-sort">
-                </span>
-               </span>
-              </th>
-              <th class="w-28 text-center">
-               <span class="kt-table-col">
-                <span class="kt-table-col-label">
-                 Invoices
+                 Acción
                 </span>
                 <span class="kt-table-col-sort">
                 </span>
@@ -150,61 +73,63 @@
              </tr>
             </thead>
             <tbody>
+             @foreach($sesiones as $s)
              <tr>
-              <td class="text-center">
-               <input class="kt-checkbox kt-checkbox-sm" data-kt-datatable-row-check="true" type="checkbox" value="1"/>
-              </td>
               <td>
                <div class="flex items-center gap-2.5">
                 <img alt="" class="rounded-full size-7 shrink-0" src="assets/media/avatars/300-3.png">
                  <div class="flex flex-col">
-                  <a class="text-sm font-medium text-mono hover:text-primary mb-px" href="#">
-                   Tyler Hero
-                  </a>
-                  <a class="text-sm text-secondary-foreground font-normal hover:text-primary" href="#">
-                   tyler.hero@gmail.com
-                  </a>
+                  {{ substr($s->usuario->nombres, 0, 1) }}
                  </div>
+                 <div>
+                    <a href="#" class="text-dark fw-bold text-hover-primary fs-6">{{ $s->usuario->nombres }}</a>
+                    <span class="text-muted d-block fw-semibold">{{ $s->usuario->correo }}</span>
+                </div>
                 </img>
                </div>
               </td>
               <td>
                <div class="flex flex-wrap gap-1.5">
-                <span class="kt-badge kt-badge-outline">
-                 NFT
-                </span>
-                <span class="kt-badge kt-badge-outline">
-                 Artwork
-                </span>
-                <span class="kt-badge kt-badge-outline">
-                 Widget
-                </span>
+                {{-- Mostrar roles (iterando la relación) --}}
+                @foreach($s->usuario->roles as $rol)
+                    <span class="kt-badge kt-badge-outline">
+                    {{ $rol->name }}
+                    </span>
+                @endforeach
                </div>
               </td>
               <td>
                <div class="flex flex-col">
                 <span class="text-sm text-foreground font-medium">
-                 Premium
+                 <span class="d-block">{{ $s->ip_address }}</span>
                 </span>
                 <span class="text-xs text-secondary-foreground">
-                 4 months left
+                 <span class="text-muted text-small">{{ Str::limit($s->user_agent, 40) }}</span>
                 </span>
                </div>
               </td>
               <td class="text-foreground font-medium">
-               6 Aug, 2024
-              </td>
-              <td>
-               <input checked="" class="kt-switch kt-switch-sm" name="check" type="checkbox" value="1"/>
+               {{ $s->created_at->diffForHumans() }}
               </td>
               <td>
                <div class="flex justify-center">
-                <a class="kt-link kt-link-underlined kt-link-dashed" href="">
-                 Download
-                </a>
+
+                @if($s->session_id !== session()->getId())
+                    <form action="{{ route('admin.sessions.destroy', $s->id) }}" method="POST">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="kt-link kt-link-underlined kt-link-dashed">
+                            Desconectar
+                        </button>
+                    </form>
+                @else
+                    <span class="badge badge-light-info">Tú</span>
+                @endif
+
                </div>
               </td>
              </tr>
+             @endforeach
             </tbody>
            </table>
           </div>
