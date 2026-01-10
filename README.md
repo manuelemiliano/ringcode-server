@@ -256,7 +256,7 @@ php artisan migrate
 php artisan migrate:fresh --seed
 ```
 
-## 19.  En desarrollo, en lugar de usar php artisan queue:work, ahora usarás:
+## 19.  En desarrollo, en lugar de usar php artisan queue:work:
 
 ```bash
 php artisan horizon

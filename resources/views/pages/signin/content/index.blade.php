@@ -90,11 +90,11 @@
     <!-- Campo usuario correo -->
       <div class="flex flex-col gap-1">
        <label class="kt-form-label font-normal text-mono">
-        Email
+        Correo
        </label>
        <input type="text" id="login" name="login" 
             class="kt-input" 
-            placeholder="email@email.com" 
+            placeholder="admin@email.com" 
             value="{{ old('login') }}"/>
         @error('login')
             <span class="text-xs text-red-500 mt-1">{{ $message }}</span>
@@ -106,7 +106,7 @@
       <div class="flex flex-col gap-1">
        <div class="flex items-center justify-between gap-1">
         <label class="kt-form-label font-normal text-mono">
-         Password
+         Contraseña
         </label>
         <a tabindex="-1" class="text-sm kt-link shrink-0" href="{{ route('password.request') }}">
          ¿Olvidaste la contraseña?
@@ -133,11 +133,11 @@
       <label class="kt-label">
        <input id="remember" name="remember" class="kt-checkbox kt-checkbox-sm" name="check" type="checkbox" value="1"/>
        <span class="kt-checkbox-label">
-        Remember me
+        Recordar sesión
        </span>
       </label>
       <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow">
-       Sign In
+       Ingresar
       </button>
      </form>
     </div>

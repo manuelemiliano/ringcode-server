@@ -1,11 +1,37 @@
 @if (session('warning'))
-    <div class="alert alert-warning border-0 d-flex align-items-center" role="alert">
-        <!-- Icono opcional -->
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-exclamation-triangle-fill me-2" viewBox="0 0 16 16">
-            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
-        </svg>
-        <div>
-            {{ session('warning') }}
+     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_acccount_deactivated">
+      <div class="kt-modal-content max-w-[500px] w-full">
+       <div class="kt-modal-header justify-end border-0 pt-5">
+        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+         <i class="ki-filled ki-cross">
+         </i>
+        </button>
+       </div>
+       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
+        <div class="mb-9">
+         <img alt="image" class="dark:hidden max-h-[150px]" src="assets/media/illustrations/23.svg">
+          <img alt="image" class="light:hidden max-h-[150px]" src="assets/media/illustrations/23-dark.svg">
+          </img>
+         </img>
         </div>
-    </div>
+        <h3 class="text-lg font-medium text-mono text-center mb-3">
+         Se ha cerrado su otra sesión
+        </h3>
+        <div class="text-sm text-center text-secondary-foreground mb-7">
+         {{ session('warning') }}
+         <br/>
+        </div>
+        <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+         Ok
+        </button>
+       </div>
+      </div>
+     </div>
+     <script>
+      window.onload = () => {
+		const modalEl = KTDom.getElement('#modal_acccount_deactivated');
+		const modal = KTModal.getInstance(modalEl);
+		modal?.show();
+	};
+     </script>
 @endif
