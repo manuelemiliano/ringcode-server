@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Catalogo;
 use App\Models\Usuario;
+use App\Models\ConfiguracionSistema;
 use App\Jobs\ProcessAuditLog;
 use App\Models\Login as LoginModel;
 use Illuminate\Support\Facades\Session;

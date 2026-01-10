@@ -8,6 +8,7 @@ use App\Http\Controllers\{
     AuthController,
     ForgotPasswordController,
     ResetPasswordController,
+    ProfileController,
 };
 use App\Http\Controllers\Admin\{
     ActiveSessionController,
@@ -63,6 +64,16 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
     Route::delete('/sesiones-activas/{id}', [ActiveSessionController::class, 'destroy'])
         ->middleware('can:sessions.manage') // Mismo permiso
         ->name('admin.sessions.destroy');
+
+    // Vista Principal
+    Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    // Procesadores por Sección
+    Route::put('/perfil/basic', [ProfileController::class, 'updateBasic'])->name('profile.update.basic');
+    Route::put('/perfil/additional', [ProfileController::class, 'updateAdditional'])->name('profile.update.additional');
+    Route::put('/perfil/email', [ProfileController::class, 'updateEmail'])->name('profile.update.email');
+    Route::put('/perfil/password', [ProfileController::class, 'updatePassword'])->name('profile.update.password');
+    Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.update.preferences');
 });
 
 
