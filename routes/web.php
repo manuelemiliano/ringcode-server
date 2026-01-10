@@ -1,8 +1,6 @@
 <?php
 // routes/web.php
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
-
 
 use App\Http\Controllers\{
     AdministracionController,
@@ -14,6 +12,8 @@ use App\Http\Controllers\{
 use App\Http\Controllers\Admin\{
     ActiveSessionController,
 };
+
+
 
 // Redirect public user
 Route::get('/', function () { return redirect('/public'); });
