@@ -10,8 +10,7 @@ class LogAccessController extends Controller
 {    
     public function index(Request $request)
     {
-        $user = auth()->user();
-        return view('admin.logs.index', compact(['user']));
+        return view('admin.logs.index');
     }
 
     // Método para la API de KTDataTable

@@ -13,6 +13,8 @@ use App\Http\Controllers\{
 use App\Http\Controllers\Admin\{
     ActiveSessionController,
     LogAccessController,
+    RoleController,
+    PermissionController,
 };
 
 
@@ -57,6 +59,53 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     
+    // Gestión de Roles
+    Route::get('/roles', [RoleController::class, 'index'])
+        ->middleware('can:roles.view')
+        ->name('admin.roles.index');
+
+    Route::get('/api/roles', [RoleController::class, 'data'])
+        ->middleware('can:roles.view') // Misma seguridad que la vista
+        ->name('admin.roles.data');
+
+        // Crear
+        Route::get('/roles/crear', [RoleController::class, 'create'])
+            ->middleware('can:roles.create')
+            ->name('admin.roles.create');
+
+        Route::post('/roles', [RoleController::class, 'store'])
+            ->middleware('can:roles.create')
+            ->name('admin.roles.store');
+
+        // Editar
+        Route::get('/roles/{role}/editar', [RoleController::class, 'edit'])
+            ->middleware('can:roles.edit')
+            ->name('admin.roles.edit');
+
+        Route::put('/roles/{role}', [RoleController::class, 'update'])
+            ->middleware('can:roles.edit')
+            ->name('admin.roles.update');
+
+        // Eliminar
+        Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
+            ->middleware('can:roles.delete')
+            ->name('admin.roles.destroy');
+    
+    // Módulo de Permisos
+    Route::get('/permisos', [PermissionController::class, 'index'])
+        ->middleware('can:permissions.view')
+        ->name('admin.permissions.index');
+
+    Route::get('/api/permisos', [PermissionController::class, 'data'])
+        ->middleware('can:permissions.view')
+        ->name('admin.permissions.data');
+        // Route::resource crea automáticamente las rutas create, store, edit, update, destroy.
+    Route::resource('permisos', PermissionController::class)
+        ->except(['index', 'show']) // Index y data ya están definidos arriba
+        ->names('admin.permissions');
+
+
+    // Registro de accesos
     Route::get('/logs-accesos', [LogAccessController::class, 'index'])
     ->middleware('can:audit.view') // Asume que tienes este permiso
     ->name('admin.logs.index');
@@ -64,7 +113,9 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
     ->middleware(['auth']) 
     ->name('admin.logs.data');
 
+    // Dashboard
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+    
     // Gestión de Sesiones
     Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
         ->middleware('can:sessions.manage')

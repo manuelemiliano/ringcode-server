@@ -13,8 +13,7 @@ class ProfileController extends Controller
     // 1. Mostrar la Vista
     public function edit()
     {
-        $user = auth()->user();
-        return view('profile.edit', compact('user'));
+        return view('profile.edit');
     }
 
     // 2. Basic Settings (Core + Avatar)

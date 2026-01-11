@@ -30,9 +30,10 @@
                 data-kt-dropdown-offset-rtl="-20px, 10px" data-kt-dropdown-placement="bottom-end"
                 data-kt-dropdown-placement-rtl="bottom-start" data-kt-dropdown-trigger="click">
                 <div class="cursor-pointer shrink-0" data-kt-dropdown-toggle="true">
-@php 
-$avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
-@endphp
+                    @php
+                    $user = auth()->user(); 
+                    $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
+                    @endphp
                     <img alt="" class="size-9 rounded-full border-2 border-green-500 shrink-0"
                         src="{{ $avatarUrl }}" />
                 </div>

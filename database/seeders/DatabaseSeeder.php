@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             AdminPermissionsSeeder::class,
             SystemConfigSeeder::class,
             TimezoneSeeder::class,
+            RolePermissionsSeeder::class,
         ]);
     }
 }

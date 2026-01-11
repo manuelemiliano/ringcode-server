@@ -16,8 +16,7 @@ class ActiveSessionController extends Controller
                               ->with('usuario.roles')
                               ->orderBy('last_activity', 'desc')
                               ->get();
-        $user = auth()->user();
-        return view('admin.sessions.index', compact(['sesiones','user']));
+        return view('admin.sessions.index', compact(['sesiones']));
     }
 
     public function destroy($id)
