@@ -11,6 +11,7 @@ use App\Listeners\LoginEventSubscriber; // <--- 2. Importar tu Listener
 
 use Illuminate\Support\Facades\Gate; // <--- 1. IMPORTAR GATE
 use App\Models\Usuario; // <--- 2. IMPORTAR TU MODELO (Si usas tipado estricto)
+use Illuminate\Pagination\Paginator;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -41,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
                 return $user->hasPermission($ability) ?: null;
             }
         });
+
+        Paginator::useTailwind();
+        //Paginator::useBootstrapFive(); // Si Metronic usa Bootstrap 5
 
         
     }

@@ -6,7 +6,9 @@ use Illuminate\Http\Request;
 
 class AdministracionController extends Controller
 {
-    public function index(){ return view('pages.administracion.index', [
-            'pageTitle' => 'Framedev'
-    ]); }
+    public function index(){ 
+        $user = auth()->user();
+        return view('pages.administracion.index', compact('user')); 
+    }
+
 }

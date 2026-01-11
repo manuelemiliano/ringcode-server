@@ -8,6 +8,7 @@
 </script>
 <script src="{{ asset('assets/js/widgets/general.js') }}">
 </script>
+
 <!--end::Global Javascript Bundle-->
 <!--begin::Custom Javascript-->
 @stack('custom_js')

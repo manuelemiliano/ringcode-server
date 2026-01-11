@@ -12,6 +12,7 @@ use App\Http\Controllers\{
 };
 use App\Http\Controllers\Admin\{
     ActiveSessionController,
+    LogAccessController,
 };
 
 
@@ -55,6 +56,14 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
+    
+    Route::get('/logs-accesos', [LogAccessController::class, 'index'])
+    ->middleware('can:audit.view') // Asume que tienes este permiso
+    ->name('admin.logs.index');
+    Route::get('/api/logs-accesos', [LogAccessController::class, 'data'])
+    ->middleware(['auth']) 
+    ->name('admin.logs.data');
+
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
     // Gestión de Sesiones
     Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
