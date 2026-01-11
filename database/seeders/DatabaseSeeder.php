@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             UsuarioAdminSeeder::class,
             AdminPermissionsSeeder::class,
             SystemConfigSeeder::class,
+            TimezoneSeeder::class,
         ]);
     }
 }

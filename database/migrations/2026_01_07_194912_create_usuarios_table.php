@@ -25,6 +25,8 @@ return new class extends Migration
             $table->string('apellido_materno')->nullable();
             // correo: varchar(255) - Unique indispensable para auth
             $table->string('correo')->unique();
+            // estándar en Laravel para saber si un correo es válido o no
+            $table->timestamp('email_verified_at')->nullable();
             // password: varchar(255)
             $table->string('password');
             //remember token

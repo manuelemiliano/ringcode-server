@@ -1,3 +1,103 @@
+@if (session('status'))
+     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_status">
+      <div class="kt-modal-content max-w-[500px] w-full">
+       <div class="kt-modal-header justify-end border-0 pt-5">
+        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+         <i class="ki-filled ki-cross">
+         </i>
+        </button>
+       </div>
+       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
+        <h3 class="text-lg font-medium text-mono text-center mb-3">
+         status
+        </h3>
+        <div class="text-sm text-center text-secondary-foreground mb-7">
+         {{ session('status') }}
+         <br/>
+        </div>
+        <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+         Ok
+        </button>
+       </div>
+      </div>
+     </div>
+     <script>
+      window.onload = () => {
+        const modalEl = KTDom.getElement('#modal_status');
+        const modal = KTModal.getInstance(modalEl);
+        modal?.show();
+      };
+     </script>
+@endif
+
+@if (session('warning'))
+     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_warning">
+      <div class="kt-modal-content max-w-[500px] w-full">
+       <div class="kt-modal-header justify-end border-0 pt-5">
+        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+         <i class="ki-filled ki-cross">
+         </i>
+        </button>
+       </div>
+       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
+        <h3 class="text-lg font-medium text-mono text-center mb-3">
+         warning
+        </h3>
+        <div class="text-sm text-center text-secondary-foreground mb-7">
+         {{ session('warning') }}
+         <br/>
+        </div>
+        <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+         Ok
+        </button>
+       </div>
+      </div>
+     </div>
+     <script>
+      window.onload = () => {
+        const modalEl = KTDom.getElement('#modal_warning');
+        const modal = KTModal.getInstance(modalEl);
+        modal?.show();
+      };
+     </script>
+@endif
+
+@if ($errors->any())
+     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_errors">
+      <div class="kt-modal-content max-w-[500px] w-full">
+       <div class="kt-modal-header justify-end border-0 pt-5">
+        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+         <i class="ki-filled ki-cross">
+         </i>
+        </button>
+       </div>
+       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
+        <h3 class="text-lg font-medium text-mono text-center mb-3">
+         errors
+        </h3>
+        <div class="text-sm text-center text-secondary-foreground mb-7">
+            <ul class="mt-1.5 list-disc list-inside ps-8">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+         <br/>
+        </div>
+        <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+         Ok
+        </button>
+       </div>
+      </div>
+     </div>
+     <script>
+      window.onload = () => {
+        const modalEl = KTDom.getElement('#modal_errors');
+        const modal = KTModal.getInstance(modalEl);
+        modal?.show();
+      };
+     </script>
+@endif
+
      <!-- Container -->
      <div class="kt-container-fixed" id="contentContainer">
      </div>
@@ -72,12 +172,16 @@
        <!-- Fin Menu -->
        <!-- Contenido -->
        <div class="flex flex-col items-stretch grow gap-5 lg:gap-7.5">
-        <div class="kt-card pb-2.5">
+
+        <div class="kt-card pb-2.5"> <!-- Basica -->
          <div class="kt-card-header" id="basic_settings">
           <h3 class="kt-card-title">
            Configuracion básica
           </h3>
          </div>
+          <form action="{{ route('profile.update.basic') }}" method="POST" enctype="multipart/form-data">
+          @csrf
+          @method('PUT')
          <div class="kt-card-content grid gap-5">
           <div class="flex items-center flex-wrap gap-2.5">
            <label class="kt-form-label max-w-56">
@@ -88,17 +192,20 @@
              150x150px JPEG, PNG Image
             </span>
             <div class="kt-image-input size-16" data-kt-image-input="true">
-             <input accept=".png, .jpg, .jpeg" name="avatar" type="file"/>
-             <input name="avatar_remove" type="hidden"/>
+             <input type="file" name="photo" class="form-control mt-3">
              <button class="kt-image-input-remove" data-kt-image-input-remove="true" data-kt-tooltip="true" data-kt-tooltip-placement="right" data-kt-tooltip-trigger="hover" type="button">
               <i class="ki-filled ki-cross">
               </i>
               <span class="kt-tooltip" data-kt-tooltip-content="true">
-               Click to remove or revert
+               Remover avatar
               </span>
              </button>
              <div class="kt-image-input-placeholder border-2 border-green-500 kt-image-input-empty:border-input" data-kt-image-input-placeholder="true" style="background-image:url(assets/media/avatars/blank.png)">
-              <div class="kt-image-input-preview" data-kt-image-input-preview="true" style="background-image:url('/media/avatars/300-2.png')">
+              <!-- Previsualización -->
+              @php 
+                $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
+              @endphp
+              <div class="kt-image-input-preview" data-kt-image-input-preview="true" style="background-image:url('{{ $avatarUrl }}')">
               </div>
               <div class="flex items-center justify-center cursor-pointer h-5 left-0 right-0 bottom-0 bg-black/25 absolute">
                <svg class="fill-border opacity-80" height="12" viewbox="0 0 14 12" width="14" xmlns="http://www.w3.org/2000/svg">
@@ -117,7 +224,12 @@
             <label class="kt-form-label flex items-center gap-1 max-w-56">
              Usuario
             </label>
-            <input class="kt-input" type="text" value="Usuario"/>
+            <div class="flex flex-col tems-start grow gap-3 w-full">
+             <input class="kt-input" type="text" value="{{ $user->usuario }}" readonly disabled/>
+              <span class="kt-form-description text-2sm">
+               El nombre de usuario no se puede cambiar.
+              </span>
+            </div>
            </div>
           </div>
           <div class="w-full">
@@ -125,7 +237,7 @@
             <label class="kt-form-label flex items-center gap-1 max-w-56">
              Nombre
             </label>
-            <input class="kt-input" type="text" value="Nombre"/>
+            <input name="nombres" class="kt-input" type="text" value="{{ old('nombres', $user->nombres) }}" required />
            </div>
           </div>
           <div class="w-full">
@@ -133,7 +245,7 @@
             <label class="kt-form-label flex items-center gap-1 max-w-56">
              Apellido Paterno
             </label>
-            <input class="kt-input" type="text" value="Apellido Paterno"/>
+            <input name="apellido_paterno" class="kt-input" type="text" value="{{ old('apellido_paterno', $user->apellido_paterno) }}" required />
            </div>
           </div>
           <div class="w-full">
@@ -141,51 +253,69 @@
             <label class="kt-form-label flex items-center gap-1 max-w-56">
              Apellido Materno
             </label>
-            <input class="kt-input" type="text" value="Apellido Materno"/>
+            <input name="apellido_materno" class="kt-input" type="text" value="{{ old('apellido_materno', $user->apellido_materno) }}"/>
            </div>
           </div>
           <div class="flex justify-end pt-2.5">
-           <button class="kt-btn kt-btn-primary">
+           <button type="submit" class="kt-btn kt-btn-primary">
             Guardar cambios
            </button>
           </div>
          </div>
+         </form>
         </div>
-        <div class="kt-card pb-2.5">
+
+        <div class="kt-card pb-2.5"> <!-- Correo -->
          <div class="kt-card-header" id="auth_email">
           <h3 class="kt-card-title">
            Correo electrónico
           </h3>
          </div>
+         <form action="{{ route('profile.update.email') }}" method="POST">
+          @csrf
+          @method('PUT')
          <div class="kt-card-content grid gap-5 pt-7.5">
           <div class="w-full">
            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
             <label class="kt-form-label max-w-56">
              Correo
             </label>
-            <input class="kt-input" type="email" value="correo@mail.com"/>
+            <input name="correo" class="kt-input" type="email" value="{{ old('correo', $user->correo) }}"/>
+           </div>
+          </div>
+          <div class="w-full">
+           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+            <label class="kt-form-label max-w-56">
+             Confirmar con tu Contraseña Actual
+            </label>
+            <input type="password" name="password_confirmation_email" class="kt-input" placeholder="Escribe tu contraseña para autorizar el cambio" required  type="text">
+            </input>
            </div>
           </div>
           <div class="flex justify-end">
-           <button class="kt-btn kt-btn-primary">
+           <button type="submit" class="kt-btn kt-btn-primary">
             Guardar cambios
            </button>
           </div>
          </div>
+         </form>
         </div>
-        <div class="kt-card">
+        <div class="kt-card"> <!-- Contraseña -->
          <div class="kt-card-header" id="auth_password">
           <h3 class="kt-card-title">
            Contraseña
           </h3>
          </div>
+         <form action="{{ route('profile.update.password') }}" method="POST">
+          @csrf
+          @method('PUT')
          <div class="kt-card-content grid gap-5">
           <div class="w-full">
            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
             <label class="kt-form-label max-w-56">
              Contraseña actual
             </label>
-            <input class="kt-input" placeholder="Your current password" type="text" value="">
+            <input type="password" name="current_password" required class="kt-input" placeholder="Su contraseña actual">
             </input>
            </div>
           </div>
@@ -194,7 +324,7 @@
             <label class="kt-form-label max-w-56">
              Nueva contraseña
             </label>
-            <input class="kt-input" placeholder="New password" type="text" value="">
+            <input  type="password" name="password" required class="kt-input" placeholder="Nueva contraseña">
             </input>
            </div>
           </div>
@@ -203,35 +333,39 @@
             <label class="kt-form-label max-w-56">
              Confirmar su nueva contraseña
             </label>
-            <input class="kt-input" placeholder="Confirm new password" type="text" value="">
+            <input type="password" name="password_confirmation" required class="kt-input" placeholder="Confirme su nueva contraseña">
             </input>
            </div>
           </div>
           <div class="flex justify-end pt-2.5">
-           <button class="kt-btn kt-btn-primary">
+           <button type="submit" class="kt-btn kt-btn-primary">
             Reestablecer contraseña
            </button>
           </div>
          </div>
+        </form>
         </div>
-        <div class="kt-card">
+        <div class="kt-card"> <!-- Otros datos -->
          <div class="kt-card-header" id="advanced_settings_other">
           <h3 class="kt-card-title">
            Otros datos
           </h3>
          </div>
+          <form action="{{ route('profile.update.additional') }}" method="POST">
+          @csrf
+          @method('PUT')
          <div class="kt-card-content grid gap-5 lg:py-7.5">
           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
            <label class="kt-form-label max-w-56">
             Celular
            </label>
-           <input class="kt-input" type="text" value="Celular"/>
+           <input name="celular" class="kt-input" type="text" value="{{ old('celular', $user->getConfig('celular')) }}"/>
           </div>
           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
            <label class="kt-form-label max-w-56">
             Correo alternativo
            </label>
-           <input class="kt-input" type="email" value="Correo alternativo"/>
+           <input name="correo_alternativo" class="kt-input" type="email" value="{{ old('correo_alternativo', $user->getConfig('correo_alternativo')) }}"/>
           </div>
           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
            <label class="kt-form-label max-w-56">
@@ -241,49 +375,78 @@
              <div class="kt-input">
               <i class="ki-filled ki-calendar">
               </i>
-              <input class="grow" data-kt-date-picker="true" data-kt-date-picker-format="dd MMM yyyy" data-kt-date-picker-input-mode="true" data-kt-date-picker-position-to-input="left" id="dob-date-picker" placeholder="Select date of birth" readonly="" type="text">
+              <input type="date" name="fecha_nacimiento" value="{{ old('fecha_nacimiento', $user->getConfig('fecha_nacimiento')) }}" class="grow" data-kt-date-picker="true" data-kt-date-picker-format="dd MMM yyyy" data-kt-date-picker-input-mode="true" data-kt-date-picker-position-to-input="left" id="dob-date-picker" placeholder="Seleccione su fecha de nacimiento" readonly="" type="text">
              </div>
             </div>
           </div>
+          <div class="flex justify-end">
+           <button type="submit"  class="kt-btn kt-btn-primary">
+            Guardar cambios
+           </button>
+          </div>
          </div>
+         </form>
         </div>
-        <div class="kt-card">
+        <div class="kt-card"> <!-- Preferencias -->
          <div class="kt-card-header" id="advanced_settings_preferences">
           <h3 class="kt-card-title">
            Preferences
           </h3>
          </div>
+         <form action="{{ route('profile.update.preferences') }}" method="POST">
+          @csrf
+          @method('PUT')
          <div class="kt-card-content grid gap-5 lg:py-7.5">
           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
            <label class="kt-form-label max-w-56">
             Paginación
            </label>
-           <input class="kt-input" type="number" value="Páginacion"/>
+          <select name="paginacion" class="kt-select" data-kt-select="true" data-placeholder="Selecciona una opción">
+              @php $pag = $user->getConfig('paginacion', 10); @endphp
+              <option value="10" {{ $pag == 10 ? 'selected' : '' }}>10</option>
+              <option value="25" {{ $pag == 25 ? 'selected' : '' }}>25</option>
+              <option value="50" {{ $pag == 50 ? 'selected' : '' }}>50</option>
+              <option value="100" {{ $pag == 100 ? 'selected' : '' }}>100</option>
+          </select>
           </div>
           <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
            <label class="kt-form-label max-w-56">
-            Time zone
+            Zona horaria
            </label>
            <div class="grow">
-            <select class="kt-select" data-kt-select="true">
-             <option>
-              GMT -5:00 - Eastern Time(US & Canada)
-             </option>
-             <option>
-              Option 2
-             </option>
-             <option>
-              Option 3
-             </option>
+            <select name="zona_horaria" class="kt-select" data-kt-select="true" data-placeholder="Selecciona una opción">
+
+            {{-- 1. Recuperamos el valor actual del usuario --}}
+            @php 
+                $valorActual = $user->getConfig('zona_horaria'); 
+                // Recuperamos las opciones usando nuestro nuevo Helper
+                $opcionesTimezone = \App\Models\Catalogo::getOpciones('SYS_ZONA_HORARIA');
+            @endphp
+
+            {{-- 2. Opción por defecto (Placeholder) --}}
+            {{-- Si NO tiene valor guardado, mostramos esto seleccionado y deshabilitado --}}
+            <option value="" disabled {{ empty($valorActual) ? 'selected' : '' }}>
+                Seleccionar Zona Horaria...
+            </option>
+
+            {{-- 3. Iteración Dinámica --}}
+            @foreach($opcionesTimezone as $opcion)
+                <option value="{{ $opcion->valor }}" 
+                        {{ $valorActual == $opcion->valor ? 'selected' : '' }}>
+                    {{ $opcion->etiqueta }}
+                </option>
+            @endforeach
+
             </select>
            </div>
           </div>
           <div class="flex justify-end">
-           <button class="kt-btn kt-btn-primary">
+           <button type="submit" class="kt-btn kt-btn-primary">
             Guardar cambios
            </button>
           </div>
          </div>
+        </form>
         </div>
        </div>
        <!-- Fin Contenido -->
