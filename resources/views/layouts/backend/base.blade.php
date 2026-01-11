@@ -63,5 +63,7 @@
 </script>
 @stack('backend_js')
 <!-- End of Scripts -->
+<!-- Notificaciones Toast -->
+@include('layouts.backend.partials.toast')
 </body>
 </html>
