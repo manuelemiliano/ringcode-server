@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\{
     LogAccessController,
     RoleController,
     PermissionController,
+    UserController,
 };
 
 
@@ -104,6 +105,19 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
         ->except(['index', 'show']) // Index y data ya están definidos arriba
         ->names('admin.permissions');
 
+    
+    // CRUD Usuarios
+    Route::get('/usuarios', [UserController::class, 'index'])
+        ->middleware('can:users.view')
+        ->name('admin.users.index');
+
+    Route::get('/api/usuarios', [UserController::class, 'data'])
+        ->middleware('can:users.view')
+        ->name('admin.users.data');
+
+    Route::resource('usuarios', UserController::class)
+        ->except(['index', 'show'])
+        ->names('admin.users');
 
     // Registro de accesos
     Route::get('/logs-accesos', [LogAccessController::class, 'index'])

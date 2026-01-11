@@ -102,7 +102,8 @@
              </button>
              <div class="kt-image-input-placeholder border-2 border-green-500 kt-image-input-empty:border-input" data-kt-image-input-placeholder="true" style="background-image:url(assets/media/avatars/blank.png)">
               <!-- Previsualización -->
-              @php 
+              @php
+                $user = auth()->user();  
                 $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
               @endphp
               <div class="kt-image-input-preview" data-kt-image-input-preview="true" style="background-image:url('{{ $avatarUrl }}')">
