@@ -146,7 +146,7 @@
                                 avatarHtml = `<img src="/storage/${row.avatar}" class="w-10 h-10 rounded-full object-cover">`;
                             } else {
                                 var initials = value.charAt(0).toUpperCase();
-                                avatarHtml = `<div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;
+                                avatarHtml = `<div style="font-size:2em; color:blue;" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;
                             }
                             return `
                                 <div class="flex items-center gap-3">
@@ -164,7 +164,7 @@
                             if (!row.roles || row.roles.length === 0) return '<span class="text-gray-300 text-xs">-</span>';
                             var html = '';
                             row.roles.forEach(function(role) {
-                                html += `<span class="kt-badge kt-badge-primary kt-badge-outline rounded-[30px]"><span class="kt-badge-dot size-1.5"></span>${role.name}</span>`;
+                                html += `<span class="mt-2 kt-badge kt-badge-primary kt-badge-outline rounded-[30px]"><span class="kt-badge-dot size-1.5"></span>${role.name}</span>`;
                             });
                             return html;
                         }
@@ -182,7 +182,7 @@
                     actions: {
                         title: 'Acciones',
                         render: function(value, row) {
-                            if (row.is_me) return '<span class="text-xs text-gray-300 italic">Tu cuenta</span>';
+                            if (row.is_me) return '<span class="kt-badge kt-badge-outline kt-badge kt-badge-outline kt-badge-primary">Tu cuenta</span>';
                             var editUrl = "{{ route('admin.users.edit', 0) }}".replace('/0', '/' + row.id);
                             var deleteUrl = "{{ route('admin.users.destroy', 0) }}".replace('/0', '/' + row.id);
                             var csrfToken = '{{ csrf_token() }}';
