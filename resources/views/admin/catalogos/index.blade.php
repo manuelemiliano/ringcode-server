@@ -1,91 +1,172 @@
 @extends('layouts.backend.base')
 
 @section('content')
-<div class="grid w-full space-y-5">
-  
-  <!-- CARD PRINCIPAL -->
-  <div class="kt-card">
-    <div class="kt-card-header min-h-16 border-b border-gray-200 py-4 px-6 flex items-center justify-between">
-        
-        <!-- TÍTULO Y NAVEGACIÓN -->
-        <div class="flex items-center gap-3">
-            @if($parent)
-                {{-- Botón Regresar (Si estamos dentro de una carpeta) --}}
-                <a href="{{ route('admin.catalogos.index', ['parent_id' => $parent->catalogo_id]) }}" class="btn btn-icon btn-sm btn-light" title="Subir nivel">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+
+    <div class="kt-container-fixed">
+        <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+            <div class="flex flex-col justify-center gap-2">
+                @if($parent)
+                <div class="flex items-center gap-2.5">
+                <a href="{{ route('admin.catalogos.index', ['parent_id' => $parent->catalogo_id]) }}" type="button" class="kt-btn kt-btn-icon" title="Subir nivel">
+                        <i class="ki-filled ki-double-left"></i>
                 </a>
-                <div class="flex flex-col">
-                    <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2">
-                        <span class="text-gray-400">Carpeta:</span> {{ $parent->etiqueta }}
-                    </h3>
-                    <span class="text-xs text-gray-500 font-mono">{{ $parent->catalogo }}</span>
-                </div>
-            @else
-                <h3 class="font-bold text-gray-800 text-lg">Catálogos del Sistema</h3>
-            @endif
-        </div>
-        
-        <!-- HERRAMIENTAS -->
-        <div class="flex gap-3">
-            <input type="text" placeholder="Buscar..." class="kt-input px-3 py-2 border rounded-md text-sm sm:w-64" data-kt-datatable-search="#kt_datatable_catalogos"/>
-            
-            @can('catalogos.cache')
-                <form action="{{ route('admin.catalogos.cache.clear') }}" method="POST">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-light-warning" title="Limpiar Caché de Redis">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                        Limpiar Caché
+                 <div class="flex flex-col">
+                  <a class="text-sm font-medium text-mono hover:text-primary mb-px" href="#">
+                   <h1 class="text-xl font-medium leading-none text-mono">
+                        {{ $parent->etiqueta }}
+                    </h1>
+                  </a>
+                  <div class="text-sm text-secondary-foreground font-normal hover:text-primary" href="#">
+                   {{ $parent->catalogo }}
+                  </div>
+                 </div>
+               </div>
+                @else
+                <h1 class="text-xl font-medium leading-none text-mono">
+                    Catálogos del Sistema
+                </h1>
+                @endif
+            </div>
+            <div class="flex items-center gap-2.5">
+                @can('catalogos.cache')
+                    <form action="{{ route('admin.catalogos.cache.clear') }}" method="POST">
+                        @csrf
+
+                        <button type="submit" type="button" class="kt-btn kt-btn-destructive" title="Limpiar Caché de Redis">
+                            <i class="ki-filled ki-information"></i>
+                            Limpiar Caché
+                        </button>
+                    </form>
+                @endcan
+
+                @can('catalogos.create')
+                    <button class="kt-btn kt-btn-primary" onclick="openModal()">
+                        <i class="ki-filled ki-plus-circle"></i>
+                        Nuevo Registro
                     </button>
-                </form>
-            @endcan
-
-            @can('catalogos.create')
-                <button type="button" class="btn btn-primary btn-sm" onclick="openModal()">
-                    + Nuevo Registro
-                </button>
-            @endcan
+                @endcan
+            </div>
         </div>
     </div>
-    
-    <div id="kt_datatable_catalogos" class="kt-card-table" data-kt-datatable-page-size="10">
-      <div class="kt-table-wrapper kt-scrollable overflow-auto">
-        <table class="kt-table w-full text-left border-collapse" data-kt-datatable-table="true">
-          <thead class="bg-gray-50 text-gray-500 font-semibold">
-            <tr>
-              <th scope="col" class="p-4 w-16 text-center" data-kt-datatable-column="orden">Ord.</th>
-              <th scope="col" class="p-4 min-w-[200px]" data-kt-datatable-column="etiqueta">Etiqueta (Nombre)</th>
-              <th scope="col" class="p-4" data-kt-datatable-column="catalogo">Clave Interna</th>
-              <th scope="col" class="p-4" data-kt-datatable-column="valor">Valor</th>
-              <th scope="col" class="p-4 text-center" data-kt-datatable-column="activo">Estado</th>
-              <th scope="col" class="p-4 text-end" data-kt-datatable-column="actions">Acciones</th>
-            </tr>
-          </thead>
-          <tbody class="text-gray-600"></tbody>
-        </table>
-      </div>
-      <!-- Paginación -->
-      <div class="kt-datatable-toolbar flex justify-between items-center p-4 border-t border-gray-200">
-        <div class="kt-datatable-length flex items-center text-sm text-gray-500">
-          Mostrar <select class="kt-select kt-select-sm w-16 mx-2 border rounded p-1" name="perpage"></select>
+
+     <!-- End of Container -->
+     <!-- Container -->
+     <div class="kt-container-fixed">
+      <div class="grid gap-5 lg:gap-7.5">
+       <div class="kt-card kt-card-grid min-w-full">
+        <div class="kt-card-header flex-wrap gap-2">
+         <h3 class="kt-card-title text-sm">
+          Catálogos registrados:
+         </h3>
+         <div class="flex flex-wrap gap-2 lg:gap-5">
+          <div class="flex">
+           <label class="kt-input">
+            <i class="ki-filled ki-magnifier">
+            </i>
+            <input data-kt-datatable-search="#kt_datatable_catalogos" placeholder="Buscar..." type="text" value=""/>
+           </label>
+          </div>
+         </div>
         </div>
-        <div class="kt-datatable-info flex items-center gap-4">
-          <span data-kt-datatable-info="true" class="text-sm text-gray-500"></span>
-          <div class="kt-datatable-pagination flex gap-1" data-kt-datatable-pagination="true"></div>
+        <div class="kt-card-content">
+         <div data-kt-datatable="true" data-kt-datatable-state-save="false"  id="kt_datatable_catalogos">
+          <div class="kt-scrollable-x-auto">
+           <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
+            <thead>
+             <tr>
+              <th class="p-4 w-16 text-center" data-kt-datatable-column="orden">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Ord.
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4 min-w-[200px]" data-kt-datatable-column="etiqueta">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Etiqueta (Nombre)
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4" data-kt-datatable-column="catalogo">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Clave Interna
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4" data-kt-datatable-column="valor">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Valor
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4" data-kt-datatable-column="activo">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Estado
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4" data-kt-datatable-column="actions">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Acciones
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+             </tr>
+            </thead>
+            <tbody class="text-gray-600"></tbody>
+           </table>
+          </div>
+          <div class="kt-card-footer justify-center md:justify-between flex-col md:flex-row gap-5 text-secondary-foreground text-sm font-medium">
+           <div class="flex items-center gap-2 order-2 md:order-1">
+            Mostrar
+            <select class="kt-select w-16" data-kt-datatable-size="true" data-kt-select="" name="perpage">
+            </select>
+            por página
+           </div>
+           <div class="flex items-center gap-4 order-1 md:order-2">
+            <span data-kt-datatable-info="true">
+            </span>
+            <div class="kt-datatable-pagination" data-kt-datatable-pagination="true">
+            </div>
+           </div>
+          </div>
+         </div>
         </div>
+       </div>
       </div>
-    </div>
-  </div>
-</div>
+     </div>
+     <!-- End of Container -->
 
-<!-- MODAL CREAR/EDITAR -->
-<div id="modal_catalogo" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <!-- Overlay -->
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onclick="closeModal()"></div>
+     <!-- Modales -->
 
-        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_catalogo">
+      <div class="kt-modal-content max-w-[500px] w-full">
+       <div class="kt-modal-header justify-end border-0 pt-5">
+        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+         <i class="ki-filled ki-cross">
+         </i>
+        </button>
+       </div>
+       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
 
-        <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
+
             <form id="form_catalogo" method="POST" action="{{ route('admin.catalogos.store') }}">
                 @csrf
                 <input type="hidden" name="_method" id="form_method" value="POST">
@@ -133,17 +214,22 @@
                     </div>
                 </div>
                 <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                    <button type="submit" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 sm:ml-3 sm:w-auto sm:text-sm">
-                        Guardar
-                    </button>
-                    <button type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" onclick="closeModal()">
-                        Cancelar
-                    </button>
+
+                <button type="submit" class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+                    Guardar
+                </button>
+                <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
+                    Cancelar
+                </button>
+
                 </div>
             </form>
-        </div>
-    </div>
-</div>
+
+       </div>
+      </div>
+     </div>
+
+     <!-- End of Modales -->
 
 <script>
     'use strict';
@@ -258,7 +344,8 @@
         inputOrden.value = 0; 
 
         // 4. Mostrar
-        modalElement.classList.remove('hidden');
+		const modal = KTModal.getInstance(modalElement);
+		modal?.show();
         
         // Focus en el primer campo
         setTimeout(() => inputEtiqueta.focus(), 100);
@@ -302,10 +389,6 @@
             inputCatalogo.value = prefix + slug;
         }
     });
-
-    function closeModal() {
-        modalElement.classList.add('hidden');
-    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() { KTCatalogosTable.init(); });
