@@ -155,7 +155,6 @@
      <!-- End of Container -->
 
      <!-- Modales -->
-
      <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_catalogo">
       <div class="kt-modal-content max-w-[500px] w-full">
        <div class="kt-modal-header justify-end border-0 pt-5">
@@ -165,71 +164,165 @@
         </button>
        </div>
        <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
-
-
             <form id="form_catalogo" method="POST" action="{{ route('admin.catalogos.store') }}">
                 @csrf
                 <input type="hidden" name="_method" id="form_method" value="POST">
                 <input type="hidden" name="parent_id" value="{{ $parent ? $parent->id : '' }}">
-
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <div class="sm:flex sm:items-start">
-                        <div class="mt-3 text-center sm:mt-0 sm:text-left w-full">
-                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal_title">Nuevo Registro</h3>
-                            
-                            <div class="mt-4 space-y-4">
-                                <!-- Etiqueta -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 required">Etiqueta</label>
-                                    <input type="text" name="etiqueta" id="input_etiqueta" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" required placeholder="Ej: Activo">
-                                </div>
-
-                                <!-- Clave (Slug) -->
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 required">Clave Interna (Slug)</label>
-                                    <input type="text" name="catalogo" id="input_catalogo" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border bg-gray-50" required placeholder="Ej: USR_ACTIVO">
-                                    <p class="text-xs text-gray-500 mt-1">Identificador único para usar en el código.</p>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-4">
-                                    <!-- Valor -->
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700">Valor Extra</label>
-                                        <input type="text" name="valor" id="input_valor" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" placeholder="Opcional">
-                                    </div>
-                                    <!-- Orden -->
-                                    <div>
-                                        <label class="block text-sm font-medium text-gray-700 required">Orden</label>
-                                        <input type="number" name="orden" id="input_orden" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" value="0" required>
+                <div class="col-span-6">
+                    <div class="flex flex-col gap-5 lg:gap-7.5">
+                        <div class="kt-card min-w-full">
+                            <div class="kt-card-header gap-2">
+                            <h3 class="kt-card-title" id="modal_title">
+                            Nuevo Permiso
+                            </h3>
+                            <div class="flex items-center gap-2">
+                            <label class="kt-label">
+                                <input type="checkbox" name="activo" id="input_activo" class="kt-switch kt-switch-sm" value="1">
+                                Registro Activo
+                            </label>
+                            </div>
+                            </div>
+                            <div class="kt-card-content lg:py-7.5 py-5">
+                            <div class="kt-card-content grid gap-5">
+                                <div class="w-full">
+                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                        Etiqueta
+                                        </label>
+                                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                                        <input type="text" name="etiqueta" id="input_etiqueta" class="kt-input" value="" required="">
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Activo -->
-                                <div class="flex items-center">
-                                    <input type="checkbox" name="activo" id="input_activo" class="h-4 w-4 text-blue-600 border-gray-300 rounded" value="1" checked>
-                                    <label for="input_activo" class="ml-2 block text-sm text-gray-900">Registro Activo</label>
+                                <div class="w-full">
+                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                        Clave Interna (Slug)
+                                        </label>
+                                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                                        <input type="text" name="catalogo" id="input_catalogo" class="kt-input">
+                                        <p class="text-xs text-gray-500 mt-1">Identificador único para usar en el código.</p>
+                                        </div>
+                                    </div>
                                 </div>
+
+                                <div class="w-full">
+                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                        Valor Extra
+                                        </label>
+                                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                                        <input type="text" name="valor" id="input_valor" class="kt-input" value="" required="">
+                                        <datalist id="modules_list">
+                                            <option value="Seguridad"></option>
+                                            <option value="Auditoría"></option>
+                                            <option value="Roles y Permisos"></option>
+                                            <option value="Gestión de Usuarios"></option>
+                                            <option value="Sistema y Configuración"></option>
+                                        </datalist>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="w-full">
+                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                        Orden
+                                        </label>
+                                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                                        <input type="number" name="orden" id="input_orden" class="kt-input">
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                            </div>
+                            <div class="border-t border-border my-7.5">
+                            </div>
+
+                            <div class="flex justify-end">
+                                <div class="kt-container-fixed">
+                                    <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+                                        <div class="flex flex-col justify-center gap-2">
+                                        </div>
+                                        <div class="flex items-center gap-2.5">
+                                            <a class="kt-btn kt-btn-outline" data-kt-modal-dismiss="true">
+                                                Cancelar
+                                            </a>
+                                            <button type="submit" class="kt-btn kt-btn-primary">
+                                                Guardar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-
-                <button type="submit" class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
-                    Guardar
-                </button>
-                <button class="kt-btn kt-btn-primary flex justify-center" data-kt-modal-dismiss="true">
-                    Cancelar
-                </button>
-
-                </div>
             </form>
-
        </div>
       </div>
      </div>
-
      <!-- End of Modales -->
+
+    <!-- FORMULARIO OCULTO GENÉRICO PARA ELIMINAR -->
+    <form id="delete_form_generic" action="" method="POST" style="display: none;">
+        @csrf
+        @method('DELETE')
+    </form>
+
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_delete_confirm">
+        <div class="kt-modal-content max-w-[500px] w-full">
+        <div class="kt-modal-header">
+            <h3 class="kt-modal-title">Confirmar eliminación</h3>
+            <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
+                <i class="ki-filled ki-cross"></i>
+            </button>
+        </div>
+        <div class="kt-modal-body">
+            <div class="rounded-lg bg-muted w-full grow h-[200px]">
+
+
+                <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between gap-2">
+                        <svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <div class="kt-menu" data-kt-menu="true">
+                        </div>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                        <a class="text-base font-medium leading-none text-mono hover:text-primary" href="#">
+                        ¿Eliminar registro?
+                        </a>
+                        <span class="text-sm text-secondary-foreground leading-5">
+                        ¿Estás seguro de que deseas eliminar este registro? Esta acción no se puede deshacer y podría afectar datos relacionados.
+                        </span>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+        <div class="kt-modal-footer">
+            <div></div>
+            <div class="flex gap-4">
+            <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_delete_confirm">
+                Cancel
+            </button>
+            <button class="kt-btn" onclick="submitDelete()">
+                Eliminar
+            </button>
+            </div>
+        </div>
+        </div>
+    </div>
+
 
 <script>
     'use strict';
@@ -280,23 +373,22 @@
                     actions: {
                         title: 'Acciones',
                         render: function(value, row) {
-                            // Escapamos los datos para pasarlos al JS de editar de forma segura
                             var rowData = JSON.stringify(row).replace(/"/g, '&quot;');
+                            
+                            // URL de eliminación
                             var deleteUrl = "{{ route('admin.catalogos.destroy', 0) }}".replace('/0', '/' + row.id);
-                            var csrfToken = '{{ csrf_token() }}';
 
                             return `
                                 <div class="flex justify-end gap-2">
+                                    <!-- Botón Editar -->
                                     <button class="btn btn-icon btn-sm btn-light-primary" onclick="editItem(${rowData})">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                     </button>
-                                    <form action="${deleteUrl}" method="POST" onsubmit="return confirm('¿Eliminar este registro y todo su contenido?');" class="inline-block m-0">
-                                        <input type="hidden" name="_token" value="${csrfToken}">
-                                        <input type="hidden" name="_method" value="DELETE">
-                                        <button type="submit" class="btn btn-icon btn-sm btn-light-danger">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                        </button>
-                                    </form>
+                                    
+                                    <!-- Botón Eliminar (Llamada al Modal) -->
+                                    <button class="btn btn-icon btn-sm btn-light-danger" onclick="confirmDelete('${deleteUrl}')">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    </button>
                                 </div>`;
                         }
                     }
@@ -389,6 +481,26 @@
             inputCatalogo.value = prefix + slug;
         }
     });
+
+    // --- LÓGICA DE ELIMINACIÓN ---
+    
+    const deleteModal = document.getElementById('modal_delete_confirm');
+    const deleteForm = document.getElementById('delete_form_generic');
+
+    function confirmDelete(url) {
+        // 1. Asignar la URL al formulario oculto
+        deleteForm.action = url;
+        
+        // 2. Mostrar el modal
+		const modal = KTModal.getInstance(deleteModal);
+		modal?.show();
+    }
+
+    function submitDelete() {
+        // 3. Enviar el formulario
+        deleteForm.submit();
+    }
+
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() { KTCatalogosTable.init(); });
