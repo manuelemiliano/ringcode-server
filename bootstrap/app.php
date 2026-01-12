@@ -12,7 +12,6 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'horizon.auth' => \App\Http\Middleware\HorizonAuthBasic::class,
             'no-cache' => \App\Http\Middleware\PreventBackHistory::class,
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,

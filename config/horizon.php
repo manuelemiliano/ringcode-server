@@ -83,7 +83,7 @@ return [
     |
     */
 
-    'middleware' => ['web', 'horizon.auth'],
+    'middleware' => ['web', 'auth', 'auditar:acceso_horizon'],
 
     /*
     |--------------------------------------------------------------------------
