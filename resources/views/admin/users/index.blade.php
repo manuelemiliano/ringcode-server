@@ -127,12 +127,17 @@
             var datatableEl = document.getElementById('kt_datatable_users');
             if (!datatableEl) return;
 
-            new KTDataTable(datatableEl, {
+            // 1. Inicializar la Tabla
+            var datatable = new KTDataTable(datatableEl, {
                 apiEndpoint: '{{ route("admin.users.data") }}',
                 requestMethod: 'GET',
-                search: { delay: 400 },
+                search: {
+                    delay: 400,
+                    key: 'search' // Importante: Esto le dice que mande ?query=valor
+                },
                 mapResponse: function (response) { return response; },
                 columns: {
+                    // ... (Tus columnas se mantienen igual que antes) ...
                     name: {
                         title: 'Usuario',
                         render: function (value, row) {
@@ -140,11 +145,9 @@
                             if (row.avatar) {
                                 avatarHtml = `<img src="/storage/${row.avatar}" class="w-10 h-10 rounded-full object-cover">`;
                             } else {
-                                // Iniciales
                                 var initials = value.charAt(0).toUpperCase();
                                 avatarHtml = `<div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;
                             }
-
                             return `
                                 <div class="flex items-center gap-3">
                                     ${avatarHtml}
@@ -159,7 +162,6 @@
                         title: 'Roles',
                         render: function (value, row) {
                             if (!row.roles || row.roles.length === 0) return '<span class="text-gray-300 text-xs">-</span>';
-                            
                             var html = '';
                             row.roles.forEach(function(role) {
                                 html += `<span class="kt-badge kt-badge-primary kt-badge-outline rounded-[30px]"><span class="kt-badge-dot size-1.5"></span>${role.name}</span>`;
@@ -170,11 +172,9 @@
                     status: {
                         title: 'Estatus',
                         render: function (val, row) {
-                            // Lógica de colores según el texto del estatus
                             var color = 'bg-gray-100 text-gray-800';
                             if(val.includes('Activo')) color = 'bg-green-100 text-green-800';
                             if(val.includes('Suspendido') || val.includes('Bloqueado')) color = 'bg-red-100 text-red-800';
-                            
                             return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${color}">${val}</span>`;
                         }
                     },
@@ -183,11 +183,9 @@
                         title: 'Acciones',
                         render: function(value, row) {
                             if (row.is_me) return '<span class="text-xs text-gray-300 italic">Tu cuenta</span>';
-
                             var editUrl = "{{ route('admin.users.edit', 0) }}".replace('/0', '/' + row.id);
                             var deleteUrl = "{{ route('admin.users.destroy', 0) }}".replace('/0', '/' + row.id);
                             var csrfToken = '{{ csrf_token() }}';
-
                             return `
                                 <div class="flex justify-end items-center gap-2">
                                     <a href="${editUrl}" class="group p-2 rounded-md hover:bg-blue-50 transition">
@@ -206,6 +204,22 @@
                 },
                 pageSize: 10,
             });
+
+            // 2. LOGICA DE BUSQUEDA MANUAL (Solo Enter)
+            var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_users"]');
+            
+            if (searchInput) {
+                searchInput.addEventListener('keyup', function (e) {
+                    // CAMBIO 2: Validar si la tecla presionada es ENTER (Código 13)
+                    if (e.key === 'Enter' || e.keyCode === 13) {
+                        datatable.search(e.target.value);
+                    }
+                });
+            }
+
+            // --- Fin Corrección ---
+
+            isInitialized = true;
         };
         return { init: function () { init(); } };
     })();

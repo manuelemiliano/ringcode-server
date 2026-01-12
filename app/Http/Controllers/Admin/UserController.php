@@ -24,8 +24,13 @@ class UserController extends Controller
     {
         $query = Usuario::with(['roles', 'estatus']);
 
-        // 1. Búsqueda
-        if ($search = $request->input('query')) {
+        // ---------------------------------------------------------
+        // 1. CORRECCIÓN DE BÚSQUEDA
+        // ---------------------------------------------------------
+        // Tu URL manda 'search', así que leemos ese campo.
+        $search = $request->input('search') ?? $request->input('query');
+
+        if ($search) {
             $query->where(function($q) use ($search) {
                 $q->where('nombres', 'like', "%{$search}%")
                   ->orWhere('apellido_paterno', 'like', "%{$search}%")
@@ -34,11 +39,18 @@ class UserController extends Controller
             });
         }
 
-        // 2. Ordenamiento
-        $sortField = $request->input('sort.field', 'created_at');
-        $sortOrder = $request->input('sort.order', 'desc');
+        // ---------------------------------------------------------
+        // 2. CORRECCIÓN DE ORDENAMIENTO
+        // ---------------------------------------------------------
+        // Tu URL manda 'sortField' y 'sortOrder'
+        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
         
-        // Mapeo para columnas virtuales
+        // Validar que sortOrder no venga vacío (tu URL traía sortOrder=&...)
+        if (empty($sortOrder)) $sortOrder = 'desc';
+        // Validar que sortField no sea string "null"
+        if ($sortField === 'null') $sortField = 'created_at';
+
         $dbField = match($sortField) {
             'name' => 'nombres',
             'status' => 'cat_status',
@@ -47,24 +59,30 @@ class UserController extends Controller
         
         $query->orderBy($dbField, $sortOrder);
 
-        // 3. Paginación
-        $pageSize = $request->input('pageSize', 10);
-        $users = $query->paginate($pageSize);
+        // ---------------------------------------------------------
+        // 3. CORRECCIÓN DE PAGINACIÓN
+        // ---------------------------------------------------------
+        // Tu URL manda 'size', el controlador esperaba 'pageSize'
+        $perPage = $request->input('size') ?? $request->input('pageSize', 10);
+        
+        // Importante: Convertir a entero por seguridad
+        $perPage = (int) $perPage;
 
-        // 4. Transformación
+        $users = $query->paginate($perPage);
+
+        // 4. Transformación (Igual que antes)
         $data = $users->getCollection()->transform(function ($user) {
             return [
                 'id' => $user->id,
-                'avatar' => $user->getConfig('avatar'), // Usamos el helper EAV
+                'avatar' => $user->getConfig('avatar'),
                 'name' => $user->nombres . ' ' . $user->apellido_paterno,
                 'email' => $user->correo,
                 'username' => $user->usuario,
-                // Mapeamos los roles a un array simple para el frontend
                 'roles' => $user->roles->map(fn($r) => ['name' => $r->name, 'id' => $r->id]),
                 'status' => $user->estatus?->etiqueta ?? 'Sin Estatus',
-                'status_code' => $user->estatus?->valor, // 'active', 'suspended', etc (si lo definiste en el seeder)
+                'status_code' => $user->estatus?->valor,
                 'created_at' => $user->created_at->format('d/m/Y'),
-                'is_me' => $user->id === auth()->id(), // Para evitar auto-eliminación
+                'is_me' => $user->id === auth()->id(),
                 'actions' => 'view'
             ];
         });
