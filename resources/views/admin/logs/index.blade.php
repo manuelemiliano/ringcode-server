@@ -1,89 +1,115 @@
 @extends('layouts.backend.base')
 
 @section('content')
-<div class="grid w-full space-y-5">
-  <div class="kt-card">
-    <div class="kt-card-header min-h-16 border-b border-gray-200 py-4 px-6 flex items-center justify-between">
-        <h3 class="font-bold text-gray-800">Bitácora de Accesos</h3>
-        <!-- Input de Búsqueda -->
-        <input type="text" placeholder="Buscar usuario, IP..." class="kt-input px-3 py-2 border rounded-md text-sm sm:w-64" data-kt-datatable-search="#kt_datatable_remote_source"/>
-    </div>
-    
-    <div
-      id="kt_datatable_remote_source"
-      class="kt-card-table"
-      data-kt-datatable-page-size="10"
-      data-kt-datatable-state-save="false"
-    >
-      <div class="kt-table-wrapper kt-scrollable overflow-auto">
-        <table class="kt-table w-full text-left border-collapse" data-kt-datatable-table="true">
-          <thead class="bg-gray-50 text-gray-500 font-semibold">
-            <tr>
-              <!-- COLUMNA 1: USUARIO -->
-              <th scope="col" class="p-4" data-kt-datatable-column="user">
-                <span class="kt-table-col cursor-pointer flex items-center gap-2">
-                    <span class="kt-table-col-label">Usuario</span>
-                    <span class="kt-table-col-sort"></span>
-                </span>
-              </th>
-              
-              <!-- COLUMNA 2: IP -->
-              <th scope="col" class="p-4" data-kt-datatable-column="ip_info">
-                <span class="kt-table-col cursor-pointer flex items-center gap-2">
-                    <span class="kt-table-col-label">IP / Agente</span>
-                    <span class="kt-table-col-sort"></span>
-                </span>
-              </th>
-
-              <!-- COLUMNA 3: ESTADO -->
-              <th scope="col" class="p-4 w-32" data-kt-datatable-column="status">
-                <span class="kt-table-col cursor-pointer flex items-center gap-2">
-                    <span class="kt-table-col-label">Evento</span>
-                    <span class="kt-table-col-sort"></span>
-                </span>
-              </th>
-
-              <!-- COLUMNA 4: MENSAJE -->
-              <th scope="col" class="p-4" data-kt-datatable-column="message">
-                <span class="kt-table-col cursor-pointer flex items-center gap-2">
-                    <span class="kt-table-col-label">Mensaje</span>
-                    <span class="kt-table-col-sort"></span>
-                </span>
-              </th>
-
-              <!-- COLUMNA 5: FECHA -->
-              <th scope="col" class="p-4 w-40" data-kt-datatable-column="date">
-                <span class="kt-table-col cursor-pointer flex items-center gap-2">
-                    <span class="kt-table-col-label">Fecha</span>
-                    <span class="kt-table-col-sort"></span>
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="text-gray-600"></tbody>
-        </table>
+     <!-- Container -->
+     <div class="kt-container-fixed">
+      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+       <div class="flex flex-col justify-center gap-2">
+        <h1 class="text-xl font-medium leading-none text-mono">
+         Bitácora de Accesos
+        </h1>
+       </div>
       </div>
-
-      <!-- PAGINACIÓN -->
-      <div class="kt-datatable-toolbar flex justify-between items-center p-4 border-t border-gray-200">
-        <div class="kt-datatable-length flex items-center text-sm text-gray-500">
-          Mostrar
-          <select class="kt-select kt-select-sm w-16 mx-2 border rounded p-1"
-            name="perpage"
-            data-kt-datatable-size="true"></select>
-          por página
+     </div>
+     <!-- End of Container -->
+     <!-- Container -->
+     <div class="kt-container-fixed">
+      <div class="grid gap-5 lg:gap-7.5">
+       <div class="kt-card kt-card-grid min-w-full">
+        <div class="kt-card-header flex-wrap gap-2">
+         <h3 class="kt-card-title text-sm">
+          Accesos registrados:
+         </h3>
+         <div class="flex flex-wrap gap-2 lg:gap-5">
+          <div class="flex">
+           <label class="kt-input">
+            <i class="ki-filled ki-magnifier">
+            </i>
+            <input data-kt-datatable-search="#team_crew_table" placeholder="Buscar usuario, IP..." type="text" value=""/>
+           </label>
+          </div>
+         </div>
         </div>
-        <div class="kt-datatable-info flex items-center gap-4">
-          <span data-kt-datatable-info="true" class="text-sm text-gray-500"></span>
-          <div class="kt-datatable-pagination flex gap-1"
-            data-kt-datatable-pagination="true"></div>
+        <div class="kt-card-content">
+         <div 
+            data-kt-datatable="true" 
+            data-kt-datatable-state-save="false"  
+            id="kt_datatable_remote_source"
+          >
+          <div class="kt-scrollable-x-auto">
+           <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
+            <thead>
+             <tr>
+              <th class="min-w-[300px]" data-kt-datatable-column="user">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Usuario
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="min-w-[180px]" data-kt-datatable-column="ip_info">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 IP / Agente
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="min-w-[180px]" data-kt-datatable-column="status">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Evento
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="min-w-[180px]" data-kt-datatable-column="message">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Mensaje
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="min-w-[180px]" data-kt-datatable-column="date">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Fecha
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+             </tr>
+            </thead>
+            <tbody class="text-gray-600"></tbody>
+           </table>
+          </div>
+          <div class="kt-card-footer justify-center md:justify-between flex-col md:flex-row gap-5 text-secondary-foreground text-sm font-medium">
+           <div class="flex items-center gap-2 order-2 md:order-1">
+            Mostrar
+            <select class="kt-select w-16" data-kt-datatable-size="true" data-kt-select="" name="perpage">
+            </select>
+            por página
+           </div>
+           <div class="flex items-center gap-4 order-1 md:order-2">
+            <span data-kt-datatable-info="true">
+            </span>
+            <div class="kt-datatable-pagination" data-kt-datatable-pagination="true">
+            </div>
+           </div>
+          </div>
+         </div>
         </div>
+       </div>
       </div>
-
-    </div>
-  </div>
-</div>
-
+     </div>
+     <!-- End of Container -->
 <script>
     'use strict';
 

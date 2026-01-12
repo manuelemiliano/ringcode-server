@@ -10,7 +10,7 @@
                     {{ $role->exists ? 'Editar Rol: ' . $role->name : 'Crear nuevo rol' }}
                 </h1>
                 <div class="flex items-center gap-2 text-sm font-normal text-secondary-foreground">
-                    Relaciona lor permisos a los que tendrá acceso el rol
+                    Relaciona los permisos a los que tendrá acceso el rol
                 </div>
             </div>
         </div>

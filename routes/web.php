@@ -104,7 +104,7 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
     Route::resource('permisos', PermissionController::class)
         ->except(['index', 'show']) // Index y data ya están definidos arriba
         ->names('admin.permissions')
-        ->parameters(['permisos' => 'permission']);;
+        ->parameters(['permisos' => 'permission']);
 
     
     // CRUD Usuarios
@@ -118,7 +118,8 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
 
     Route::resource('usuarios', UserController::class)
         ->except(['index', 'show'])
-        ->names('admin.users');
+        ->names('admin.users')
+        ->parameters(['usuarios' => 'user']);
 
     // Registro de accesos
     Route::get('/logs-accesos', [LogAccessController::class, 'index'])

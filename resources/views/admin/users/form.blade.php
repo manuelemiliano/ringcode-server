@@ -1,92 +1,200 @@
 @extends('layouts.backend.base')
 
 @section('content')
-<div class="kt-card max-w-4xl mx-auto">
-    <div class="kt-card-header border-b border-gray-200 py-4 px-6">
-        <h3 class="font-bold text-gray-800">
-            {{ $user->exists ? 'Editar Usuario: ' . $user->usuario : 'Nuevo Usuario' }}
-        </h3>
-    </div>
 
+    <!-- Container -->
+    <div class="kt-container-fixed">
+        <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+            <div class="flex flex-col justify-center gap-2">
+                <h1 class="text-xl font-medium leading-none text-mono">
+                    {{ $user->exists ? 'Editar Usuario: ' . $user->usuario : 'Nuevo Usuario' }}
+                </h1>
+                <div class="flex items-center gap-2 text-sm font-normal text-secondary-foreground">
+                    Ingresa los datos para el nuevo usuario
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- End of Container -->
+    <!-- Container -->
     <form action="{{ $user->exists ? route('admin.users.update', $user->id) : route('admin.users.store') }}" method="POST">
         @csrf
         @if($user->exists) @method('PUT') @endif
 
-        <div class="p-6 space-y-6">
-            
-            <!-- DATOS PERSONALES -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label class="form-label required">Nombres</label>
-                    <input type="text" name="nombres" class="form-control" value="{{ old('nombres', $user->nombres) }}" required />
+        <div class="kt-container-fixed">
+            <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+                <div class="flex flex-col justify-center gap-2">
                 </div>
-                <div>
-                    <label class="form-label required">Apellido Paterno</label>
-                    <input type="text" name="apellido_paterno" class="form-control" value="{{ old('apellido_paterno', $user->apellido_paterno) }}" required />
-                </div>
-            </div>
-
-            <!-- CUENTA -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label class="form-label required">Nombre de Usuario (Login)</label>
-                    <input type="text" name="usuario" class="form-control" value="{{ old('usuario', $user->usuario) }}" required />
-                </div>
-                <div>
-                    <label class="form-label required">Correo Electrónico</label>
-                    <input type="email" name="correo" class="form-control" value="{{ old('correo', $user->correo) }}" required />
+                <div class="flex items-center gap-2.5">
+                    <a class="kt-btn kt-btn-outline" href="{{ route('admin.users.index') }}">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="kt-btn kt-btn-primary">
+                        {{ $user->exists ? 'Actualizar Usuario' : 'Crear Usuario' }}
+                    </button>
                 </div>
             </div>
-
-            <!-- SEGURIDAD Y ACCESO -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <div>
-                    <label class="form-label {{ !$user->exists ? 'required' : '' }}">Contraseña</label>
-                    <input type="password" name="password" class="form-control" 
-                        {{ !$user->exists ? 'required' : '' }} 
-                        placeholder="{{ $user->exists ? 'Dejar vacío para no cambiar' : 'Mínimo 8 caracteres' }}" />
-                </div>
-                
-                <div>
-                    <label class="form-label required">Estatus de la Cuenta</label>
-                    <select name="cat_status" class="form-select">
-                        @foreach($statuses as $status)
-                            <option value="{{ $status->id }}" {{ old('cat_status', $user->cat_status) == $status->id ? 'selected' : '' }}>
-                                {{ $status->etiqueta }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-
-            <!-- ROLES (MULTI SELECT) -->
-            <div>
-                <label class="form-label mb-2 block font-bold text-gray-700">Asignación de Roles</label>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    @foreach($roles as $role)
-                        <label class="flex items-center gap-3 p-3 border rounded-lg bg-white hover:border-blue-300 cursor-pointer transition">
-                            <input type="checkbox" name="roles[]" value="{{ $role->id }}" 
-                                class="form-checkbox h-5 w-5 text-blue-600 rounded"
-                                {{ in_array($role->id, old('roles', isset($userRoles) ? $userRoles : [])) ? 'checked' : '' }}>
-                            
-                            <div>
-                                <span class="block font-medium text-gray-800">{{ $role->name }}</span>
-                                <span class="block text-xs text-gray-400">{{ $role->description ?? 'Sin descripción' }}</span>
-                            </div>
-                        </label>
-                    @endforeach
-                </div>
-                <div class="form-text mt-2">El usuario heredará todos los permisos de los roles seleccionados.</div>
-            </div>
-
         </div>
 
-        <div class="kt-card-footer border-t border-gray-200 py-4 px-6 flex justify-end gap-3">
-            <a href="{{ route('admin.users.index') }}" class="btn btn-light">Cancelar</a>
-            <button type="submit" class="btn btn-primary">
-                {{ $user->exists ? 'Actualizar Usuario' : 'Crear Usuario' }}
-            </button>
+        <div class="kt-container-fixed">
+            
+        
+            <div class="grid gap-5 lg:gap-7.5">
+
+                <div class="kt-card pb-2.5">
+                    <div class="kt-card-header" id="basic_settings">
+                        <h3 class="kt-card-title">
+                        Datos generales
+                        </h3>
+                    </div>
+                    <div class="kt-card-content grid gap-5">
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Nombres
+                                </label>
+                                <input class="kt-input" type="text" name="nombres" value="{{ old('nombres', $user->nombres) }}">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Apellido Paterno
+                                </label>
+                                <input class="kt-input" type="text" name="apellido_paterno" value="{{ old('apellido_paterno', $user->apellido_paterno) }}">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Nombre de Usuario (Login)
+                                </label>
+                                <input class="kt-input" type="text" name="usuario" value="{{ old('usuario', $user->usuario) }}">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Correo Electrónico
+                                </label>
+                                <input class="kt-input" type="text" name="correo" value="{{ old('correo', $user->correo) }}">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56 {{ !$user->exists ? 'required' : '' }}">
+                                Contraseña
+                                </label>
+                                <input {{ !$user->exists ? 'required' : '' }} class="kt-input" type="password" name="password" placeholder="{{ $user->exists ? 'Dejar vacío para no cambiar' : 'Mínimo 8 caracteres' }}"">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Estatus de la Cuenta
+                                </label>
+                                <select name="cat_status" class="hidden" data-kt-select="true" data-kt-select-initialized="true">
+                                    @foreach($statuses as $status)
+                                        <option value="{{ $status->id }}" {{ old('cat_status', $user->cat_status) == $status->id ? 'selected' : '' }}>
+                                            {{ $status->etiqueta }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="kt-card">
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Seleccione los roles asociados al usuario
+                        </h3>
+                        <div class="flex items-center gap-2">
+                            <label class="group text-2sm font-medium inline-flex items-center gap-2">
+                                <span class="inline-flex items-center gap-2">
+                                    Seleccionar todo
+                                    <span class="group-has-checked:hidden">
+                                        Off
+                                    </span>
+                                    <span class="hidden group-has-checked:inline">
+                                        On
+                                    </span>
+                                </span>
+                                @php
+                                    $allRoleIds = $roles->pluck('id')->toArray();
+                                    $selectedRoles = old('roles', isset($userRoles) ? $userRoles : []);
+                                    $allRolesSelected = count($allRoleIds) > 0 && empty(array_diff($allRoleIds, $selectedRoles));
+                                @endphp
+                                <input 
+                                    class="kt-switch kt-switch-sm module-selector" 
+                                    name="check" 
+                                    type="checkbox"
+                                    {{ $allRolesSelected ? 'checked' : '' }}
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+
+                    <div class="kt-card-content grid grid-cols-1 lg:grid-cols-2 gap-5 py-5 lg:py-7.5">
+                    @foreach($roles as $role)
+                        <div class="rounded-xl border border-border p-4 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-3.5">
+                                <div class="relative size-[45px] shrink-0">
+                                    <div
+                                        <i class="ki-filled ki-setting-2 text-3xl text-primary"></i>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="flex items-center gap-1.5 leading-none font-medium text-sm text-mono">
+                                        {{ $role->name }}
+                                    </span>
+                                    <span class="text-sm text-secondary-foreground">
+                                        {{ $role->description ?? 'Sin descripción' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <input  type="checkbox"
+                                    class="kt-switch kt-switch-sm permission-item" 
+                                    name="roles[]" 
+                                    value="{{ $role->id }}"
+                                    {{ in_array($role->id, old('roles', isset($userRoles) ? $userRoles : [])) ? 'checked' : '' }} 
+                            />
+                        </div>
+                    @endforeach
+                    </div>
+                </div>         
+            </div>
         </div>
     </form>
-</div>
+    <!-- End of Container -->
+    <!-- Script para "Seleccionar todo" por módulo -->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const selectors = document.querySelectorAll('.module-selector');
+
+        selectors.forEach(selector => {
+            selector.addEventListener('change', function () {
+                // 1. Buscamos el contenedor 'kt-card' que envuelve a todo el módulo
+                const moduleContainer = this.closest('.kt-card');
+                
+                // 2. Buscamos los checkboxes de permisos SOLO dentro de este contenedor
+                const permissions = moduleContainer.querySelectorAll('.permission-item');
+
+                // 3. Aplicamos el estado del selector a todos los hijos
+                permissions.forEach(p => {
+                    p.checked = this.checked;
+                });
+            });
+        });
+    });
+</script>
 @endsection
