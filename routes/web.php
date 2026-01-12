@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\{
     RoleController,
     PermissionController,
     UserController,
+    CatalogoController,
 };
 
 
@@ -60,6 +61,23 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     
+    // Módulo de Catálogos
+    Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {
+        // API DataTables
+        Route::get('/api/{parent_id?}', 'data')->middleware('can:catalogos.view')->name('data');
+        
+        // Limpiar Caché Manual
+        Route::post('/cache/clear', 'clearCache')->middleware('can:catalogos.cache')->name('cache.clear');
+        
+        // CRUD Estándar
+        Route::get('/', 'index')->middleware('can:catalogos.view')->name('index');
+        Route::post('/', 'store')->middleware('can:catalogos.create')->name('store');
+        Route::put('/{catalogo}', 'update')->middleware('can:catalogos.edit')->name('update');
+        Route::delete('/{catalogo}', 'destroy')->middleware('can:catalogos.delete')->name('destroy');
+    });
+
+
+
     // Gestión de Roles
     Route::get('/roles', [RoleController::class, 'index'])
         ->middleware('can:roles.view')
@@ -69,28 +87,28 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
         ->middleware('can:roles.view') // Misma seguridad que la vista
         ->name('admin.roles.data');
 
-        // Crear
-        Route::get('/roles/crear', [RoleController::class, 'create'])
-            ->middleware('can:roles.create')
-            ->name('admin.roles.create');
+    // Crear
+    Route::get('/roles/crear', [RoleController::class, 'create'])
+        ->middleware('can:roles.create')
+        ->name('admin.roles.create');
 
-        Route::post('/roles', [RoleController::class, 'store'])
-            ->middleware('can:roles.create')
-            ->name('admin.roles.store');
+    Route::post('/roles', [RoleController::class, 'store'])
+        ->middleware('can:roles.create')
+        ->name('admin.roles.store');
 
-        // Editar
-        Route::get('/roles/{role}/editar', [RoleController::class, 'edit'])
-            ->middleware('can:roles.edit')
-            ->name('admin.roles.edit');
+    // Editar
+    Route::get('/roles/{role}/editar', [RoleController::class, 'edit'])
+        ->middleware('can:roles.edit')
+        ->name('admin.roles.edit');
 
-        Route::put('/roles/{role}', [RoleController::class, 'update'])
-            ->middleware('can:roles.edit')
-            ->name('admin.roles.update');
+    Route::put('/roles/{role}', [RoleController::class, 'update'])
+        ->middleware('can:roles.edit')
+        ->name('admin.roles.update');
 
-        // Eliminar
-        Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
-            ->middleware('can:roles.delete')
-            ->name('admin.roles.destroy');
+    // Eliminar
+    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
+        ->middleware('can:roles.delete')
+        ->name('admin.roles.destroy');
     
     // Módulo de Permisos
     Route::get('/permisos', [PermissionController::class, 'index'])

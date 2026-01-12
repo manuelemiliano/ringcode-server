@@ -1,0 +1,316 @@
+@extends('layouts.backend.base')
+
+@section('content')
+<div class="grid w-full space-y-5">
+  
+  <!-- CARD PRINCIPAL -->
+  <div class="kt-card">
+    <div class="kt-card-header min-h-16 border-b border-gray-200 py-4 px-6 flex items-center justify-between">
+        
+        <!-- TÍTULO Y NAVEGACIÓN -->
+        <div class="flex items-center gap-3">
+            @if($parent)
+                {{-- Botón Regresar (Si estamos dentro de una carpeta) --}}
+                <a href="{{ route('admin.catalogos.index', ['parent_id' => $parent->catalogo_id]) }}" class="btn btn-icon btn-sm btn-light" title="Subir nivel">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+                </a>
+                <div class="flex flex-col">
+                    <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2">
+                        <span class="text-gray-400">Carpeta:</span> {{ $parent->etiqueta }}
+                    </h3>
+                    <span class="text-xs text-gray-500 font-mono">{{ $parent->catalogo }}</span>
+                </div>
+            @else
+                <h3 class="font-bold text-gray-800 text-lg">Catálogos del Sistema</h3>
+            @endif
+        </div>
+        
+        <!-- HERRAMIENTAS -->
+        <div class="flex gap-3">
+            <input type="text" placeholder="Buscar..." class="kt-input px-3 py-2 border rounded-md text-sm sm:w-64" data-kt-datatable-search="#kt_datatable_catalogos"/>
+            
+            @can('catalogos.cache')
+                <form action="{{ route('admin.catalogos.cache.clear') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-light-warning" title="Limpiar Caché de Redis">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                        Limpiar Caché
+                    </button>
+                </form>
+            @endcan
+
+            @can('catalogos.create')
+                <button type="button" class="btn btn-primary btn-sm" onclick="openModal()">
+                    + Nuevo Registro
+                </button>
+            @endcan
+        </div>
+    </div>
+    
+    <div id="kt_datatable_catalogos" class="kt-card-table" data-kt-datatable-page-size="10">
+      <div class="kt-table-wrapper kt-scrollable overflow-auto">
+        <table class="kt-table w-full text-left border-collapse" data-kt-datatable-table="true">
+          <thead class="bg-gray-50 text-gray-500 font-semibold">
+            <tr>
+              <th scope="col" class="p-4 w-16 text-center" data-kt-datatable-column="orden">Ord.</th>
+              <th scope="col" class="p-4 min-w-[200px]" data-kt-datatable-column="etiqueta">Etiqueta (Nombre)</th>
+              <th scope="col" class="p-4" data-kt-datatable-column="catalogo">Clave Interna</th>
+              <th scope="col" class="p-4" data-kt-datatable-column="valor">Valor</th>
+              <th scope="col" class="p-4 text-center" data-kt-datatable-column="activo">Estado</th>
+              <th scope="col" class="p-4 text-end" data-kt-datatable-column="actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="text-gray-600"></tbody>
+        </table>
+      </div>
+      <!-- Paginación -->
+      <div class="kt-datatable-toolbar flex justify-between items-center p-4 border-t border-gray-200">
+        <div class="kt-datatable-length flex items-center text-sm text-gray-500">
+          Mostrar <select class="kt-select kt-select-sm w-16 mx-2 border rounded p-1" name="perpage"></select>
+        </div>
+        <div class="kt-datatable-info flex items-center gap-4">
+          <span data-kt-datatable-info="true" class="text-sm text-gray-500"></span>
+          <div class="kt-datatable-pagination flex gap-1" data-kt-datatable-pagination="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CREAR/EDITAR -->
+<div id="modal_catalogo" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+        <!-- Overlay -->
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" onclick="closeModal()"></div>
+
+        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+        <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
+            <form id="form_catalogo" method="POST" action="{{ route('admin.catalogos.store') }}">
+                @csrf
+                <input type="hidden" name="_method" id="form_method" value="POST">
+                <input type="hidden" name="parent_id" value="{{ $parent ? $parent->id : '' }}">
+
+                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mt-3 text-center sm:mt-0 sm:text-left w-full">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal_title">Nuevo Registro</h3>
+                            
+                            <div class="mt-4 space-y-4">
+                                <!-- Etiqueta -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 required">Etiqueta</label>
+                                    <input type="text" name="etiqueta" id="input_etiqueta" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" required placeholder="Ej: Activo">
+                                </div>
+
+                                <!-- Clave (Slug) -->
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 required">Clave Interna (Slug)</label>
+                                    <input type="text" name="catalogo" id="input_catalogo" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border bg-gray-50" required placeholder="Ej: USR_ACTIVO">
+                                    <p class="text-xs text-gray-500 mt-1">Identificador único para usar en el código.</p>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <!-- Valor -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Valor Extra</label>
+                                        <input type="text" name="valor" id="input_valor" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" placeholder="Opcional">
+                                    </div>
+                                    <!-- Orden -->
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 required">Orden</label>
+                                        <input type="number" name="orden" id="input_orden" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm sm:text-sm p-2 border" value="0" required>
+                                    </div>
+                                </div>
+
+                                <!-- Activo -->
+                                <div class="flex items-center">
+                                    <input type="checkbox" name="activo" id="input_activo" class="h-4 w-4 text-blue-600 border-gray-300 rounded" value="1" checked>
+                                    <label for="input_activo" class="ml-2 block text-sm text-gray-900">Registro Activo</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                    <button type="submit" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 sm:ml-3 sm:w-auto sm:text-sm">
+                        Guardar
+                    </button>
+                    <button type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" onclick="closeModal()">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    'use strict';
+
+    // --- VARIABLES GLOBALES PARA EL ID DEL PADRE ---
+    var parentId = "{{ $parent ? $parent->id : '' }}";
+
+    var KTCatalogosTable = (function () {
+        var init = function () {
+            if (typeof window.KTDataTable === 'undefined') return;
+            var datatableEl = document.getElementById('kt_datatable_catalogos');
+            if (!datatableEl) return;
+
+            var datatable = new KTDataTable(datatableEl, {
+                // Enviamos el parent_id en la URL
+                apiEndpoint: '{{ route("admin.catalogos.data") }}' + (parentId ? '/' + parentId : ''),
+                requestMethod: 'GET',
+                search: { delay: 400, key: 'search' },
+                mapResponse: function (response) { return response; },
+                columns: {
+                    orden: { title: 'Ord.', render: function(val) { return `<span class="font-mono text-gray-500">${val}</span>`; } },
+                    etiqueta: {
+                        title: 'Etiqueta',
+                        render: function (value, row) {
+                            // Si tiene hijos, mostramos icono de carpeta y link para entrar
+                            var icon = row.hijos_count > 0 
+                                ? '<span class="text-yellow-500 mr-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline" viewBox="0 0 20 20" fill="currentColor"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg></span>'
+                                : '<span class="text-gray-300 mr-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></span>';
+                            
+                            // Link para navegar (Drill-down)
+                            var url = "{{ route('admin.catalogos.index') }}" + "?parent_id=" + row.id;
+                            
+                            // Si es carpeta o raíz, es un link. Si es hoja final, texto plano.
+                            // Para consistencia, siempre permitimos entrar por si quieren agregar hijos a cualquier nivel.
+                            return `<a href="${url}" class="text-gray-800 font-bold hover:text-blue-600 flex items-center">${icon} ${value}</a>`;
+                        }
+                    },
+                    catalogo: { title: 'Clave', render: function(val) { return `<code class="bg-gray-100 text-pink-600 px-2 py-1 rounded text-xs">${val}</code>`; } },
+                    valor: { title: 'Valor' },
+                    activo: {
+                        title: 'Estado',
+                        render: function (val) {
+                            return val 
+                                ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Activo</span>'
+                                : '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">Inactivo</span>';
+                        }
+                    },
+                    actions: {
+                        title: 'Acciones',
+                        render: function(value, row) {
+                            // Escapamos los datos para pasarlos al JS de editar de forma segura
+                            var rowData = JSON.stringify(row).replace(/"/g, '&quot;');
+                            var deleteUrl = "{{ route('admin.catalogos.destroy', 0) }}".replace('/0', '/' + row.id);
+                            var csrfToken = '{{ csrf_token() }}';
+
+                            return `
+                                <div class="flex justify-end gap-2">
+                                    <button class="btn btn-icon btn-sm btn-light-primary" onclick="editItem(${rowData})">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                    </button>
+                                    <form action="${deleteUrl}" method="POST" onsubmit="return confirm('¿Eliminar este registro y todo su contenido?');" class="inline-block m-0">
+                                        <input type="hidden" name="_token" value="${csrfToken}">
+                                        <input type="hidden" name="_method" value="DELETE">
+                                        <button type="submit" class="btn btn-icon btn-sm btn-light-danger">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                        </button>
+                                    </form>
+                                </div>`;
+                        }
+                    }
+                },
+                pageSize: 10,
+            });
+
+            // Buscador con Enter
+            var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_catalogos"]');
+            if (searchInput) {
+                searchInput.addEventListener('keyup', function (e) {
+                    if (e.key === 'Enter' || e.keyCode === 13) datatable.search(e.target.value);
+                });
+            }
+        };
+        return { init: function () { init(); } };
+    })();
+
+    // --- LÓGICA DEL MODAL ---
+
+    const modalElement = document.getElementById('modal_catalogo');
+    const formElement = document.getElementById('form_catalogo');
+    const titleElement = document.getElementById('modal_title');
+    const methodInput = document.getElementById('form_method');
+
+    // Inputs del formulario
+    const inputEtiqueta = document.getElementById('input_etiqueta');
+    const inputCatalogo = document.getElementById('input_catalogo');
+    const inputValor = document.getElementById('input_valor');
+    const inputOrden = document.getElementById('input_orden');
+    const inputActivo = document.getElementById('input_activo');
+
+    function openModal() {
+        // 1. Resetear Formulario
+        formElement.reset();
+        
+        // 2. Configurar para CREAR (POST)
+        methodInput.value = 'POST';
+        formElement.action = "{{ route('admin.catalogos.store') }}";
+        titleElement.innerText = parentId ? 'Nueva Opción' : 'Nuevo Catálogo Raíz';
+        
+        // 3. Valores por defecto
+        inputActivo.checked = true;
+        // Si estamos dentro de una carpeta, sugerimos el siguiente orden (opcional)
+        inputOrden.value = 0; 
+
+        // 4. Mostrar
+        modalElement.classList.remove('hidden');
+        
+        // Focus en el primer campo
+        setTimeout(() => inputEtiqueta.focus(), 100);
+    }
+
+    function editItem(row) {
+        // 1. Llenar Formulario con datos de la fila
+        titleElement.innerText = 'Editar: ' + row.etiqueta;
+        inputEtiqueta.value = row.etiqueta;
+        inputCatalogo.value = row.catalogo;
+        inputValor.value = row.valor !== '-' ? row.valor : ''; // Limpiar el guion visual
+        inputOrden.value = row.orden;
+        inputActivo.checked = row.activo; // row.activo ya viene como booleano desde el controller
+
+        // 2. Configurar para EDITAR (PUT)
+        methodInput.value = 'PUT';
+        
+        // Generar URL de update: /catalogos/{id}
+        var updateUrl = "{{ route('admin.catalogos.update', 0) }}".replace('/0', '/' + row.id);
+        formElement.action = updateUrl;
+
+        // 3. Mostrar
+        modalElement.classList.remove('hidden');
+    }
+
+    // --- MEJORA UX: AUTO-GENERAR SLUG ---
+    // Al escribir en etiqueta, generamos la clave automáticamente si estamos creando
+    inputEtiqueta.addEventListener('input', function() {
+        if (methodInput.value === 'POST') { // Solo al crear
+            let text = this.value;
+            
+            // Lógica: Mayúsculas, sin acentos, espacios por guiones bajos
+            let slug = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Quitar acentos
+                           .toUpperCase()
+                           .replace(/[^A-Z0-9\s]/g, '') // Quitar caracteres raros
+                           .replace(/\s+/g, '_');       // Espacios a guiones bajos
+            
+            // Prefijo opcional: Si es hijo 'OPC_', si es padre 'SYS_' (puedes quitar esto si prefieres limpio)
+            let prefix = parentId ? 'OPC_' : 'SYS_';
+            
+            inputCatalogo.value = prefix + slug;
+        }
+    });
+
+    function closeModal() {
+        modalElement.classList.add('hidden');
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() { KTCatalogosTable.init(); });
+    } else {
+        setTimeout(function() { KTCatalogosTable.init(); }, 100);
+    }
+</script>
+@endsection
