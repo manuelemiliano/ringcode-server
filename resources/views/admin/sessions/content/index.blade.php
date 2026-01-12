@@ -15,6 +15,27 @@
       </div>
      </div>
      <!-- End of Container -->
+    <div class="kt-card-header flex-wrap gap-2">
+        <h3 class="kt-card-title text-sm">
+        Usuarios con sesion activa:
+        </h3>
+
+    <form action="{{ route('admin.sessions.index') }}" method="GET" class="d-flex align-items-center position-relative my-1">
+        <div class="flex flex-wrap gap-2 lg:gap-5">
+            <div class="flex">  
+                <!-- Input -->
+                <label class="kt-input">
+                    <i class="ki-filled ki-magnifier"></i>
+                    <input type="text" name="search" 
+                    value="{{ request('search') }}" 
+                    class="form-control form-control-solid w-250px ps-14" 
+                    placeholder="Buscar por nombre, correo o IP..." />
+                </label>
+            </div>
+        </div>
+    </form>
+
+    </div>
      <!-- Container -->
      <div class="kt-container-fixed">
       <div class="grid gap-5 lg:gap-7.5">
@@ -73,7 +94,7 @@
              </tr>
             </thead>
             <tbody>
-             @foreach($sesiones as $s)
+             @forelse($sesiones as $s)
              <tr>
               <td>
                <div class="flex items-center gap-2.5">
@@ -129,9 +150,58 @@
                </div>
               </td>
              </tr>
-             @endforeach
+
+                {{-- BLOQUE VACÍO: Se ejecuta si no hay resultados --}}
+                @empty
+                    <tr>
+                        <td colspan="5">
+                            <div class="flex items-center gap-2.5">
+                                <div>
+                                    <span class="text-muted d-block fw-semibold">No hay resultados</span>
+                                </div>
+                                </img>
+                            </div>
+                        </td>
+                    </tr>
+                @endforelse
             </tbody>
            </table>
+
+            <!-- Mensaje si no hay resultados en la búsqueda -->
+            @if($sesiones->isEmpty())
+                <div class="text-center p-10 text-muted">
+                    @if(request('search'))
+                        <div class="flex flex-wrap items-center gap-5 justify-between">
+                            <div class="flex flex-col gap-1">
+                                <div class="flex items-center gap-2.5">
+                                    <h2 class="text-2xl font-semibold text-mono">
+                                        {{ request('search') }}
+                                    </h2>
+                                </div>
+                                <p class="text-sm text-secondary-foreground">
+                                    No se encontraron sesiones que coincidan
+                                </p>
+                            </div>
+                            <div class="flex gap-2.5">
+                                <a class="kt-btn kt-btn-primary" href="{{ route('admin.sessions.index') }}">
+                                    Limpiar búsqueda
+                                </a>
+                            </div>
+                        </div>
+                    @else
+                        <div class="flex flex-wrap items-center gap-5 justify-between">
+                            <div class="flex flex-col gap-1">
+                                <div class="flex items-center gap-2.5">
+                                    <h2 class="text-2xl font-semibold text-mono">
+                                        No hay usuarios conectados
+                                    </h2>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
+
           </div>
           <div class="kt-card-footer justify-center md:justify-between flex-col md:flex-row gap-5 text-secondary-foreground text-sm font-medium">
            <div class="flex items-center gap-2 order-2 md:order-1">

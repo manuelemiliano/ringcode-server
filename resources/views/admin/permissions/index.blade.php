@@ -38,7 +38,7 @@
            <label class="kt-input">
             <i class="ki-filled ki-magnifier">
             </i>
-            <input data-kt-datatable-search="#team_crew_table" placeholder="Buscar permiso..." type="text" value=""/>
+            <input data-kt-datatable-search="#kt_datatable_permissions" placeholder="Buscar permiso..." type="text" value=""/>
            </label>
           </div>
          </div>
@@ -127,19 +127,19 @@
             var datatableEl = document.getElementById('kt_datatable_permissions');
             if (!datatableEl) return;
 
-            new KTDataTable(datatableEl, {
+            var datatable = new KTDataTable(datatableEl, {
                 apiEndpoint: '{{ route("admin.permissions.data") }}',
                 requestMethod: 'GET',
-                search: { delay: 400 },
+                search: {
+                    delay: 400,
+                    key: 'search'
+                },
                 mapResponse: function (response) { return response; },
                 columns: {
                     name: {
                         title: 'Permiso',
                         render: function (value, row) {
-                            return `<div class="flex flex-col">
-                                        <span class="font-bold text-gray-800">${value}</span>
-                                        <span class="text-gray-400 text-xs">${row.description}</span>
-                                    </div>`;
+                            return `<div class="flex flex-col"><span class="font-bold text-gray-800">${value}</span><span class="text-gray-400 text-xs">${row.description}</span></div>`;
                         }
                     },
                     slug: { title: 'Slug', render: function(val){ return `<code class="bg-gray-100 text-pink-600 px-2 py-1 rounded text-xs">${val}</code>`; } },
@@ -177,6 +177,16 @@
                 },
                 pageSize: 10,
             });
+
+            // BÚSQUEDA MANUAL (ENTER)
+            var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_permissions"]');
+            if (searchInput) {
+                searchInput.addEventListener('keyup', function (e) {
+                    if (e.key === 'Enter' || e.keyCode === 13) {
+                        datatable.search(e.target.value);
+                    }
+                });
+            }
         };
         return { init: function () { init(); } };
     })();
@@ -184,7 +194,7 @@
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() { KTPermissionsTable.init(); });
     } else {
-        KTPermissionsTable.init();
+        setTimeout(function() { KTPermissionsTable.init(); }, 100);
     }
 </script>
 @endsection

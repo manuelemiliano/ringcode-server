@@ -22,7 +22,9 @@ class PermissionController extends Controller
         $query = Permission::query();
 
         // 1. Búsqueda
-        if ($search = $request->input('query')) {
+        $search = $request->input('search') ?? $request->input('query');
+
+        if ($search) {
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('slug', 'like', "%{$search}%")
@@ -31,13 +33,17 @@ class PermissionController extends Controller
         }
 
         // 2. Ordenamiento
-        $sortField = $request->input('sort.field', 'created_at');
-        $sortOrder = $request->input('sort.order', 'desc');
+        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        
+        if (empty($sortOrder)) $sortOrder = 'desc';
+        if ($sortField === 'null') $sortField = 'created_at';
+
         $query->orderBy($sortField, $sortOrder);
 
         // 3. Paginación
-        $pageSize = $request->input('pageSize', 10);
-        $permissions = $query->paginate($pageSize);
+        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        $permissions = $query->paginate($perPage);
 
         // 4. Transformación
         $data = $permissions->getCollection()->transform(function ($perm) {

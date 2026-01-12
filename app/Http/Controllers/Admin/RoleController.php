@@ -123,11 +123,12 @@ class RoleController extends Controller
      */
     public function data(Request $request)
     {
-        // Usamos withCount para saber cuántos usuarios tienen este rol
         $query = Role::withCount('usuarios');
 
-        // 1. Búsqueda
-        if ($search = $request->input('query')) {
+        // 1. Búsqueda (Soporte para 'search' o 'query')
+        $search = $request->input('search') ?? $request->input('query');
+
+        if ($search) {
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('description', 'like', "%{$search}%");
@@ -135,12 +136,15 @@ class RoleController extends Controller
         }
 
         // 2. Ordenamiento
-        $sortField = $request->input('sort.field', 'created_at');
-        $sortOrder = $request->input('sort.order', 'desc');
+        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        
+        if (empty($sortOrder)) $sortOrder = 'desc';
+        if ($sortField === 'null') $sortField = 'created_at';
         
         $sortMap = [
             'name' => 'name',
-            'users' => 'usuarios_count', // Ordenar por cantidad de usuarios
+            'users' => 'usuarios_count',
             'date' => 'created_at'
         ];
 
@@ -148,8 +152,8 @@ class RoleController extends Controller
         $query->orderBy($dbField, $sortOrder);
 
         // 3. Paginación
-        $pageSize = $request->input('pageSize', 10);
-        $roles = $query->paginate($pageSize);
+        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        $roles = $query->paginate($perPage);
 
         // 4. Transformación
         $data = $roles->getCollection()->transform(function ($role) {
@@ -159,8 +163,8 @@ class RoleController extends Controller
                 'description' => $role->description ?? 'Sin descripción',
                 'users_count' => $role->usuarios_count,
                 'date' => $role->created_at->format('d/m/Y'),
-                'is_admin' => $role->name === 'Super Admin', // Para proteger el rol principal
-                'actions' => 'view' 
+                'is_admin' => $role->name === 'Super Admin',
+                'actions' => 'view'
             ];
         });
 

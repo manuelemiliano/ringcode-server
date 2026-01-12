@@ -7,16 +7,34 @@ use App\Models\Login as LoginModel;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Redis; // <--- USAR REDIS DIRECTO
 use Illuminate\Support\Str;
+use Illuminate\Http\Request;
 
 class ActiveSessionController extends Controller
 {
-    public function index()
+    public function index(Request $request) // <--- Inyectamos Request
     {
-        $sesiones = LoginModel::where('open', true)
-                              ->with('usuario.roles')
-                              ->orderBy('last_activity', 'desc')
-                              ->get();
-        return view('admin.sessions.index', compact(['sesiones']));
+        $query = LoginModel::where('open', true)
+                           ->with('usuario.roles'); // Eager Loading
+
+        // --- LÓGICA DE BÚSQUEDA ---
+        if ($search = $request->input('search')) {
+            $query->where(function($q) use ($search) {
+                // 1. Buscar por IP
+                $q->where('ip_address', 'like', "%{$search}%")
+                  // 2. Buscar por datos del Usuario (Relación)
+                  ->orWhereHas('usuario', function ($subQ) use ($search) {
+                      $subQ->where('nombres', 'like', "%{$search}%")
+                           ->orWhere('apellido_paterno', 'like', "%{$search}%")
+                           ->orWhere('correo', 'like', "%{$search}%")
+                           ->orWhere('usuario', 'like', "%{$search}%"); // Username
+                  });
+            });
+        }
+        // --------------------------
+
+        $sesiones = $query->orderBy('last_activity', 'desc')->get();
+
+        return view('admin.sessions.index', compact('sesiones'));
     }
 
     public function destroy($id)
