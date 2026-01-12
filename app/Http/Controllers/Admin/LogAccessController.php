@@ -16,13 +16,16 @@ class LogAccessController extends Controller
     // Método para la API de KTDataTable
     public function data(Request $request)
     {
-        $query = \App\Models\LoginLog::with('usuario');
+        $query = LoginLog::with('usuario');
 
-        // 1. Búsqueda Global
-        if ($search = $request->input('query')) { // KTUI suele enviar 'query' o 'search'
+        // 1. Búsqueda Estandarizada (search o query)
+        $search = $request->input('search') ?? $request->input('query');
+
+        if ($search) {
             $query->where(function($q) use ($search) {
                 $q->where('ip_address', 'like', "%{$search}%")
                   ->orWhere('usuario_input', 'like', "%{$search}%")
+                  ->orWhere('mensaje_error', 'like', "%{$search}%")
                   ->orWhereHas('usuario', function ($subQ) use ($search) {
                       $subQ->where('nombres', 'like', "%{$search}%")
                            ->orWhere('correo', 'like', "%{$search}%");
@@ -31,24 +34,28 @@ class LogAccessController extends Controller
         }
 
         // 2. Ordenamiento
-        $sortField = $request->input('sort.field', 'created_at'); // KTUI envía sort[field]
-        $sortOrder = $request->input('sort.order', 'desc');       // KTUI envía sort[order]
+        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        
+        if (empty($sortOrder)) $sortOrder = 'desc';
+        if ($sortField === 'null') $sortField = 'created_at';
         
         // Mapeo de columnas frontend -> backend
         $sortMap = [
-            'user' => 'usuario_input', // Simplificación
+            'user' => 'usuario_input',
             'date' => 'created_at',
-            'ip_info' => 'ip_address'
+            'ip_info' => 'ip_address',
+            'status' => 'exitoso'
         ];
         
         $dbField = $sortMap[$sortField] ?? 'created_at';
         $query->orderBy($dbField, $sortOrder);
 
         // 3. Paginación
-        $pageSize = $request->input('pageSize', 5);
-        $logs = $query->paginate($pageSize);
+        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        $logs = $query->paginate($perPage);
 
-        // 4. Transformación de datos para el Frontend
+        // 4. Transformación (Igual que antes)
         $data = $logs->getCollection()->transform(function ($log) {
             return [
                 'id' => $log->id,
@@ -70,7 +77,6 @@ class LogAccessController extends Controller
             ];
         });
 
-        // 5. Estructura de Respuesta compatible
         return response()->json([
             'data' => $data,
             'totalCount' => $logs->total(),
