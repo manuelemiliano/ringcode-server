@@ -500,7 +500,8 @@
         // 3. Enviar el formulario
         deleteForm.submit();
     }
-
+    
+    // --- FIN LÓGICA DE ELIMINACIÓN --- 
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() { KTCatalogosTable.init(); });

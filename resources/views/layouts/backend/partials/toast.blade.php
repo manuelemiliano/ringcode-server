@@ -54,11 +54,17 @@
             });
         @endif
 
-        // 7. ERRORES DE VALIDACIÓN ($errors)
-        // Si el formulario falla, mostramos un toast destructivo genérico
+        // 7. ERRORES DE VALIDACIÓN ($errors) DETALLADOS
         @if ($errors->any())
+            // Construimos una lista HTML con los errores
+            let errorHtml = '<div class="flex flex-col gap-1 text-sm text-left">';
+            @foreach ($errors->all() as $error)
+                errorHtml += '<span>• {{ $error }}</span>';
+            @endforeach
+            errorHtml += '</div>';
+
             KTToast.show({
-                message: "Hay errores en el formulario. Por favor revísalos.",
+                message: errorHtml, // Pasamos HTML con los detalles
                 variant: "destructive",
             });
         @endif

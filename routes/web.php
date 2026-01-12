@@ -61,14 +61,13 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     
+
     // Módulo de Catálogos
     Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {
         // API DataTables
         Route::get('/api/{parent_id?}', 'data')->middleware('can:catalogos.view')->name('data');
-        
         // Limpiar Caché Manual
         Route::post('/cache/clear', 'clearCache')->middleware('can:catalogos.cache')->name('cache.clear');
-        
         // CRUD Estándar
         Route::get('/', 'index')->middleware('can:catalogos.view')->name('index');
         Route::post('/', 'store')->middleware('can:catalogos.create')->name('store');
@@ -82,62 +81,94 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
     Route::get('/roles', [RoleController::class, 'index'])
         ->middleware('can:roles.view')
         ->name('admin.roles.index');
-
     Route::get('/api/roles', [RoleController::class, 'data'])
         ->middleware('can:roles.view') // Misma seguridad que la vista
         ->name('admin.roles.data');
-
     // Crear
     Route::get('/roles/crear', [RoleController::class, 'create'])
         ->middleware('can:roles.create')
         ->name('admin.roles.create');
-
     Route::post('/roles', [RoleController::class, 'store'])
         ->middleware('can:roles.create')
         ->name('admin.roles.store');
-
     // Editar
     Route::get('/roles/{role}/editar', [RoleController::class, 'edit'])
         ->middleware('can:roles.edit')
         ->name('admin.roles.edit');
-
     Route::put('/roles/{role}', [RoleController::class, 'update'])
         ->middleware('can:roles.edit')
         ->name('admin.roles.update');
-
     // Eliminar
     Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
         ->middleware('can:roles.delete')
         ->name('admin.roles.destroy');
     
-    // Módulo de Permisos
-    Route::get('/permisos', [PermissionController::class, 'index'])
-        ->middleware('can:permissions.view')
-        ->name('admin.permissions.index');
 
-    Route::get('/api/permisos', [PermissionController::class, 'data'])
-        ->middleware('can:permissions.view')
-        ->name('admin.permissions.data');
-        // Route::resource crea automáticamente las rutas create, store, edit, update, destroy.
-    Route::resource('permisos', PermissionController::class)
-        ->except(['index', 'show']) // Index y data ya están definidos arriba
-        ->names('admin.permissions')
-        ->parameters(['permisos' => 'permission']);
+
+    // GRUPO DE PERMISOS
+    Route::prefix('permisos')->name('admin.permissions.')->controller(PermissionController::class)->group(function () {
+        // 1. VISUALIZACIÓN
+        Route::get('/', 'index')
+            ->middleware('can:permissions.view')
+            ->name('index');
+        Route::get('/api', 'data')
+            ->middleware('can:permissions.view')
+            ->name('data');
+        // 2. CREACIÓN (Auditoría: permissions.create)
+        Route::get('/crear', 'create')
+            ->middleware('can:permissions.create')
+            ->name('create');
+        Route::post('/', 'store')
+            ->middleware('can:permissions.create')
+            ->name('store');
+        // 3. EDICIÓN (Auditoría: permissions.edit)
+        // Usamos {permission} para que coincida con el controlador
+        Route::get('/{permission}/editar', 'edit')
+            ->middleware('can:permissions.edit')
+            ->name('edit');
+
+        Route::put('/{permission}', 'update')
+            ->middleware('can:permissions.edit')
+            ->name('update');
+        // 4. ELIMINACIÓN (Auditoría: permissions.delete)
+        Route::delete('/{permission}', 'destroy')
+            ->middleware('can:permissions.delete')
+            ->name('destroy');
+    });
 
     
-    // CRUD Usuarios
-    Route::get('/usuarios', [UserController::class, 'index'])
-        ->middleware('can:users.view')
-        ->name('admin.users.index');
 
-    Route::get('/api/usuarios', [UserController::class, 'data'])
-        ->middleware('can:users.view')
-        ->name('admin.users.data');
+    // GRUPO DE USUARIOS
+    Route::prefix('usuarios')->name('admin.users.')->controller(UserController::class)->group(function () {
+        
+        // 1. VISUALIZACIÓN (Index y API)
+        Route::get('/', 'index')
+            ->middleware('can:users.view')
+            ->name('index');
+        Route::get('/api', 'data')
+            ->middleware('can:users.view')
+            ->name('data');
+        // 2. CREACIÓN (Formulario y Guardado)
+        // Aquí es donde fallaba la auditoría: Ahora asignamos explícitamente users.create
+        Route::get('/crear', 'create')
+            ->middleware('can:users.create')
+            ->name('create');
+        Route::post('/', 'store')
+            ->middleware('can:users.create') // <--- ¡AQUÍ! Esto dispara el Log "users.create"
+            ->name('store');
+        // 3. EDICIÓN
+        Route::get('/{user}/editar', 'edit')
+            ->middleware('can:users.edit')
+            ->name('edit');
+        Route::put('/{user}', 'update')
+            ->middleware('can:users.edit') // Dispara Log "users.edit"
+            ->name('update');
+        // 4. ELIMINACIÓN
+        Route::delete('/{user}', 'destroy')
+            ->middleware('can:users.delete') // Dispara Log "users.delete"
+            ->name('destroy');
+    });
 
-    Route::resource('usuarios', UserController::class)
-        ->except(['index', 'show'])
-        ->names('admin.users')
-        ->parameters(['usuarios' => 'user']);
 
     // Registro de accesos
     Route::get('/logs-accesos', [LogAccessController::class, 'index'])
@@ -147,17 +178,19 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
     ->middleware(['auth']) 
     ->name('admin.logs.data');
 
+
     // Dashboard
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
     
+
     // Gestión de Sesiones
     Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
         ->middleware('can:sessions.manage')
         ->name('admin.sessions.index');
-
     Route::delete('/sesiones-activas/{id}', [ActiveSessionController::class, 'destroy'])
         ->middleware('can:sessions.manage') // Mismo permiso
         ->name('admin.sessions.destroy');
+
 
     // Vista Principal
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');

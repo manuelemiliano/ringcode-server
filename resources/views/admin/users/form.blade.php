@@ -102,7 +102,7 @@
                                 <select
                                     class="kt-select"
                                     data-kt-select="true"
-                                    data-kt-select-placeholder="Select a framework"
+                                    data-kt-select-placeholder="Seleccionar un estado inicial"
                                     name="cat_status"
                                     data-kt-select-config='{
                                         "optionsClass": "kt-scrollable overflow-auto max-h-[250px]"
