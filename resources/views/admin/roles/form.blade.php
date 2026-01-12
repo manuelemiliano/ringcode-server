@@ -1,94 +1,157 @@
 @extends('layouts.backend.base')
 
 @section('content')
-<div class="kt-card max-w-4xl mx-auto">
-    <div class="kt-card-header border-b border-gray-200 py-4 px-6">
-        <h3 class="font-bold text-gray-800">
-            {{ $role->exists ? 'Editar Rol: ' . $role->name : 'Crear Nuevo Rol' }}
-        </h3>
-    </div>
 
+    <!-- Container -->
+    <div class="kt-container-fixed">
+        <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+            <div class="flex flex-col justify-center gap-2">
+                <h1 class="text-xl font-medium leading-none text-mono">
+                    {{ $role->exists ? 'Editar Rol: ' . $role->name : 'Crear nuevo rol' }}
+                </h1>
+                <div class="flex items-center gap-2 text-sm font-normal text-secondary-foreground">
+                    Relaciona lor permisos a los que tendrá acceso el rol
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- End of Container -->
+    <!-- Container -->
     <form action="{{ $role->exists ? route('admin.roles.update', $role->id) : route('admin.roles.store') }}" method="POST">
         @csrf
         @if($role->exists) @method('PUT') @endif
 
-        <div class="p-6 space-y-6">
-            <!-- 1. Datos Generales -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label class="form-label required">Nombre del Rol</label>
-                    <input type="text" name="name" class="form-control" value="{{ old('name', $role->name) }}" required placeholder="Ej: Gerente de Ventas" />
+        <div class="kt-container-fixed">
+            <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+                <div class="flex flex-col justify-center gap-2">
                 </div>
-                <div>
-                    <label class="form-label">Descripción</label>
-                    <input type="text" name="description" class="form-control" value="{{ old('description', $role->description) }}" placeholder="Breve descripción..." />
+                <div class="flex items-center gap-2.5">
+                    <a class="kt-btn kt-btn-outline" href="{{ route('admin.roles.index') }}">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="kt-btn kt-btn-primary">
+                        {{ $role->exists ? 'Actualizar Rol' : 'Guardar Rol' }}
+                        </a>
                 </div>
             </div>
+        </div>
 
-            <div class="separator separator-dashed my-6"></div>
-
-            <!-- 2. Matriz de Permisos -->
-            <div>
-                <h4 class="font-bold text-gray-700 mb-4 flex items-center gap-2">
-                    <span class="bg-blue-100 text-blue-600 p-1 rounded"><i class="fa fa-shield-alt text-sm"></i></span>
-                    Permisos del Sistema
-                </h4>
-
-                <div class="grid grid-cols-1 gap-6">
-                    @foreach($permissionGroups as $module => $groupPermissions)
-                        <div class="border border-gray-200 rounded-lg p-4 bg-gray-50/50">
-                            <!-- Título del Módulo (Select All) -->
-                            <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-200">
-                                <span class="font-bold text-gray-800 uppercase text-xs tracking-wider">{{ $module }}</span>
-                                <label class="flex items-center gap-2 cursor-pointer text-xs text-blue-600 hover:text-blue-800">
-                                    <input type="checkbox" class="form-checkbox rounded text-blue-600 focus:ring-blue-500 w-4 h-4 module-selector" />
-                                    Seleccionar todo
+        <div class="kt-container-fixed">
+            
+        
+            <div class="grid gap-5 lg:gap-7.5">
+                <div class="kt-card pb-2.5">
+                    <div class="kt-card-header" id="basic_settings">
+                        <h3 class="kt-card-title">
+                        Datos generales
+                        </h3>
+                    </div>
+                    <div class="kt-card-content grid gap-5">
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Nombre del Rol
                                 </label>
-                            </div>
-
-                            <!-- Lista de Permisos -->
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                @foreach($groupPermissions as $perm)
-                                    <label class="flex items-start gap-3 p-2 hover:bg-white rounded transition cursor-pointer border border-transparent hover:border-gray-200">
-                                        <input type="checkbox" name="permissions[]" value="{{ $perm->id }}"
-                                            class="form-checkbox rounded text-blue-600 focus:ring-blue-500 w-4 h-4 mt-1 permission-item"
-                                            {{ in_array($perm->id, old('permissions', $permissions)) ? 'checked' : '' }}
-                                        />
-                                        <div>
-                                            <span class="block text-sm font-medium text-gray-700">{{ $perm->name }}</span>
-                                            <span class="block text-xs text-gray-400">{{ $perm->description }}</span>
-                                        </div>
-                                    </label>
-                                @endforeach
+                                <input class="kt-input" type="text" name="name" value="{{ old('name', $role->name) }}">
                             </div>
                         </div>
-                    @endforeach
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                                Descripción
+                                </label>
+                                <input class="kt-input" type="text" name="description" value="{{ old('description', $role->description) }}">
+                            </div>
+                        </div>
+                    </div>
                 </div>
+             @foreach($permissionGroups as $module => $groupPermissions)
+                <div class="kt-card">
+
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Permisos para {{ $module }}
+                        </h3>
+                        @php
+                            // 1. Extraemos solo los IDs de los permisos de este módulo actual
+                            $groupIDs = $groupPermissions->pluck('id')->toArray();
+                            
+                            // 2. Verificamos si todos los IDs de este grupo están presentes en el array de permisos del rol
+                            // Utilizamos array_diff: si no hay diferencias, es porque todos están seleccionados.
+                            $allSelected = count($groupIDs) > 0 && empty(array_diff($groupIDs, old('permissions', $permissions)));
+                        @endphp
+                        <div class="flex items-center gap-2">
+                            <label class="group text-2sm font-medium inline-flex items-center gap-2">
+                                <span class="inline-flex items-center gap-2">
+                                    Seleccionar todo
+                                    <span class="group-has-checked:hidden">
+                                        Off
+                                    </span>
+                                    <span class="hidden group-has-checked:inline">
+                                        On
+                                    </span>
+                                </span>
+                                <input 
+                                    class="kt-switch kt-switch-sm module-selector" 
+                                    name="check" 
+                                    type="checkbox"
+                                    {{ $allSelected ? 'checked' : '' }}
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+
+                    <div class="kt-card-content grid grid-cols-1 lg:grid-cols-2 gap-5 py-5 lg:py-7.5">
+                    @foreach($groupPermissions as $perm)
+                        <div class="rounded-xl border border-border p-4 flex items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-3.5">
+                                <div class="relative size-[45px] shrink-0">
+                                    <div
+                                        <i class="ki-filled ki-setting-2 text-3xl text-primary"></i>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <span class="flex items-center gap-1.5 leading-none font-medium text-sm text-mono">
+                                        {{ $perm->name }}
+                                    </span>
+                                    <span class="text-sm text-secondary-foreground">
+                                        {{ $perm->description }}
+                                    </span>
+                                </div>
+                            </div>
+                            <input  type="checkbox"
+                                    class="kt-switch kt-switch-sm permission-item" 
+                                    name="permissions[]" 
+                                    value="{{ $perm->id }}"
+                                    {{ in_array($perm->id, old('permissions', $permissions)) ? 'checked' : '' }} 
+                            />
+                        </div>
+                    @endforeach
+                    </div>
+                </div>
+            @endforeach            
             </div>
         </div>
-
-        <div class="kt-card-footer border-t border-gray-200 py-4 px-6 flex justify-end gap-3">
-            <a href="{{ route('admin.roles.index') }}" class="btn btn-light">Cancelar</a>
-            <button type="submit" class="btn btn-primary">
-                {{ $role->exists ? 'Actualizar Rol' : 'Guardar Rol' }}
-            </button>
-        </div>
     </form>
-</div>
-
-<!-- Script para "Seleccionar todo" por módulo -->
+    <!-- End of Container -->
+    <!-- Script para "Seleccionar todo" por módulo -->
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
         const selectors = document.querySelectorAll('.module-selector');
-        
+
         selectors.forEach(selector => {
-            selector.addEventListener('change', function() {
-                // Buscar el contenedor padre
-                const moduleContainer = this.closest('.border');
-                // Buscar todos los checkboxes de permisos dentro de este módulo
-                const permissions = moduleContainer.querySelectorAll('.permission-item');
+            selector.addEventListener('change', function () {
+                // 1. Buscamos el contenedor 'kt-card' que envuelve a todo el módulo
+                const moduleContainer = this.closest('.kt-card');
                 
-                permissions.forEach(p => p.checked = this.checked);
+                // 2. Buscamos los checkboxes de permisos SOLO dentro de este contenedor
+                const permissions = moduleContainer.querySelectorAll('.permission-item');
+
+                // 3. Aplicamos el estado del selector a todos los hijos
+                permissions.forEach(p => {
+                    p.checked = this.checked;
+                });
             });
         });
     });
