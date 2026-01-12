@@ -1,71 +1,155 @@
 @extends('layouts.backend.base')
 
 @section('content')
-<div class="kt-card max-w-2xl mx-auto">
-    <div class="kt-card-header border-b border-gray-200 py-4 px-6">
-        <h3 class="font-bold text-gray-800">
-            {{ $permission->exists ? 'Editar Permiso' : 'Nuevo Permiso' }}
-        </h3>
-    </div>
-
+     <!-- Container -->
+     <div class="kt-container-fixed">
+      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+       <div class="flex flex-col justify-center gap-2">
+        <h1 class="text-xl font-medium leading-none text-mono">
+         Permisos
+        </h1>
+        <div class="flex items-center gap-2 text-sm font-normal text-secondary-foreground">
+         Establecer las propiedaddes de los permisos
+        </div>
+       </div>
+      </div>
+     </div>
+     <!-- End of Container -->
+     <!-- Container -->
     <form action="{{ $permission->exists ? route('admin.permissions.update', $permission->id) : route('admin.permissions.store') }}" method="POST">
-        @csrf
-        @if($permission->exists) @method('PUT') @endif
+    @csrf
+    @if($permission->exists) @method('PUT') @endif
+     <div class="kt-container-fixed">
+      <!-- begin: grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 lg:gap-7.5">
+       <div class="col-span-2">
+        <div class="flex flex-col gap-5 lg:gap-7.5">
+         <div class="kt-card min-w-full">
+          <div class="kt-card-header gap-2">
+           <h3 class="kt-card-title">
+            {{ $permission->exists ? 'Editar Permiso:' : 'Nuevo Permiso' }}
+           </h3>
+           <div class="flex items-center gap-2">
+            <label class="kt-label">
+             <input type="checkbox" 
+                    name="auditable" 
+                    id="chk_audit" 
+                    class="kt-switch kt-switch-sm" 
+                    {{ old('auditable', $permission->auditable) ? 'checked' : '' }}
+                    type="checkbox" 
+                    value="1"
+                />
+             Auditar
+            </label>
+           </div>
+          </div>
+          <div class="kt-card-content lg:py-7.5 py-5">
+            <div class="kt-card-content grid gap-5">
+                <div class="w-full">
+                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                        Nombre del Permiso
+                        </label>
+                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                        <input type="text" name="name" id="name_input" class="kt-input" value="{{ old('name', $permission->name) }}" required/>
+                        </div>
+                    </div>
+                </div>
 
-        <div class="p-6 space-y-6">
-            
-            <!-- Nombre -->
-            <div>
-                <label class="form-label required">Nombre del Permiso</label>
-                <input type="text" name="name" id="name_input" class="form-control" value="{{ old('name', $permission->name) }}" required placeholder="Ej: Crear Reportes" />
-                <div class="form-text">Nombre legible para mostrar en la lista.</div>
+                <div class="w-full">
+                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                        Slug (Código)
+                        </label>
+                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                        <input value="{{ old('slug', $permission->slug) }}" type="text" name="slug" id="slug_input" class="kt-input"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full">
+                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                        Módulo
+                        </label>
+                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                        <input list="modules_list" type="text" name="module" class="kt-input" value="{{ old('module', $permission->module) }}" required/>
+                        <datalist id="modules_list">
+                            @foreach($modules as $mod)
+                                <option value="{{ $mod }}">
+                            @endforeach
+                        </datalist>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full">
+                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                        <label class="kt-form-label flex items-center gap-1 max-w-56">
+                        Descripción
+                        </label>
+                        <div class="flex flex-col tems-start grow gap-3 w-full">
+                        <textarea  name="description" class="kt-input" rows="2">{{ old('description', $permission->description) }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+
             </div>
+           <div class="border-t border-border my-7.5">
+           </div>
 
-            <!-- Slug (Auto-generado) -->
-            <div>
-                <label class="form-label required">Slug (Código)</label>
-                <input type="text" name="slug" id="slug_input" class="form-control bg-gray-100" value="{{ old('slug', $permission->slug) }}" required placeholder="Ej: reports.create" />
-                <div class="form-text">Identificador único para usar con @@can().</div>
+           <div class="flex justify-end">
+            <div class="kt-container-fixed">
+                <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+                    <div class="flex flex-col justify-center gap-2">
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <a class="kt-btn kt-btn-outline" href="{{ route('admin.permissions.index') }}">
+                            Cancelar
+                        </a>
+                        <button type="submit" class="kt-btn kt-btn-primary">
+                            {{ $permission->exists ? 'Actualizar' : 'Guardar' }}
+                        </button>
+                    </div>
+                </div>
             </div>
+           </div>
 
-            <!-- Módulo (Datalist) -->
-            <div>
-                <label class="form-label required">Módulo</label>
-                <input list="modules_list" type="text" name="module" class="form-control" value="{{ old('module', $permission->module) }}" required placeholder="Ej: Reportes" />
-                <datalist id="modules_list">
-                    @foreach($modules as $mod)
-                        <option value="{{ $mod }}">
-                    @endforeach
-                </datalist>
-                <div class="form-text">Agrupador para la matriz de roles.</div>
-            </div>
-
-            <!-- Descripción -->
-            <div>
-                <label class="form-label">Descripción</label>
-                <textarea name="description" class="form-control" rows="2">{{ old('description', $permission->description) }}</textarea>
-            </div>
-
-            <!-- Auditable -->
-            <div class="flex items-center gap-3 border p-4 rounded bg-gray-50">
-                <input type="checkbox" name="auditable" id="chk_audit" class="form-checkbox h-5 w-5 text-blue-600 rounded" 
-                    {{ old('auditable', $permission->auditable) ? 'checked' : '' }} value="1">
-                <label for="chk_audit" class="cursor-pointer select-none">
-                    <span class="block font-bold text-gray-700">Registrar en Auditoría</span>
-                    <span class="block text-xs text-gray-500">Si se marca, cada vez que se use este permiso se guardará un log en MongoDB.</span>
-                </label>
-            </div>
-
+          </div>
+         </div>
         </div>
-
-        <div class="kt-card-footer border-t border-gray-200 py-4 px-6 flex justify-end gap-3">
-            <a href="{{ route('admin.permissions.index') }}" class="btn btn-light">Cancelar</a>
-            <button type="submit" class="btn btn-primary">
-                {{ $permission->exists ? 'Actualizar' : 'Guardar' }}
-            </button>
+       </div>
+       <div class="col-span-1">
+        <div class="flex flex-col gap-5 lg:gap-7.5">
+         <div class="kt-card">
+          <div class="kt-card-header">
+           <div class="flex items-center flex-wrap lg:flex-nowrap gap-1.5">
+            <h3 class="kt-card-title">
+             Indicaciones
+            </h3>
+           </div>
+          </div>
+          <div class="kt-card-content flex flex-col gap-4">
+           <div class="flex flex-col gap-1.5">
+            <p class="text-sm text-secondary-foreground">
+                <ol class="max-w-md space-y-1 text-body list-inside">
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Nombre:</span> Etiqueta descriptiva para identificar la función del permiso.</li>
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Slug:</span> Identificador único para validación en código y directivas @@can().</li>
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Módulo:</span> Categoría para agrupar permisos por área funcional.</li>
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Auditoría:</span> Active esta casilla si requiere que el uso de este permiso quede registrado en el historial del sistema.</li>
+                </ol>
+            </p>
+           </div>
+          </div>
+         </div>
         </div>
-    </form>
-</div>
+       </div>
+      </div>
+      <!-- end: grid -->
+     </div>
+     </form>
+     <!-- End of Container -->
 
 <script>
     // Auto-generar slug

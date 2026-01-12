@@ -31,7 +31,7 @@
                     </a>
                     <button type="submit" class="kt-btn kt-btn-primary">
                         {{ $role->exists ? 'Actualizar Rol' : 'Guardar Rol' }}
-                        </a>
+                    </button>
                 </div>
             </div>
         </div>

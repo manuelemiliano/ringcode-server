@@ -103,7 +103,8 @@ Route::middleware(['auth','no-cache','auditar','check.session'])->group(function
         // Route::resource crea automáticamente las rutas create, store, edit, update, destroy.
     Route::resource('permisos', PermissionController::class)
         ->except(['index', 'show']) // Index y data ya están definidos arriba
-        ->names('admin.permissions');
+        ->names('admin.permissions')
+        ->parameters(['permisos' => 'permission']);;
 
     
     // CRUD Usuarios

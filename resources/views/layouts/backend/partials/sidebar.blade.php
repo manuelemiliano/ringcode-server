@@ -102,7 +102,7 @@
            </span>
           </div>
           <div class="kt-menu-accordion gap-1 relative before:absolute before:start-[32px] ps-[22px] before:top-0 before:bottom-0 before:border-s before:border-border">
-           <div class="kt-menu-item {{ $currentRoute == 'admin.roles.index' ? 'active' : '' }}">
+           <div class="kt-menu-item {{ \Illuminate\Support\Str::startsWith($currentRoute, ['admin.roles.index', 'admin.roles.create','admin.roles.edit']) ? 'active' : '' }}">
             <a class="kt-menu-link border border-transparent items-center grow kt-menu-item-active:bg-accent/60 dark:menu-item-active:border-border kt-menu-item-active:rounded-lg hover:bg-accent/60 hover:rounded-lg gap-[5px] ps-[10px] pe-[10px] py-[8px]" href="{{ route('admin.roles.index') }}" tabindex="0">
              <span class="kt-menu-bullet flex w-[6px] -start-[3px] rtl:start-0 relative before:absolute before:top-0 before:size-[6px] before:rounded-full rtl:before:translate-x-1/2 before:-translate-y-1/2 kt-menu-item-active:before:bg-primary kt-menu-item-hover:before:bg-primary">
              </span>
@@ -111,7 +111,7 @@
              </span>
             </a>
            </div>
-           <div class="kt-menu-item {{ $currentRoute == 'admin.permissions.index' ? 'active' : '' }}">
+           <div class="kt-menu-item {{ \Illuminate\Support\Str::startsWith($currentRoute, ['admin.permissions']) ? 'active' : '' }}">
             <a class="kt-menu-link border border-transparent items-center grow kt-menu-item-active:bg-accent/60 dark:menu-item-active:border-border kt-menu-item-active:rounded-lg hover:bg-accent/60 hover:rounded-lg gap-[5px] ps-[10px] pe-[10px] py-[8px]" href="{{ route('admin.permissions.index') }}" tabindex="0">
              <span class="kt-menu-bullet flex w-[6px] -start-[3px] rtl:start-0 relative before:absolute before:top-0 before:size-[6px] before:rounded-full rtl:before:translate-x-1/2 before:-translate-y-1/2 kt-menu-item-active:before:bg-primary kt-menu-item-hover:before:bg-primary">
              </span>
