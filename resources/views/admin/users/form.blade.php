@@ -99,7 +99,15 @@
                                 <label class="kt-form-label flex items-center gap-1 max-w-56">
                                 Estatus de la Cuenta
                                 </label>
-                                <select name="cat_status" class="hidden" data-kt-select="true" data-kt-select-initialized="true">
+                                <select
+                                    class="kt-select"
+                                    data-kt-select="true"
+                                    data-kt-select-placeholder="Select a framework"
+                                    name="cat_status"
+                                    data-kt-select-config='{
+                                        "optionsClass": "kt-scrollable overflow-auto max-h-[250px]"
+                                    }'
+                                    >
                                     @foreach($statuses as $status)
                                         <option value="{{ $status->id }}" {{ old('cat_status', $user->cat_status) == $status->id ? 'selected' : '' }}>
                                             {{ $status->etiqueta }}

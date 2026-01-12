@@ -38,7 +38,7 @@
            <label class="kt-input">
             <i class="ki-filled ki-magnifier">
             </i>
-            <input data-kt-datatable-search="#team_crew_table" placeholder="Search roles" type="text" value=""/>
+            <input data-kt-datatable-search="#team_crew_table" placeholder="Buscar roles" type="text" value=""/>
            </label>
           </div>
          </div>
