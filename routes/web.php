@@ -20,7 +20,19 @@ use App\Http\Controllers\Admin\{
     AuditController,
     SystemConfigController,
 };
+use App\Http\Controllers\Auth\{
+    ExpiredPasswordController,
+};
+use App\Http\Middleware\{
+    CheckPasswordExpiration,
+};
 
+
+// 1. Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
+Route::middleware(['auth'])->group(function () {
+    Route::get('/password/expired', [ExpiredPasswordController::class, 'show'])->name('password.expired');
+    Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
+});
 
 // Redirect public user
 Route::get('/', function () { return redirect('/public'); });
@@ -61,7 +73,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
+Route::middleware(['auth','no-cache','auditar','check.session',CheckPasswordExpiration::class])->group(function () {
     
     // Configuración del Sistema
     Route::get('/configuracion', [SystemConfigController::class, 'index'])

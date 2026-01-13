@@ -101,6 +101,15 @@ class Usuario extends Authenticatable
     }
 
     /**
+     * Relacion con password history
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<PasswordHistory, Usuario>
+     */
+    public function historialPasswords()
+    {
+        return $this->hasMany(PasswordHistory::class, 'usuario_id')->orderBy('created_at', 'desc');
+    }
+
+    /**
      * Recupera una configuración VIGENTE específica.
      * Uso: $user->getConfig('paginacion', 10);
      */

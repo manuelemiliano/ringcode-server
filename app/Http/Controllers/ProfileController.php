@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use App\Models\Usuario;
+use App\Services\PasswordSecurity;
 
 class ProfileController extends Controller
 {
@@ -90,17 +91,30 @@ class ProfileController extends Controller
     // 5. Contraseña
     public function updatePassword(Request $request)
     {
+        // 1. Validaciones Dinámicas
         $request->validate([
             'current_password' => 'required|current_password',
-            'password' => 'required|confirmed|min:8|different:current_password',
+            'password' => PasswordSecurity::getValidationRules(), // <--- REGLAS DINÁMICAS
         ]);
 
         $user = auth()->user();
+
+        // 2. Validación de Historial
+        if (!PasswordSecurity::checkHistory($user, $request->password)) {
+            $limit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+            return back()->withErrors(['password' => "No puedes usar ninguna de tus últimas $limit contraseñas."]);
+        }
+
+        // 3. Guardar en Historial ANTES de actualizar
+        PasswordSecurity::storeHistory($user, $user->password);
+
+        // 4. Actualizar
         $user->update([
-            'password' => Hash::make($request->password)
+            'password' => Hash::make($request->password),
+            'password_changed_at' => now() // <--- Importante para la caducidad
         ]);
 
-        return back()->with('status', 'Contraseña actualizada correctamente.');
+        return back()->with('success', 'Contraseña actualizada y políticas de seguridad aplicadas.');
     }
 
     // 6. Preferencias (EAV)

@@ -1,9 +1,14 @@
 @extends('layouts.backend.base')
 
 @section('content')
-     <!-- Container -->
+
+<form action="{{ route('admin.config.update') }}" method="POST">
+    @csrf
+    @method('PUT')     
+
      <div class="kt-container-fixed">
       <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+        
        <div class="flex flex-col justify-center gap-2">
         <h1 class="text-2xl font-semibold leading-none text-mono mb1.5">
          Configuración del sistema
@@ -19,16 +24,7 @@
          </span>
         </div>
        </div>
-      </div>
-     </div>
-     <!-- End of Container -->
 
-<form action="{{ route('admin.config.update') }}" method="POST">
-    @csrf
-    @method('PUT')     
-
-     <div class="kt-container-fixed">
-      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
        <div class="flex flex-col justify-center gap-2">
        </div>
        <div class="flex items-center gap-2.5">
