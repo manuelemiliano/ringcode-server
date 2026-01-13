@@ -64,28 +64,6 @@
          <div class="flex flex-wrap gap-2 lg:gap-5">
           <div class="flex">
 
-            <!--begin::Date Range Input-->
-            <div class="kt-input w-64">
-                <i class="ki-outline ki-calendar">
-                </i>
-                <input 
-                    class="grow" 
-                    data-kt-date-picker="true" 
-                    data-kt-date-picker-action-buttons="true" 
-                    data-kt-date-picker-display-months-count="2" 
-                    data-kt-date-picker-input-mode="true" 
-                    data-kt-date-picker-months-to-switch="1" 
-                    data-kt-date-picker-position-to-input="left" 
-                    data-kt-date-picker-selection-dates-mode="multiple-ranged" 
-                    data-kt-date-picker-type="multiple" 
-                    id="kt_daterangepicker_1" 
-                    placeholder="Seleccione un rango de fechas" 
-                    readonly="" 
-                    type="text"
-                />
-            </div>
-            <!--end::Date Range Input-->
-            &nbsp;&nbsp;&nbsp;
             <label class="kt-input">
                 <i class="ki-filled ki-magnifier">
                 </i>
@@ -230,95 +208,58 @@
             var datatableEl = document.getElementById('kt_datatable_audit');
             if (!datatableEl) return;
 
-            // 1. INICIALIZAR TABLA (Una sola vez, configuración simple)
+            // 1. INICIALIZAR TABLA
             var datatable = new KTDataTable(datatableEl, {
                 apiEndpoint: '{{ route("admin.auditoria.data") }}',
                 requestMethod: 'GET',
                 search: {
                     delay: 400,
-                    key: 'search' // Coincide con el controlador
+                    key: 'search'
                 },
                 mapResponse: function (response) { return response; },
                 columns: {
-                    date: {
-                        title: 'Fecha',
-                        render: function(val, row) { return `<div class="flex flex-col"><span class="text-gray-800 font-bold text-sm">${row.date}</span><span class="text-gray-400 text-xs">${row.date_human}</span></div>`; }
-                    },
-                    usuario: {
-                        title: 'Usuario',
-                        render: function(val, row) {
-                            var color = val === 'Invitado' ? 'text-gray-500' : 'text-blue-600 font-bold';
-                            return `<span class="${color}">${val}</span><div class="text-xs text-gray-400" title="${row.ip}">${row.ip}</div>`;
-                        }
-                    },
-                    permiso: { title: 'Acción', render: function(val) { 
-                        return `<span class="kt-badge kt-badge-outline">${val}</span>`; 
-                        } 
-                    },
-                    details: {
-                        title: 'Detalles',
-                        render: function(val, row) {
-                            var methodColor = row.metodo === 'GET' ? 'text-blue-500' : (row.metodo === 'POST' ? 'text-green-500' : 'text-orange-500');
-                            return `<div class="flex flex-col"><span class="font-mono text-xs ${methodColor} font-bold">${row.metodo}</span><span class="text-gray-600 text-xs truncate w-48" title="${row.full_url}">${row.url}</span></div>`;
-                        }
-                    },
-                    status: {
-                        title: 'Status',
-                        render: function(val) {
-                            var color = val >= 200 && val < 300 ? 'bg-green-100 text-green-800' : (val >= 300 && val < 400 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800');
-                            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${color}">${val}</span>`;
-                        }
-                    },
-                    actions: {
-                        title: 'Payload',
-                        render: function(val, row) {
-                            var safeJson = encodeURIComponent(row.payload_json);
-                            return `<div class="flex justify-end"><button class="btn btn-icon btn-sm btn-light-info" onclick="showPayload('${safeJson}')" title="Ver Datos"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg></button></div>`;
-                        }
-                    }
+                    date: { title: 'Fecha', render: function(val, row) { return `<div class="flex flex-col"><span class="text-gray-800 font-bold text-sm">${row.date}</span><span class="text-gray-400 text-xs">${row.date_human}</span></div>`; } },
+                    usuario: { title: 'Usuario', render: function(val, row) { var color = val === 'Invitado' ? 'text-gray-500' : 'text-blue-600 font-bold'; return `<span class="${color}">${val}</span><div class="text-xs text-gray-400" title="${row.ip}">${row.ip}</div>`; } },
+                    permiso: { title: 'Acción', render: function(val) { return `<span class="kt-badge kt-badge-outline">${val}</span>`; } },
+                    details: { title: 'Detalles', render: function(val, row) { var methodColor = row.metodo === 'GET' ? 'text-blue-500' : (row.metodo === 'POST' ? 'text-green-500' : 'text-orange-500'); return `<div class="flex flex-col"><span class="font-mono text-xs ${methodColor} font-bold">${row.metodo}</span><span class="text-gray-600 text-xs truncate w-48" title="${row.full_url}">${row.url}</span></div>`; } },
+                    status: { title: 'Status', render: function(val) { var color = val >= 200 && val < 300 ? 'bg-green-100 text-green-800' : (val >= 300 && val < 400 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'); return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${color}">${val}</span>`; } },
+                    actions: { title: 'Payload', render: function(val, row) { var safeJson = encodeURIComponent(row.payload_json); return `<div class="flex justify-end"><button class="btn btn-icon btn-sm btn-light-info" onclick="showPayload('${safeJson}')" title="Ver Datos"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg></button></div>`; } }
                 },
                 pageSize: 10,
             });
 
-            // 2. CONECTAR SELECT DE USUARIO AL BUSCADOR
+            // 2. LISTENER USUARIO
             const filterUserSelect = document.getElementById('filter_user');
             if (filterUserSelect) {
                 filterUserSelect.addEventListener('change', function() {
                     const userId = this.value;
                     if (userId) {
-                        // AQUÍ ESTÁ EL TRUCO: Enviamos el prefijo 'uid:'
-                        console.log('Filtrando por usuario:', userId);
+                        console.log('Filtro Usuario:', userId);
                         datatable.search('uid:' + userId);
-                        
-                        // Opcional: Limpiar el input de texto visualmente para no confundir
-                        if(searchInput) searchInput.value = ''; 
+                        // Limpiar los otros filtros visualmente
+                        if(document.getElementById('kt_daterangepicker_1')) document.getElementById('kt_daterangepicker_1').value = '';
                     } else {
-                        // Si borran la selección, limpiamos la búsqueda
                         datatable.search('');
                     }
                 });
             }
 
-            // 3. BUSCADOR DE TEXTO (Enter)
+            // 4. LISTENER BUSCADOR TEXTO
             var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_audit"]');
             if (searchInput) {
                 searchInput.addEventListener('keyup', function (e) {
                     if (e.key === 'Enter') {
-                        // Limpiamos el select si escriben manualmente
                         if(filterUserSelect) filterUserSelect.value = '';
+                        if(dateInput) dateInput.value = '';
                         datatable.search(e.target.value);
                     }
                 });
             }
 
-            // 4. CARGA INICIAL (Si venimos desde la tabla de usuarios)
-            // Esto sucede automáticamente solo una vez al cargar la página
+            // 5. CARGA INICIAL
             const urlParams = new URLSearchParams(window.location.search);
             const initialUserId = urlParams.get('user_id');
-            
             if (initialUserId) {
-                // Ejecutamos la búsqueda inmediatamente
-                // Nota: El select ya viene seleccionado desde Blade, así que solo disparamos la búsqueda
                 datatable.search('uid:' + initialUserId);
             }
         };

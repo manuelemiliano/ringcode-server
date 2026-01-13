@@ -33,15 +33,15 @@ class AuditController extends Controller
         $search = $request->input('search') ?? $request->input('query');
 
         if ($search) {
-            // ESTRATEGIA DE PREFIJOS
+            // --- ESTRATEGIA DE PREFIJOS ---
+            
+            // CASO A: Filtro por Usuario (uid:123)
             if (str_starts_with($search, 'uid:')) {
-                // 1. FILTRO EXACTO POR USUARIO
-                // Extraemos el ID después de 'uid:'
                 $userId = substr($search, 4);
                 $query->where('usuario_id', (int)$userId);
             } 
+            // CASO B: Búsqueda General (Texto)
             else {
-                // 2. BÚSQUEDA GENERAL (Regex)
                 $query->where(function($q) use ($search) {
                     $regex = new \MongoDB\BSON\Regex($search, 'i');
                     $q->where('usuario_nombre', 'regex', $regex)
