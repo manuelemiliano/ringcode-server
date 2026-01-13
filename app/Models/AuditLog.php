@@ -24,4 +24,9 @@ class AuditLog extends Model
         'payload',
         'created_at'
     ];
+
+    // Importante: Los fechas en Mongo son objetos BSON, esto ayuda a que Laravel las entienda
+    protected $casts = [
+        'created_at' => 'datetime',
+    ];
 }

@@ -242,8 +242,14 @@
                             var editUrl = "{{ route('admin.users.edit', 0) }}".replace('/0', '/' + row.id);
                             var deleteUrl = "{{ route('admin.users.destroy', 0) }}".replace('/0', '/' + row.id);
                             var csrfToken = '{{ csrf_token() }}';
+                            var auditUrl = "{{ route('admin.auditoria.index') }}" + "?user_id=" + row.id;
                             return `
                                 <div class="flex justify-end items-center gap-2">
+                                    <a href="${auditUrl}" class="group p-2 rounded-md hover:bg-yellow-50 transition" title="Ver Actividad">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500 group-hover:text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    </a>
                                     <a href="${editUrl}" class="group p-2 rounded-md hover:bg-blue-50 transition">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500 group-hover:text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                     </a>

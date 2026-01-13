@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\{
     PermissionController,
     UserController,
     CatalogoController,
+    AuditController,
 };
 
 
@@ -61,6 +62,12 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     
+
+    // Auditorías en MongoDB
+    Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
+        Route::get('/', 'index')->middleware('can:audit.search')->name('index');
+        Route::get('/api', 'data')->middleware('can:audit.search')->name('data');
+    });
 
     // Módulo de Catálogos
     Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {
