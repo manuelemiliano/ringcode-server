@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // 2. EVENTOS: Para el Log de Sesiones (Login/Logout)
-        Event::subscribe(LoginEventSubscriber::class);
+        //Event::subscribe(LoginEventSubscriber::class);
 
         // 3. SEGURIDAD: Para los Permisos RBAC (@can)
         Gate::before(function ($user, $ability) {

@@ -13,64 +13,52 @@ use App\Models\Usuario;
 class LoginEventSubscriber
 {
     /**
-     * Se ejecuta cuando el usuario hace Login exitoso.
+     * Login Exitoso
      */
     public function handleUserLogin(Login $event) {
-        // 1. Registrar en el Log Histórico (Esto se queda igual)
         LoginLog::create([
-            'usuario_id' => $event->user->id,
-            'usuario_input' => $event->user->correo, // Ojo: Asegúrate que $event->user tenga cargado este dato
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
-            'exitoso' => true,
+            'usuario_id'    => $event->user->id,
+            // CORRECCIÓN: Usamos request('login') para guardar lo que escribió (user o email)
+            // Si por alguna razón es login social o API, usamos el correo como fallback
+            'usuario_input' => request()->input('login', $event->user->correo), 
+            'ip_address'    => request()->ip(),
+            'user_agent'    => request()->userAgent(),
+            'exitoso'       => true,
             'mensaje_error' => 'Login Exitoso'
         ]);
 
-        // 2. Crear O ACTUALIZAR registro de Sesión Activa (Espejo)
-        // CAMBIO AQUÍ: Usamos updateOrCreate para evitar el error de duplicado
-        /*
-        LoginModel::updateOrCreate(
-            ['session_id' => session()->getId()], // Condición de búsqueda (El ID único)
-            [
-                'usuario_id' => $event->user->id,
-                'ip_address' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-                'last_activity' => now(),
-                'open' => true
-            ]
-        );
-        */
+        // (Aquí va tu lógica comentada o movida de LoginModel si la quitaste, o déjala vacía si la moviste al controlador)
     }
 
     /**
-     * Se ejecuta cuando el usuario hace Logout.
+     * Logout
      */
     public function handleUserLogout(Logout $event) {
         if ($event->user) {
-            // Marcamos la sesión como cerrada en SQL
             LoginModel::where('session_id', session()->getId())
                       ->update(['open' => false]);
         }
     }
 
     /**
-     * Se ejecuta cuando fallan las credenciales.
+     * Login Fallido
      */
     public function handleFailedLogin(Failed $event) {
-        // Intentamos buscar el usuario si existe
-        $usuario = null;
-        if (isset($event->credentials['login'])) {
-            // Lógica simple para intentar hallar el ID (opcional)
-             $usuario = Usuario::where('correo', $event->credentials['login'])
-                        ->orWhere('usuario', $event->credentials['login'])->first();
-        }
+        // CORRECCIÓN: Obtenemos el input directo del request
+        $input = request()->input('login') ?? 'Desconocido';
+        
+        // Intentamos buscar al usuario (Soft match) para llenar el ID si existe
+        $usuario = Usuario::withTrashed()
+                    ->where('correo', $input)
+                    ->orWhere('usuario', $input)
+                    ->first();
 
         LoginLog::create([
-            'usuario_id' => $usuario ? $usuario->id : null,
-            'usuario_input' => $event->credentials['login'] ?? 'Desconocido',
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
-            'exitoso' => false,
+            'usuario_id'    => $usuario ? $usuario->id : null,
+            'usuario_input' => $input, // Guardamos exactamente lo que escribió
+            'ip_address'    => request()->ip(),
+            'user_agent'    => request()->userAgent(),
+            'exitoso'       => false,
             'mensaje_error' => 'Credenciales inválidas'
         ]);
     }

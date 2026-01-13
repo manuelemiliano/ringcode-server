@@ -40,6 +40,10 @@ return new class extends Migration
             $table->string('mensaje_error')->nullable(); // Ej: "Contraseña incorrecta"
             
             $table->timestamps();
+            $table->foreign('usuario_id')
+                ->references('id')
+                ->on('usuarios')
+                ->onDelete('set null'); // Si (hipotéticamente) se borra físico, no perdemos el log, solo el link.
         });
     }
 

@@ -18,7 +18,8 @@
         {{-- Usamos la sintaxis explícita de IF para evitar confusiones de caché --}}
         @if(auth()->user()->can('permissions.create'))
         <a class="kt-btn kt-btn-primary" href="{{ route('admin.permissions.create') }}">
-         + Nuevo Permiso
+           <i class="ki-filled ki-plus-circle"></i> 
+           Nuevo Permiso
         </a>
         @endif
        </div>

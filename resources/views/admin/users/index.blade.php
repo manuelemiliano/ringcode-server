@@ -18,7 +18,8 @@
         {{-- Usamos la sintaxis explícita de IF para evitar confusiones de caché --}}
         @can('users.create')
         <a class="kt-btn kt-btn-primary" href="{{ route('admin.users.create') }}">
-         + Nuevo Usuario
+           <i class="ki-filled ki-plus-circle"></i> 
+           Nuevo Usuario
         </a>
         @endcan
        </div>
