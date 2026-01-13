@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Models;
-
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Model;
 
 class ConfiguracionSistema extends Model
@@ -10,11 +10,19 @@ class ConfiguracionSistema extends Model
     
     protected $fillable = ['clave', 'valor', 'descripcion', 'tipo_dato'];
 
-    // Helper estático para recuperar valores rápido en cualquier lugar
-    // Uso: ConfiguracionSistema::getValor('login_max_attempts', 5);
+    // Helper para obtener valores (con caché)
     public static function getValor($clave, $default = null)
     {
-        $config = self::where('clave', $clave)->first();
-        return $config ? $config->valor : $default;
+        return Cache::remember("sys_config_{$clave}", 3600, function() use ($clave, $default) {
+            $config = self::where('clave', $clave)->first();
+            
+            if (!$config) return $default;
+
+            // Retornamos el tipo correcto
+            if ($config->tipo_dato === 'boolean') return $config->valor === 'true' || $config->valor === '1';
+            if ($config->tipo_dato === 'number') return (int) $config->valor;
+            
+            return $config->valor;
+        });
     }
 }

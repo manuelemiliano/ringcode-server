@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\{
     UserController,
     CatalogoController,
     AuditController,
+    SystemConfigController,
 };
 
 
@@ -62,6 +63,14 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session'])->group(function () {
     
+    // Configuración del Sistema
+    Route::get('/configuracion', [SystemConfigController::class, 'index'])
+        ->middleware('can:system.config')
+        ->name('admin.config.index');
+    Route::put('/configuracion', [SystemConfigController::class, 'update'])
+        ->middleware('can:system.config')
+        ->name('admin.config.update'); // Nota: Auditoría registrará "admin.config.update"
+
 
     // Auditorías en MongoDB
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
