@@ -28,64 +28,44 @@ class AuditController extends Controller
     {
         $query = AuditLog::query();
 
-        // ---------------------------------------------------------
-        // 1. FILTROS (Solo si traen valor real)
-        // ---------------------------------------------------------
-        
-        // A. Usuario
-        if ($userId = $request->input('user_id')) {
-            $query->where('usuario_id', (int)$userId);
-        }
+        // --- LÓGICA DE BÚSQUEDA UNIFICADA ---
+        // Leemos el parámetro 'search' (configurado en el JS) o 'query' (default)
+        $search = $request->input('search') ?? $request->input('query');
 
-        // B. Fechas
-        if ($dateRange = $request->input('date_range')) {
-            $dates = explode(' to ', $dateRange);
-            if (count($dates) === 2) {
-                $start = Carbon::parse($dates[0])->startOfDay();
-                $end = Carbon::parse($dates[1])->endOfDay();
-                $query->whereBetween('created_at', [$start, $end]);
+        if ($search) {
+            // ESTRATEGIA DE PREFIJOS
+            if (str_starts_with($search, 'uid:')) {
+                // 1. FILTRO EXACTO POR USUARIO
+                // Extraemos el ID después de 'uid:'
+                $userId = substr($search, 4);
+                $query->where('usuario_id', (int)$userId);
+            } 
+            else {
+                // 2. BÚSQUEDA GENERAL (Regex)
+                $query->where(function($q) use ($search) {
+                    $regex = new \MongoDB\BSON\Regex($search, 'i');
+                    $q->where('usuario_nombre', 'regex', $regex)
+                      ->orWhere('permiso', 'regex', $regex)
+                      ->orWhere('url', 'regex', $regex)
+                      ->orWhere('ip', 'regex', $regex);
+                });
             }
         }
 
-        // C. Búsqueda General (Regex)
-        // Usamos 'search' O 'query' para compatibilidad
-        $search = $request->input('search') ?? $request->input('query');
+        // --- ORDENAMIENTO (Igual que antes) ---
+        $sortField = $request->input('sortField') ?? 'created_at';
+        $sortOrder = $request->input('sortOrder') ?? 'desc';
+        if ($sortField === 'null') $sortField = 'created_at';
         
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                // Regex 'i' = case insensitive (insensible a mayúsculas)
-                $regex = new \MongoDB\BSON\Regex($search, 'i');
-                $q->where('usuario_nombre', 'regex', $regex)
-                  ->orWhere('permiso', 'regex', $regex)
-                  ->orWhere('url', 'regex', $regex)
-                  ->orWhere('ip', 'regex', $regex);
-            });
-        }
-
-        // ---------------------------------------------------------
-        // 2. ORDENAMIENTO ROBUSTO (Default: Último primero)
-        // ---------------------------------------------------------
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
-
-        // Limpieza de valores nulos o vacíos que pueda enviar el JS
-        if ($sortField === 'null' || empty($sortField)) $sortField = 'created_at';
-        if (empty($sortOrder)) $sortOrder = 'desc';
-
         $query->orderBy($sortField, $sortOrder);
 
-        // ---------------------------------------------------------
-        // 3. PAGINACIÓN
-        // ---------------------------------------------------------
-        $perPage = (int) ($request->input('pageSize') ?? $request->input('size', 10));
+        // --- PAGINACIÓN (Igual que antes) ---
+        $perPage = (int) ($request->input('pageSize') ?? 10);
         $logs = $query->paginate($perPage);
 
-        // ---------------------------------------------------------
-        // 4. TRANSFORMACIÓN DE DATOS
-        // ---------------------------------------------------------
+        // --- TRANSFORMACIÓN (Igual que antes) ---
         $data = $logs->getCollection()->transform(function ($log) {
             return [
-                // Convertimos el ObjectId de Mongo a string para que el JS no falle
                 'id' => (string) $log->_id, 
                 'usuario' => $log->usuario_nombre ?? 'Invitado',
                 'permiso' => $log->permiso,
@@ -94,9 +74,7 @@ class AuditController extends Controller
                 'full_url' => $log->url,
                 'ip' => $log->ip,
                 'status' => $log->status ?? 200,
-                // Payload seguro (si es null o array vacío)
                 'payload_json' => json_encode($log->payload ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                // Formato de fecha seguro
                 'date' => $log->created_at ? $log->created_at->format('d/m/Y H:i:s') : '-',
                 'date_human' => $log->created_at ? $log->created_at->diffForHumans() : '-',
                 'actions' => 'view'
