@@ -24,6 +24,14 @@ class Usuario extends Authenticatable
         'correo',
         'password',
         'cat_status',
+        'password_changed_at',
+    ];
+
+    // CASTING Carbon entenderá automáticamente en el middleware
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password_changed_at' => 'datetime', // <--- IMPORTANTE: Tratar como fecha
+        'password' => 'hashed',
     ];
 
     protected $hidden = [

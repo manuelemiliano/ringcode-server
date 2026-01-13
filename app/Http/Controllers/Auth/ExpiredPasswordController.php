@@ -12,7 +12,16 @@ class ExpiredPasswordController extends Controller
     // 1. Mostrar formulario de bloqueo
     public function show()
     {
-        return view('auth.password-expired');
+        // Recuperamos las políticas activas
+        $policies = [
+            'min_length' => (int) \App\Models\ConfiguracionSistema::getValor('security_password_min_length', 8),
+            'uppercase'  => \App\Models\ConfiguracionSistema::getValor('security_require_uppercase', false),
+            'lowercase'  => \App\Models\ConfiguracionSistema::getValor('security_require_lowercase', false),
+            'numbers'    => \App\Models\ConfiguracionSistema::getValor('security_require_numbers', false),
+            'symbols'    => \App\Models\ConfiguracionSistema::getValor('security_require_symbols', false),
+        ];
+
+        return view('auth.password-expired', compact('policies'));
     }
 
     // 2. Procesar cambio obligado
@@ -40,7 +49,7 @@ class ExpiredPasswordController extends Controller
             'password_changed_at' => now() // ¡Esto desbloquea al usuario!
         ]);
 
-        return redirect()->route('administracion')
+        return redirect()->route('administracion.index')
                          ->with('status', 'Contraseña actualizada. Acceso restablecido.');
     }
 }
