@@ -9,6 +9,7 @@ use App\Http\Controllers\{
     ForgotPasswordController,
     ResetPasswordController,
     ProfileController,
+    LegalAcceptanceController,
 };
 use App\Http\Controllers\Admin\{
     ActiveSessionController,
@@ -82,8 +83,18 @@ Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
 
+// Rutas de Cumplimiento Legal (Accesso restringido pero permitidas por el middleware de bloqueo)
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(function () {
+    
+    Route::get('/legal/pendiente', [LegalAcceptanceController::class, 'show'])
+        ->name('legal.show_pending');
+        
+    Route::post('/legal/{id}/aceptar', [LegalAcceptanceController::class, 'accept'])
+        ->name('legal.accept');
+});
+
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache','auditar','check.session',CheckPasswordExpiration::class,'session.lock'])->group(function () {
+Route::middleware(['auth','no-cache','auditar','check.session','password.expired','session.lock'])->group(function () {
     
     Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:legal.view')->name('index');

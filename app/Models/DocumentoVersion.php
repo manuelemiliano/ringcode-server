@@ -20,4 +20,9 @@ class DocumentoVersion extends Model
     {
         return $this->belongsTo(Catalogo::class, 'cat_status');
     }
+
+    public function aceptaciones()
+    {
+        return $this->hasMany(DocumentoAceptacion::class, 'documento_version_id');
+    }
 }

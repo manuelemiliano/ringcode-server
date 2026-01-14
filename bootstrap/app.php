@@ -19,10 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,
             'session.lock' => \App\Http\Middleware\CheckSessionLock::class,
+            'password.expired' => \App\Http\Middleware\CheckPasswordExpiration::class,
+            'legal.check'      => \App\Http\Middleware\CheckPendingDocuments::class,
         ]);
 
         $middleware->web(append: [
             \App\Http\Middleware\CheckSystemMaintenance::class,
+            \App\Http\Middleware\CheckPendingDocuments::class,
         ]);
 
         // Esto le dice al middleware 'guest': 
