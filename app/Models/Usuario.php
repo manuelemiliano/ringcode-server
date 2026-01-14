@@ -45,6 +45,18 @@ class Usuario extends Authenticatable
      * RELACIONES
      */
 
+    /**
+     * Verifica si el usuario aceptó una versión específica de un documento.
+     */
+    public function haAceptadoVersion($versionId)
+    {
+        return $this->aceptaciones()->where('documento_version_id', $versionId)->exists();
+    }
+    public function aceptaciones()
+    {
+        return $this->hasMany(DocumentoAceptacion::class, 'usuario_id');
+    }
+
     // Relación N:M con Roles (Tabla intermedia 'role_user')
     public function roles()
     {

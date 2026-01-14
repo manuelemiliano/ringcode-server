@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\{
     CatalogoController,
     AuditController,
     SystemConfigController,
+    LegalDocumentController,
 };
 use App\Http\Controllers\Auth\{
     ExpiredPasswordController,
@@ -84,6 +85,42 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Rutas Protegidas (Administración)
 Route::middleware(['auth','no-cache','auditar','check.session',CheckPasswordExpiration::class,'session.lock'])->group(function () {
     
+    Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:legal.view')->name('index');
+        Route::get('/api', 'data')->middleware('can:legal.view')->name('data');
+        
+        Route::get('/crear', 'create')->middleware('can:legal.create')->name('create');
+        Route::post('/', 'store')->middleware('can:legal.create')->name('store');
+        
+        Route::get('/{legal}', 'show')->middleware('can:legal.view')->name('show');
+        
+        // 1. PUBLICAR (Acción crítica)
+        Route::post('/{legal}/publicar', 'publish')
+            ->middleware('can:legal.publish')
+            ->name('publish');
+
+        // 2. EDITAR (Formulario)
+        Route::get('/{legal}/editar', 'edit')
+            ->middleware('can:legal.edit')
+            ->name('edit');
+
+        // 3. ACTUALIZAR (Guardar cambios)
+        Route::put('/{legal}', 'update')
+            ->middleware('can:legal.edit')
+            ->name('update');
+            
+        // Eliminar (Ya estaba en el plan, asegurémonos de tenerla)
+        Route::delete('/{legal}', 'destroy')
+            ->middleware('can:legal.delete')
+            ->name('destroy');
+            
+        // Generar nuevo borrador a partir del publicado
+        Route::post('/{legal}/nueva-version', 'createVersion')
+            ->middleware('can:legal.create')
+            ->name('new_version');
+    });
+
+
     // Configuración del Sistema
     Route::get('/configuracion', [SystemConfigController::class, 'index'])
         ->middleware('can:system.config')

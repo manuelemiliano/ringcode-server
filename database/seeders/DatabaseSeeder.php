@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
             HorizonPermissionSeeder::class,
             SystemModulesSeeder::class,
             ConfigPermissionSeeder::class,
+            LegalCatalogsSeeder::class,
+            LegalPermissionsSeeder::class,
         ]);
     }
 }

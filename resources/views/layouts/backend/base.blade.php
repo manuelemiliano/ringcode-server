@@ -3,6 +3,7 @@
 <head>
     @include('layouts.backend.partials.head')
     @stack('backend_css')
+    @stack('styles')
 </head>
 <body class="antialiased flex h-full text-base text-foreground bg-background demo1 kt-sidebar-fixed kt-header-fixed">
 <!-- Theme Mode -->
@@ -66,5 +67,6 @@
 <!-- Notificaciones Toast -->
 @include('layouts.backend.partials.toast')
 @include('layouts.backend.partials.idle-monitor')
+@stack('scripts')
 </body>
 </html>
