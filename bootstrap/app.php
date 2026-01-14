@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'no-cache' => \App\Http\Middleware\PreventBackHistory::class,
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,
+            'session.lock' => \App\Http\Middleware\CheckSessionLock::class,
         ]);
 
         $middleware->web(append: [

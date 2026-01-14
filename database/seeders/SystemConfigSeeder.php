@@ -30,19 +30,65 @@ class SystemConfigSeeder extends Seeder
             ],
             
             // 1. Longitud
-            ['clave' => 'security_password_min_length', 'valor' => '8', 'tipo_dato' => 'number', 'descripcion' => 'Longitud mínima de la contraseña.'],
+            [
+                'clave' => 'security_password_min_length', 
+                'valor' => '8', 
+                'tipo_dato' => 'number', 
+                'descripcion' => 'Longitud mínima de la contraseña.'
+            ],
             
             // 2. Complejidad (Checkboxes)
-            ['clave' => 'security_require_uppercase', 'valor' => 'true', 'tipo_dato' => 'boolean', 'descripcion' => 'Exigir al menos una letra mayúscula.'],
-            ['clave' => 'security_require_lowercase', 'valor' => 'true', 'tipo_dato' => 'boolean', 'descripcion' => 'Exigir al menos una letra minúscula.'],
-            ['clave' => 'security_require_numbers',   'valor' => 'true', 'tipo_dato' => 'boolean', 'descripcion' => 'Exigir al menos un número.'],
-            ['clave' => 'security_require_symbols',   'valor' => 'false', 'tipo_dato' => 'boolean', 'descripcion' => 'Exigir al menos un símbolo (!@#$).'],
+            [
+                'clave' => 'security_require_uppercase', 
+                'valor' => 'true', 
+                'tipo_dato' => 'boolean', 
+                'descripcion' => 'Exigir al menos una letra mayúscula.'
+            ],
+            [   
+                'clave' => 'security_require_lowercase', 
+                'valor' => 'true', 
+                'tipo_dato' => 'boolean', 
+                'descripcion' => 'Exigir al menos una letra minúscula.'
+            ],
+            [
+                'clave' => 'security_require_numbers',   
+                'valor' => 'true', 
+                'tipo_dato' => 'boolean', 
+                'descripcion' => 'Exigir al menos un número.'
+            ],
+            [
+                'clave' => 'security_require_symbols',   
+                'valor' => 'false', 'tipo_dato' => 'boolean', 
+                'descripcion' => 'Exigir al menos un símbolo (!@#$).'
+            ],
 
             // 3. Caducidad (Temporicidad)
-            ['clave' => 'security_password_lifetime', 'valor' => '90', 'tipo_dato' => 'number', 'descripcion' => 'Días de vigencia de la contraseña (0 = No caduca).'],
+            [
+                'clave' => 'security_password_lifetime', 
+                'valor' => '90', 'tipo_dato' => 'number', 
+                'descripcion' => 'Días de vigencia de la contraseña (0 = No caduca).'
+            ],
 
             // 4. Historial (No repetir)
-            ['clave' => 'security_history_limit', 'valor' => '3', 'tipo_dato' => 'number', 'descripcion' => 'Número de contraseñas anteriores que no se pueden repetir (0 = Desactivado).'],
+            [
+                'clave' => 'security_history_limit', 
+                'valor' => '3', 
+                'tipo_dato' => 'number', 
+                'descripcion' => 'Número de contraseñas anteriores que no se pueden repetir (0 = Desactivado).'
+            ],
+            //bloqueo de pantalla
+            [
+                'clave' => 'security_idle_timeout',
+                'valor' => '15', // Minutos
+                'descripcion' => 'Tiempo de inactividad (minutos) antes de mostrar la advertencia de bloqueo.',
+                'tipo_dato' => 'number'
+            ],
+            [
+                'clave' => 'security_idle_warning',
+                'valor' => '60', // Segundos
+                'descripcion' => 'Tiempo de espera (segundos) en la ventana de advertencia antes de bloquear.',
+                'tipo_dato' => 'number'
+            ],
         ];
 
         foreach ($settings as $s) {

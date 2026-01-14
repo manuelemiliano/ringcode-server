@@ -65,5 +65,6 @@
 <!-- End of Scripts -->
 <!-- Notificaciones Toast -->
 @include('layouts.backend.partials.toast')
+@include('layouts.backend.partials.idle-monitor')
 </body>
 </html>

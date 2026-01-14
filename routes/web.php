@@ -26,12 +26,21 @@ use App\Http\Controllers\Auth\{
 use App\Http\Middleware\{
     CheckPasswordExpiration,
 };
+use App\Http\Controllers\System\{
+    LockScreenController,
+};
 
-
-// 1. Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
+// Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
+    //Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
     Route::get('/password/expired', [ExpiredPasswordController::class, 'show'])->name('password.expired');
     Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
+
+    // Rutas Públicas (para el Middleware de Bloqueo) pero protegidas por Auth
+    Route::get('/bloqueo', [LockScreenController::class, 'show'])->name('system.lock.show');
+    Route::post('/bloqueo', [LockScreenController::class, 'unlock'])->name('system.lock.unlock');
+    // Ruta AJAX para que el JS active el bloqueo
+    Route::post('/api/system/lock', [LockScreenController::class, 'lock'])->name('api.system.lock');
 });
 
 // Redirect public user
@@ -73,7 +82,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache','auditar','check.session',CheckPasswordExpiration::class])->group(function () {
+Route::middleware(['auth','no-cache','auditar','check.session',CheckPasswordExpiration::class,'session.lock'])->group(function () {
     
     // Configuración del Sistema
     Route::get('/configuracion', [SystemConfigController::class, 'index'])

@@ -128,7 +128,7 @@
     </form>
 
     <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_delete_confirm">
-        <div class="kt-modal-content max-w-[500px] w-full">
+        <div class="kt-modal-content max-w-[400px] w-full">
         <div class="kt-modal-header">
             <h3 class="kt-modal-title">Confirmar eliminación</h3>
             <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
