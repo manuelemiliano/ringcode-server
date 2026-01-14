@@ -175,5 +175,6 @@
   <script src="assets/vendors/apexcharts/apexcharts.min.js">
   </script>
   <!-- End of Scripts -->
+   @include('layouts.backend.partials.toast')
  </body>
 </html>

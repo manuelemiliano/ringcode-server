@@ -16,7 +16,7 @@
   <div class="kt-modal kt-modal-center" data-kt-modal="true" id="idle_warning_modal">
     <div class="kt-modal-content max-w-[500px] w-full">
         <div class="kt-modal-header">
-            <h3 class="kt-modal-title">Confirmar eliminación</h3>
+            <h3 class="kt-modal-title">Su sesión se bloqueará</h3>
             <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
                 <i class="ki-filled ki-cross"></i>
             </button>
