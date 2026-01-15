@@ -1,40 +1,7 @@
 <!DOCTYPE html>
 <html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="en">
 
-<head>
-    <base href="../../../../">
-    <title>
-        {{ $documento->nombre }} - Requerido
-    </title>
-    <meta charset="utf-8" />
-    <meta content="follow, index" name="robots" />
-    <link href="https://127.0.0.1:8001/metronic-tailwind-html/demo1/authentication/classic/check-email"
-        rel="canonical" />
-    <meta content="width=device-width, initial-scale=1, shrink-to-fit=no" name="viewport" />
-    <meta content="Check email page, styled with Tailwind CSS" name="description" />
-    <meta content="@keenthemes" name="twitter:site" />
-    <meta content="@keenthemes" name="twitter:creator" />
-    <meta content="summary_large_image" name="twitter:card" />
-    <meta content="Metronic - Tailwind CSS Check Email" name="twitter:title" />
-    <meta content="Check email page, styled with Tailwind CSS" name="twitter:description" />
-    <meta content="assets/media/app/og-image.png" name="twitter:image" />
-    <meta content="https://127.0.0.1:8001/metronic-tailwind-html/demo1/authentication/classic/check-email"
-        property="og:url" />
-    <meta content="en_US" property="og:locale" />
-    <meta content="website" property="og:type" />
-    <meta content="@keenthemes" property="og:site_name" />
-    <meta content="Metronic - Tailwind CSS Check Email" property="og:title" />
-    <meta content="Check email page, styled with Tailwind CSS" property="og:description" />
-    <meta content="assets/media/app/og-image.png" property="og:image" />
-    <link href="assets/media/app/apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180" />
-    <link href="assets/media/app/favicon-32x32.png" rel="icon" sizes="32x32" type="image/png" />
-    <link href="assets/media/app/favicon-16x16.png" rel="icon" sizes="16x16" type="image/png" />
-    <link href="assets/media/app/favicon.ico" rel="shortcut icon" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link href="assets/vendors/apexcharts/apexcharts.css" rel="stylesheet" />
-    <link href="assets/vendors/keenicons/styles.bundle.css" rel="stylesheet" />
-    <link href="assets/css/styles.css" rel="stylesheet" />
-</head>
+@include('layouts.backend.partials.head')
 
 <body class="antialiased flex h-full text-base text-foreground bg-background">
     <!-- Theme Mode -->
@@ -154,14 +121,14 @@
 
 
     <!-- End of Page -->
-    <!-- Scripts -->
-    <script src="assets/js/core.bundle.js">
-    </script>
-    <script src="assets/vendors/ktui/ktui.min.js">
-    </script>
-    <script src="assets/vendors/apexcharts/apexcharts.min.js">
-    </script>
-    <!-- End of Scripts -->
+  <!-- Scripts -->
+  <!-- Core JS -->
+  <script src="{{ asset('assets/js/core.bundle.js') }}"></script>
+
+  <!-- Vendors JS -->
+  <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
+  <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <!-- End of Scripts -->
 </body>
 
 </html>

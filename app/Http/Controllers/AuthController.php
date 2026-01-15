@@ -134,7 +134,7 @@ class AuthController extends Controller
             ActiveSessionsChanged::dispatch('login', "Nuevo acceso: {$user->usuario}");
 
             // Redirección
-            $redirect = redirect()->intended('administracion.index');
+            $redirect = redirect()->intended('administracion');
             
             // Si cerramos una sesión anterior, le avisamos al usuario
             if ($huboSesionCerrada) {

@@ -89,6 +89,36 @@ class SystemConfigSeeder extends Seeder
                 'descripcion' => 'Tiempo de espera (segundos) en la ventana de advertencia antes de bloquear.',
                 'tipo_dato' => 'number'
             ],
+            [
+                'clave' => 'system_app_name', 
+                'valor' => 'Framedev v12', 
+                'tipo_dato' => 'string', 
+                'descripcion' => 'Nombre global de la aplicación'
+            ],
+            [
+                'clave' => 'system_default_description', 
+                'valor' => 'Sistema administrativo empresarial.', 
+                'tipo_dato' => 'string', 
+                'descripcion' => 'Descripción por defecto para SEO'
+            ],
+            [
+                'clave' => 'seo_robots_directive', 
+                'valor' => 'index, follow', 
+                'tipo_dato' => 'string', 
+                'descripcion' => 'Directiva robots (ej: noindex, nofollow)'
+            ],
+            [
+                'clave' => 'social_twitter_handle', 
+                'valor' => '@mi_empresa', 
+                'tipo_dato' => 'string', 
+                'descripcion' => 'Usuario de Twitter para tarjetas'
+            ],
+            [
+                'clave' => 'system_logo_url', 
+                'valor' => 'assets/media/app/default-logo.png', 
+                'tipo_dato' => 'string', 'descripcion' => 
+                'Ruta del Logo Principal'
+            ],
         ];
 
         foreach ($settings as $s) {
