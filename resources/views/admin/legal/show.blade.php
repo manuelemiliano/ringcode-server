@@ -69,7 +69,7 @@
          <div class="kt-card-content lg:py-7.5">
           <div class="flex flex-wrap gap-7.5">
            <div class="flex flex-col gap-3 items-center justify-center size-[140px] rounded-xl ring-1 ring-border bg-secondary-transparent">
-            <img alt="" class="size-[140px]" src="assets/media/patterns/document.svg">
+            <img alt="" class="size-[140px]" src="{{ asset('assets/media/patterns/document.svg') }}">
             </img>
            </div>
            <div class="flex flex-col gap-5 lg:gap-7.5 grow">

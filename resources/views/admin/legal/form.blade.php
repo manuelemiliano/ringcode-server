@@ -43,7 +43,7 @@
          <div class="kt-card-content lg:py-7.5">
           <div class="flex flex-wrap gap-7.5">
            <div class="flex flex-col gap-3 items-center justify-center size-[140px] rounded-xl ring-1 ring-border bg-secondary-transparent">
-            <img alt="" class="size-[140px]" src="assets/media/patterns/document.svg">
+            <img alt="" class="size-[140px]" src="{{ asset('assets/media/patterns/document.svg') }}">
             </img>
             </img>
            </div>
@@ -177,10 +177,10 @@
        <div class="col-span-2">
         <style>
             .upgrade-bg {
-            background-image: url('assets/media/images/2600x1200/bg-14.png');
+                background-image: url("{{ asset('assets/media/images/2600x1200/bg-14.png') }}");
             }
             .dark .upgrade-bg {
-            background-image: url('assets/media/images/2600x1200/bg-14-dark.png');
+                background-image: url("{{ asset('assets/media/images/2600x1200/bg-14-dark.png') }}");
             }
         </style>
         <div class="kt-card rounded-xl">

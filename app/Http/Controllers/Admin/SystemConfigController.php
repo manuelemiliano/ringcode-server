@@ -9,11 +9,11 @@ use Illuminate\Support\Facades\Cache;
 
 class SystemConfigController extends Controller
 {
-    public function index()
+public function index()
     {
-        // Obtenemos todas las configuraciones
-        $configs = ConfiguracionSistema::all();
-        return view('admin.config.index', compact('configs'));
+        // Agrupamos por categoría para iterar fácil en la vista
+        $groupedConfigs = ConfiguracionSistema::all()->groupBy('categoria');
+        return view('admin.config.index', compact('groupedConfigs'));
     }
 
     public function update(Request $request)

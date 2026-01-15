@@ -10,114 +10,131 @@ class SystemConfigSeeder extends Seeder
     public function run(): void
     {
         $settings = [
+            // --- GRUPO: IDENTIDAD Y SEO ---
+            [
+                'clave' => 'system_app_name',
+                'valor' => 'Framedev v12',
+                'categoria' => 'Identidad y SEO',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Nombre global de la aplicación.'
+            ],
+            [
+                'clave' => 'system_logo_url',
+                'valor' => 'assets/media/logos/default.svg',
+                'categoria' => 'Identidad y SEO',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Ruta relativa del logotipo principal.'
+            ],
+            [
+                'clave' => 'system_default_description',
+                'valor' => 'Sistema administrativo empresarial.',
+                'categoria' => 'Identidad y SEO',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Meta descripción por defecto para buscadores.'
+            ],
+            [
+                'clave' => 'seo_robots_directive',
+                'valor' => 'index, follow',
+                'categoria' => 'Identidad y SEO',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Directiva robots (ej: noindex, nofollow).'
+            ],
+            [
+                'clave' => 'social_twitter_handle',
+                'valor' => '@keenthemes',
+                'categoria' => 'Identidad y SEO',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Usuario de Twitter para tarjetas sociales.'
+            ],
+
+            // --- GRUPO: SEGURIDAD DE ACCESO ---
             [
                 'clave' => 'login_max_attempts',
                 'valor' => '5',
-                'descripcion' => 'Número máximo de intentos fallidos antes del bloqueo.',
-                'tipo_dato' => 'number'
+                'categoria' => 'Seguridad y Sesiones',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Intentos fallidos antes del bloqueo temporal.'
             ],
             [
                 'clave' => 'login_decay_minutes',
-                'valor' => '3', // Minutos
-                'descripcion' => 'Tiempo de bloqueo (en minutos) tras superar intentos.',
-                'tipo_dato' => 'number'
+                'valor' => '3',
+                'categoria' => 'Seguridad y Sesiones',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Minutos de castigo tras bloquearse.'
             ],
-            [
-                'clave' => 'system_maintenance_mode',
-                'valor' => 'false',
-                'descripcion' => 'Pone el sistema en modo mantenimiento.',
-                'tipo_dato' => 'boolean'
-            ],
-            
-            // 1. Longitud
-            [
-                'clave' => 'security_password_min_length', 
-                'valor' => '8', 
-                'tipo_dato' => 'number', 
-                'descripcion' => 'Longitud mínima de la contraseña.'
-            ],
-            
-            // 2. Complejidad (Checkboxes)
-            [
-                'clave' => 'security_require_uppercase', 
-                'valor' => 'true', 
-                'tipo_dato' => 'boolean', 
-                'descripcion' => 'Exigir al menos una letra mayúscula.'
-            ],
-            [   
-                'clave' => 'security_require_lowercase', 
-                'valor' => 'true', 
-                'tipo_dato' => 'boolean', 
-                'descripcion' => 'Exigir al menos una letra minúscula.'
-            ],
-            [
-                'clave' => 'security_require_numbers',   
-                'valor' => 'true', 
-                'tipo_dato' => 'boolean', 
-                'descripcion' => 'Exigir al menos un número.'
-            ],
-            [
-                'clave' => 'security_require_symbols',   
-                'valor' => 'false', 'tipo_dato' => 'boolean', 
-                'descripcion' => 'Exigir al menos un símbolo (!@#$).'
-            ],
-
-            // 3. Caducidad (Temporicidad)
-            [
-                'clave' => 'security_password_lifetime', 
-                'valor' => '90', 'tipo_dato' => 'number', 
-                'descripcion' => 'Días de vigencia de la contraseña (0 = No caduca).'
-            ],
-
-            // 4. Historial (No repetir)
-            [
-                'clave' => 'security_history_limit', 
-                'valor' => '3', 
-                'tipo_dato' => 'number', 
-                'descripcion' => 'Número de contraseñas anteriores que no se pueden repetir (0 = Desactivado).'
-            ],
-            //bloqueo de pantalla
             [
                 'clave' => 'security_idle_timeout',
-                'valor' => '15', // Minutos
-                'descripcion' => 'Tiempo de inactividad (minutos) antes de mostrar la advertencia de bloqueo.',
-                'tipo_dato' => 'number'
+                'valor' => '15',
+                'categoria' => 'Seguridad y Sesiones',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Minutos de inactividad antes de bloquear pantalla.'
             ],
             [
                 'clave' => 'security_idle_warning',
-                'valor' => '60', // Segundos
-                'descripcion' => 'Tiempo de espera (segundos) en la ventana de advertencia antes de bloquear.',
-                'tipo_dato' => 'number'
+                'valor' => '60',
+                'categoria' => 'Seguridad y Sesiones',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Segundos de advertencia previa al bloqueo.'
+            ],
+
+            // --- GRUPO: POLÍTICAS DE CONTRASEÑA ---
+            [
+                'clave' => 'security_password_min_length',
+                'valor' => '8',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Longitud mínima requerida.'
             ],
             [
-                'clave' => 'system_app_name', 
-                'valor' => 'Framedev v12', 
-                'tipo_dato' => 'string', 
-                'descripcion' => 'Nombre global de la aplicación'
+                'clave' => 'security_require_uppercase',
+                'valor' => 'true',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir mayúsculas.'
             ],
             [
-                'clave' => 'system_default_description', 
-                'valor' => 'Sistema administrativo empresarial.', 
-                'tipo_dato' => 'string', 
-                'descripcion' => 'Descripción por defecto para SEO'
+                'clave' => 'security_require_lowercase',
+                'valor' => 'true',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir minúsculas.'
             ],
             [
-                'clave' => 'seo_robots_directive', 
-                'valor' => 'index, follow', 
-                'tipo_dato' => 'string', 
-                'descripcion' => 'Directiva robots (ej: noindex, nofollow)'
+                'clave' => 'security_require_numbers',
+                'valor' => 'true',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir números.'
             ],
             [
-                'clave' => 'social_twitter_handle', 
-                'valor' => '@mi_empresa', 
-                'tipo_dato' => 'string', 
-                'descripcion' => 'Usuario de Twitter para tarjetas'
+                'clave' => 'security_require_symbols',
+                'valor' => 'false',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir símbolos especiales.'
             ],
             [
-                'clave' => 'system_logo_url', 
-                'valor' => 'assets/media/app/default-logo.png', 
-                'tipo_dato' => 'string', 'descripcion' => 
-                'Ruta del Logo Principal'
+                'clave' => 'security_password_lifetime',
+                'valor' => '90',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Días de vigencia (0 = Infinito).'
+            ],
+            [
+                'clave' => 'security_history_limit',
+                'valor' => '3',
+                'categoria' => 'Políticas de Contraseña',
+                'tipo_dato' => 'number',
+                'descripcion' => 'No repetir las últimas N contraseñas.'
+            ],
+
+            // --- GRUPO: CONTROL OPERATIVO ---
+            [
+                'clave' => 'system_maintenance_mode',
+                'valor' => 'false',
+                'categoria' => 'Operación del Sistema',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Pone el sitio en modo mantenimiento (Error 503).'
             ],
         ];
 

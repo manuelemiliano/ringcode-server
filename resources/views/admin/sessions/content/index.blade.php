@@ -13,27 +13,35 @@
       </div>
      </div>
      <!-- End of Container -->
-    <div class="kt-card-header flex-wrap gap-2">
+
+     <div class="kt-container-fixed">
+      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+       <div class="flex flex-col justify-center gap-2">
         <h3 class="kt-card-title text-sm">
         Usuarios con sesion activa:
         </h3>
-
-    <form action="{{ route('admin.sessions.index') }}" method="GET" class="d-flex align-items-center position-relative my-1">
-        <div class="flex flex-wrap gap-2 lg:gap-5">
-            <div class="flex">  
-                <!-- Input -->
-                <label class="kt-input">
-                    <i class="ki-filled ki-magnifier"></i>
-                    <input type="text" name="search" 
-                    value="{{ request('search') }}" 
-                    class="form-control form-control-solid w-250px ps-14" 
-                    placeholder="Buscar por nombre, correo o IP..." />
-                </label>
+       </div>
+       <div class="flex items-center gap-2.5">
+        <form action="{{ route('admin.sessions.index') }}" method="GET" class="d-flex align-items-center position-relative my-1">
+            <div class="flex flex-wrap gap-2 lg:gap-5">
+                <div class="flex">  
+                    <!-- Input -->
+                    <label class="kt-input">
+                        <i class="ki-filled ki-magnifier"></i>
+                        <input type="text" name="search" 
+                        value="{{ request('search') }}" 
+                        class="form-control form-control-solid w-250px ps-14" 
+                        placeholder="Buscar por nombre, correo o IP..." />
+                    </label>
+                </div>
             </div>
+        </form>
         </div>
-    </form>
+      </div>
+     </div>
 
-    </div>
+
+
      <!-- Container -->
      <div class="kt-container-fixed">
       <div class="grid gap-5 lg:gap-7.5">

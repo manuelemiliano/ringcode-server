@@ -68,7 +68,7 @@
     </style>
 
 
-    <div class="kt-container-fixed" style="margin-top:50px;">
+    <div class="kt-container-fixed" style="display: flex;justify-content: center;margin-top:50px;padding-bottom:50px;">
         <div class="grid gap-5 lg:gap-7.5">
             <div class="kt-card">
                 <div class="kt-card-content flex flex-col items-center gap-2.5 py-7.5">
