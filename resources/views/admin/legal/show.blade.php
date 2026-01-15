@@ -69,10 +69,7 @@
          <div class="kt-card-content lg:py-7.5">
           <div class="flex flex-wrap gap-7.5">
            <div class="flex flex-col gap-3 items-center justify-center size-[140px] rounded-xl ring-1 ring-border bg-secondary-transparent">
-            <img alt="" class="size-[70px]" src="assets/media/brand-logos/cloud-one.svg">
-             <span class="text-sm font-semibold text-mono">
-              Cloud One
-             </span>
+            <img alt="" class="size-[140px]" src="assets/media/patterns/document.svg">
             </img>
            </div>
            <div class="flex flex-col gap-5 lg:gap-7.5 grow">
@@ -131,10 +128,10 @@
          <div class="kt-card-content pt-4 pb-3">
 
             <div class="bg-white p-4 rounded">
-                <h4 class="font-bold text-gray-700 mb-2">Audiencia (Roles)</h4>
+                <h4 class="text-base font-medium text-mono hover:text-primary mb-px">Audiencia (Roles)</h4>
                 <div class="flex flex-wrap gap-1">
                     @foreach($legal->roles as $rol)
-                        <span class="badge badge-light">{{ $rol->name }}</span>
+                        <span class="kt-badge kt-badge-outline">{{ $rol->name }}</span>
                     @endforeach
                 </div>
             </div>
@@ -146,10 +143,10 @@
         <div class="kt-card grow">
          <div class="kt-card-content lg:7.5">
             <div class="bg-white p-4 rounded">
-                <h4 class="font-bold text-gray-700 mb-2">Detalles Técnicos</h4>
-                <p>Slug: <code class="text-pink-600">{{ $legal->slug }}</code></p>
-                <p>Obligatoriedad: {{ $legal->obligatorio ? 'Sí (Bloquea pantalla)' : 'No (Opcional)' }}</p>
-                <p>Creado: {{ $legal->created_at->format('d/m/Y H:i') }}</p>
+                <h4 class="text-base font-medium text-mono hover:text-primary mb-px">Detalles Técnicos</h4>
+                <p class="text-base font-smedium text-mono hover:text-primary">Slug: <code class="text-pink-600">{{ $legal->slug }}</code></p>
+                <p class="text-base font-smedium text-mono hover:text-primary">Obligatoriedad: {{ $legal->obligatorio ? 'Sí (Bloquea pantalla)' : 'No (Opcional)' }}</p>
+                <p class="text-base font-smedium text-mono hover:text-primary">Creado: {{ $legal->created_at->format('d/m/Y H:i') }}</p>
             </div>
          </div>
         </div>
@@ -160,6 +157,52 @@
      </div>
      <!-- End of Container -->
 
+    <!-- FORMULARIO OCULTO GENÉRICO PARA PUBLICAR -->
+    <form id="form_publish" action="{{ route('admin.legal.publish', $legal->id) }}" method="POST" style="display: none;">
+        @csrf
+    </form>
+
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_publish_confirm">
+        <div class="kt-modal-content max-w-2xl mx-auto max-w-[500px]">
+        <div class="kt-modal-header">
+            <h3 class="kt-modal-title">Confirmar publicación</h3>
+            <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
+                <i class="ki-filled ki-cross"></i>
+            </button>
+        </div>
+        <div class="kt-modal-body">
+            <div class="rounded-lg bg-muted w-full grow h-[200px]">
+
+
+                <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex flex-col gap-3">
+                        <a class="text-base font-medium leading-none text-mono hover:text-primary" href="#">
+                        ¿Publicar documento?
+                        </a>
+                        <span class="text-sm text-secondary-foreground leading-5">
+                        ¿Estás seguro de que deseas publicar este documento?.
+                        </span>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+        <div class="kt-modal-footer">
+            <div></div>
+            <div class="flex gap-4">
+            <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_publish_confirm">
+                Cancel
+            </button>
+            <button class="kt-btn" onclick="submitPublish()">
+                Publicar
+            </button>
+            </div>
+        </div>
+        </div>
+    </div>
 
 <!-- Estilos básicos para que el Markdown se vea bien -->
 <style>
@@ -174,15 +217,26 @@
     .markdown-body th, .markdown-body td { border: 1px solid #dfe2e5; padding: 6px 13px; }
     .markdown-body th { background-color: #f6f8fa; font-weight: bold; }
 </style>
-<form id="form_publish" action="{{ route('admin.legal.publish', $legal->id) }}" method="POST" style="display:none;">
-    @csrf
-</form>
+
 <script>
-    function confirmPublish() {
-        if(confirm('¿Estás seguro de PUBLICAR esta versión?\n\nAl hacerlo, pasará a ser la versión vigente y los usuarios deberán aceptarla.')) {
-            document.getElementById('form_publish').submit();
-        }
+        // --- LÓGICA DE ELIMINACIÓN ---
+    
+    const publishModal = document.getElementById('modal_publish_confirm');
+    const publishForm = document.getElementById('form_publish');
+
+    function confirmPublish(url) {
+        // 2. Mostrar el modal
+		const modal = KTModal.getInstance(publishModal);
+		modal?.show();
     }
+
+    function submitPublish() {
+        // 3. Enviar el formulario
+        publishForm.submit();
+    }
+    
+    // --- FIN LÓGICA DE ELIMINACIÓN --- 
+
 </script>
 
 @endsection
