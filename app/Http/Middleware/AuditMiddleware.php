@@ -37,7 +37,45 @@ class AuditMiddleware
         if ($accionManual) {
             // Pasamos $userToLog al helper
             $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog);
-        } 
+        }
+                // CASO B: Auditoría Automática (Basada en Permisos @can)
+        else {
+            $route = Route::current();
+            
+            if ($route) {
+                $middlewares = $route->gatherMiddleware();
+                $permisoSlug = null;
+
+                // Buscamos el middleware 'can'
+                foreach ($middlewares as $m) {
+                    if (is_string($m) && str_starts_with($m, 'can:')) {
+                        $permisoSlug = explode(':', $m)[1];
+                        break;
+                    }
+                }
+
+                if ($permisoSlug) {
+                    $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
+                        $perm = Permission::where('slug', $permisoSlug)->first();
+                        return $perm ? $perm->auditable : false;
+                    });
+
+                    if ($esAuditable) {
+                        // --- FILTRO DE REDUCCIÓN DE RUIDO ---
+                        // Ignoramos peticiones GET que sean solo para mostrar formularios (.create o .edit)
+                        // Pero mantenemos auditoría en GET index (listados) o show (detalles)
+                        $routeName = $route->getName(); // Ej: admin.permissions.create
+                        $isFormView = $request->isMethod('GET') && 
+                                      (str_ends_with($routeName, '.create') || str_ends_with($routeName, '.edit'));
+
+                        if (!$isFormView) {
+                            $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog);
+                        }
+                    }
+                }
+            }
+        }
+        /* en este caso se captura en auditoria tambien las llamadas a las vistas
         else {
             $route = Route::current();
             
@@ -63,7 +101,7 @@ class AuditMiddleware
                     }
                 }
             }
-        }
+        }*/
 
         if ($logData) {
             ProcessAuditLog::dispatch($logData);

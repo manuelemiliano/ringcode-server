@@ -131,7 +131,7 @@
            </div>
           </div>
           <div class="kt-card-content flex flex-col gap-4">
-           <div class="flex flex-col gap-1.5">
+           <div class="flex flex-col gap-1.5 text-2sm">
             <p class="text-sm text-secondary-foreground">
                 <ol class="max-w-md space-y-1 text-body list-inside">
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Nombre:</span> Etiqueta descriptiva para identificar la función del permiso.</li>

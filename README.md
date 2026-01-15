@@ -204,6 +204,23 @@ export default defineConfig({
 npm run build
 ```
 
+#### Aumentar el límite de "Watchers"
+
+Escribe la configuración fs.inotify.max_user_watches=524288 en el archivo de sistema /etc/sysctl.conf (para que sea permanente aunque reinicies).
+Ejecuta sudo sysctl -p para aplicar los cambios inmediatamente sin reiniciar.
+
+```bash
+echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p
+```
+
+Desarrollo
+
+```bash
+npm run dev
+```
+
+#### Aumentar el límite de "Watchers"
+
 ## 14. Optimizar Laravel para producción
 
 ```bash
@@ -343,15 +360,6 @@ el sistema ya cuanta con los archivos necesarios para trabajar con Reverb pero s
 php artisan reverb:start
 ```
 
-
-#### Aumentar el límite de "Watchers"
-
-Escribe la configuración fs.inotify.max_user_watches=524288 en el archivo de sistema /etc/sysctl.conf (para que sea permanente aunque reinicies).
-Ejecuta sudo sysctl -p para aplicar los cambios inmediatamente sin reiniciar.
-
-```bash
-echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p
-```
 #### Configurar reverb
 
 ```bash

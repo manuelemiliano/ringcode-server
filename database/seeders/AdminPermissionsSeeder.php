@@ -30,6 +30,15 @@ class AdminPermissionsSeeder extends Seeder
                 'auditable' => true // Para que quede registro de quién vio los logs
             ]
         );
+        $permisoEditPerfil = Permission::firstOrCreate(
+            ['slug' => 'edicion.perfil'], // La llave que pusimos en el middleware
+            [
+                'name' => 'Permitir edición del perfil',
+                'description' => 'Permite editar el perfil del propio usuario.',
+                'module' => 'Gestión de Usuarios', // Agrupador para tu futura vista de roles
+                'auditable' => true // Para que quede registro de quién vio los logs
+            ]
+        );
 
         // 2. Crear el Rol "Super Admin"
         $rolAdmin = Role::firstOrCreate(
@@ -41,6 +50,7 @@ class AdminPermissionsSeeder extends Seeder
         // syncWithoutDetaching evita borrar otros permisos si ya tuviera
         $rolAdmin->permissions()->syncWithoutDetaching([$permisoSession->id]);
         $rolAdmin->permissions()->syncWithoutDetaching([$permisoAudit->id]);
+        $rolAdmin->permissions()->syncWithoutDetaching([$permisoEditPerfil->id]);
 
         // 4. Asignar Rol al Usuario ID 1 (Tú)
         $usuario = Usuario::find(1);

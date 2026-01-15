@@ -278,14 +278,26 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
 
 
     // Vista Principal
-    Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/perfil', [ProfileController::class, 'edit'])
+        ->middleware('can:edicion.perfil') // Mismo permiso
+        ->name('profile.edit');
 
     // Procesadores por Sección
-    Route::put('/perfil/basic', [ProfileController::class, 'updateBasic'])->name('profile.update.basic');
-    Route::put('/perfil/additional', [ProfileController::class, 'updateAdditional'])->name('profile.update.additional');
-    Route::put('/perfil/email', [ProfileController::class, 'updateEmail'])->name('profile.update.email');
-    Route::put('/perfil/password', [ProfileController::class, 'updatePassword'])->name('profile.update.password');
-    Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])->name('profile.update.preferences');
+    Route::put('/perfil/basic', [ProfileController::class, 'updateBasic'])
+                    ->middleware('can:edicion.perfil')
+                    ->name('profile.update.basic');
+    Route::put('/perfil/additional', [ProfileController::class, 'updateAdditional'])
+                    ->middleware('can:edicion.perfil')
+                    ->name('profile.update.additional');
+    Route::put('/perfil/email', [ProfileController::class, 'updateEmail'])
+                    ->middleware('can:edicion.perfil')
+                    ->name('profile.update.email');
+    Route::put('/perfil/password', [ProfileController::class, 'updatePassword'])
+                    ->middleware('can:edicion.perfil')
+                    ->name('profile.update.password');
+    Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])
+                    ->middleware('can:edicion.perfil')
+                    ->name('profile.update.preferences');
 });
 
 

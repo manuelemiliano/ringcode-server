@@ -61,6 +61,8 @@
                             <div class="kt-dropdown-menu-separator">
                             </div>
                         </li>
+
+                        @can('edicion.perfil')
                         <li>
                             <a class="kt-dropdown-menu-link" href="{{ route('profile.edit') }}">
                                 <i class="ki-filled ki-badge">
@@ -68,20 +70,28 @@
                                 Mi Perfil
                             </a>
                         </li>
+                        @endcan
+
+                        @can('users.view')
                         <li>
-                            <a class="kt-dropdown-menu-link" href="html/demo1/account/home/user-profile.html">
+                            <a class="kt-dropdown-menu-link" href="{{ route('admin.users.index') }}">
                                 <i class="ki-filled ki-profile-circle">
                                 </i>
                                 Control de Usuarios
                             </a>
                         </li>
+                        @endcan
+
+                        @can('roles.view')
                         <li>
-                            <a class="kt-dropdown-menu-link" href="https://devs.keenthemes.com">
+                            <a class="kt-dropdown-menu-link" href="{{ route('admin.roles.index') }}">
                                 <i class="ki-filled ki-message-programming">
                                 </i>
                                 Roles y Permisos
                             </a>
                         </li>
+                        @endcan
+                        
                         <li>
                             <a class="kt-dropdown-menu-link" href="{{route('public.index')}}">
                                 <i class="ki-filled ki-message-programming">

@@ -78,7 +78,7 @@ class PermissionController extends Controller
     {
         $request->validate([
             'name' => 'required|max:255',
-            'slug' => 'required|unique:permissions,slug|max:255|alpha_dash',
+            'slug' => ['required', 'unique:permissions,slug', 'max:255', 'regex:/^[a-zA-Z0-9\.\-_]+$/'], 
             'module' => 'required|max:255',
             'description' => 'nullable|max:255',
         ]);
