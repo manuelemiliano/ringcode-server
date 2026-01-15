@@ -334,6 +334,53 @@ En cualquier momento puedes ejecutar:
 sudo supervisorctl status
 ```
 
---- 
+
+## 20.  websockets con Laravel Reverb
+
+el sistema ya cuanta con los archivos necesarios para trabajar con Reverb pero se puede reinstalar mediante php artisan install:broadcasting
+
+```bash
+php artisan reverb:start
+```
+
+
+#### Aumentar el límite de "Watchers"
+
+Escribe la configuración fs.inotify.max_user_watches=524288 en el archivo de sistema /etc/sysctl.conf (para que sea permanente aunque reinicies).
+Ejecuta sudo sysctl -p para aplicar los cambios inmediatamente sin reiniciar.
+
+```bash
+echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p
+```
+#### Configurar reverb
+
+```bash
+sudo nano /etc/supervisor/conf.d/reverb.conf
+```
+
+editar archivo:
+
+```bash
+[program:reverb]
+process_name=%(program_name)s
+# Ruta a tu artisan
+command=php /var/www/framedev12/artisan reverb:start
+autostart=true
+autorestart=true
+user=manuelaguado
+redirect_stderr=true
+stdout_logfile=/var/www/framedev12/storage/logs/reverb.log
+```
+
+activar en supervisor:
+
+```bash
+sudo supervisorctl reread
+sudo supervisorctl update
+sudo supervisorctl start reverb
+```
+
+
+---
 
 > 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.

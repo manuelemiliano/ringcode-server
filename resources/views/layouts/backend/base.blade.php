@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="en">
 <head>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('layouts.backend.partials.head')
     @stack('backend_css')
     @stack('styles')
@@ -68,5 +69,34 @@
 @include('layouts.backend.partials.toast')
 @include('layouts.backend.partials.idle-monitor')
 @stack('scripts')
+
+<!-- LÓGICA DE WEBSOCKETS GLOBAL -->
+    @auth
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            setTimeout(() => {
+                if (window.Echo) {
+                    // Nos suscribimos a NUESTRO canal privado
+                    const userId = "{{ auth()->id() }}";
+                    
+                    window.Echo.private('user.' + userId)
+                        .listen('.session.terminated', (e) => {
+                            console.warn('¡Orden de desconexión recibida!');
+                            
+                            // Mostrar alerta visual antes de morir (opcional)
+                            // Swal.fire(...) o KTToast
+                            
+                            // Forzar recarga. 
+                            // Como la sesión ya se borró en el servidor, 
+                            // la recarga activará el Middleware CheckActiveSession y lo mandará al Login.
+                            window.location.reload();
+                        });
+                        
+                    console.log('Escuchando canal privado: user.' + userId);
+                }
+            }, 500);
+        });
+    </script>
+     @endauth
 </body>
 </html>

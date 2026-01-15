@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Redis; // <--- USAR REDIS DIRECTO
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use App\Events\UserSessionTerminated;
 
 class ActiveSessionController extends Controller
 {
@@ -69,6 +70,14 @@ class ActiveSessionController extends Controller
         // 3. ACTUALIZAR ESTADO VISUAL (Base de Datos)
         // ---------------------------------------------------------
         $sesionModel->update(['open' => false]);
+
+        
+        // --- 4. DISPARAR EL WEBSOCKET ---
+        // Le avisamos al usuario específico que su sesión murió
+        if ($usuario) {
+            UserSessionTerminated::dispatch($usuario->id);
+        }
+        // ------------------------------------
 
         return back()->with('status', "Sesión cerrada correctamente.");
     }
