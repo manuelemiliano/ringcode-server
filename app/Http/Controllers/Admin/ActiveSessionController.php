@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Redis; // <--- USAR REDIS DIRECTO
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Events\UserSessionTerminated;
+use App\Events\ActiveSessionsChanged;
 
 class ActiveSessionController extends Controller
 {
@@ -78,6 +79,9 @@ class ActiveSessionController extends Controller
             UserSessionTerminated::dispatch($usuario->id);
         }
         // ------------------------------------
+
+        // AVISAR AL DASHBOARD DE SESIONES Websockets
+        ActiveSessionsChanged::dispatch('kill', "Expulsado: {$usuario->usuario}");
 
         return back()->with('status', "Sesión cerrada correctamente.");
     }

@@ -1,5 +1,3 @@
-    <!-- Content -->
-    <main class="grow pt-5" id="content" role="content">
      <!-- Container -->
      <div class="kt-container-fixed" id="contentContainer">
      </div>
@@ -223,5 +221,34 @@
       </div>
      </div>
      <!-- End of Container -->
-    </main>
-    <!-- End of Content -->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.Echo) {
+            // Escuchamos el canal privado 'admin.sessions'
+            window.Echo.private('admin.sessions')
+                .listen('.sessions.updated', (e) => {
+                    console.log('Cambio en sesiones:', e);
+
+                    // 1. Notificación Visual
+                    let variant = 'info';
+                    if (e.type === 'login') variant = 'success';
+                    if (e.type === 'kill') variant = 'warning';
+
+                    // Si tienes KTToast configurado
+                    if (typeof KTToast !== 'undefined') {
+                        KTToast.show({
+                            message: e.message,
+                            variant: variant,
+                        });
+                    }
+
+                    // 2. Recarga Automática de la Tabla
+                    // Como es Blade normal, recargamos la página para ver los cambios
+                    // (Opcional: Puedes poner un pequeño delay para que se vea el toast)
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                });
+        }
+    });
+</script>

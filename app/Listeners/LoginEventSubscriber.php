@@ -9,6 +9,7 @@ use Illuminate\Events\Dispatcher;
 use App\Models\Login as LoginModel;
 use App\Models\LoginLog;
 use App\Models\Usuario;
+use App\Events\ActiveSessionsChanged;
 
 class LoginEventSubscriber
 {
@@ -38,6 +39,11 @@ class LoginEventSubscriber
             LoginModel::where('session_id', session()->getId())
                       ->update(['open' => false]);
         }
+
+            // DISPARAR EVENTO Websocket
+            // Nota: Usamos optional() por si el user viene nulo en casos raros
+            $name = optional($event->user)->usuario ?? 'Un usuario';
+            ActiveSessionsChanged::dispatch('logout', "Salida: {$name}");
     }
 
     /**

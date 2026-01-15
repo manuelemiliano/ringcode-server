@@ -13,6 +13,7 @@ use App\Jobs\ProcessAuditLog;
 use App\Models\Login as LoginModel;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Redis;
+use App\Events\ActiveSessionsChanged;
 
 
 class AuthController extends Controller
@@ -129,8 +130,11 @@ class AuthController extends Controller
                 ]
             );
 
+            // DISPARAR EVENTO
+            ActiveSessionsChanged::dispatch('login', "Nuevo acceso: {$user->usuario}");
+
             // Redirección
-            $redirect = redirect()->intended('administracion');
+            $redirect = redirect()->intended('administracion.index');
             
             // Si cerramos una sesión anterior, le avisamos al usuario
             if ($huboSesionCerrada) {
