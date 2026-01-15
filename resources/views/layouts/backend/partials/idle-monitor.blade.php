@@ -33,14 +33,25 @@
                 <div class="mt-2">
                     <p class="text-sm text-gray-500">
                         Tu sesión está a punto de bloquearse por seguridad debido a la falta de actividad.
-                    </p>
+                    </p><br><br>
+
+
                     <!-- Barra de Progreso -->
-                    <div class="mt-4 w-full bg-gray-200 rounded-full h-2.5">
-                        <div id="idle_progress_bar" class="h-2.5 rounded-full transition-all duration-1000" style="background-color:#0284c7; width: 100%; height: 5px;">&nbsp;</div>
+                    <div class="flex flex-col gap-3.5 grow">
+                        <div class="text-sm text-secondary-foreground">
+                            Bloqueo en:
+                            <span id="idle_countdown" class="text-sm font-medium text-mono">
+                                {{ $warningSeconds }}
+                            </span>
+                            segundos.
+                        </div>
+                        <div class="kt-progress kt-progress-primary max-w-2xl w-full">
+                            <div id="idle_progress_bar" class="kt-progress-indicator" style="width: 100%">
+                            </div>
+                        </div>
                     </div>
-                    <p class="mt-2 text-sm font-bold text-gray-700">
-                        Bloqueo en <span id="idle_countdown">{{ $warningSeconds }}</span> segundos.
-                    </p>
+
+
                 </div>
             </div>
         </div>
