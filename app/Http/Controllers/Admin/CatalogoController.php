@@ -15,8 +15,9 @@ class CatalogoController extends Controller
         // Si venimos filtrando por un padre, obtenemos sus datos para mostrar el título
         $parentId = request('parent_id');
         $parent = $parentId ? Catalogo::find($parentId) : null;
+        $pageTitle = 'Catalogos';
 
-        return view('admin.catalogos.index', compact('parent'));
+        return view('admin.catalogos.index', compact('parent','pageTitle'));
     }
 
     /**

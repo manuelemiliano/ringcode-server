@@ -10,7 +10,7 @@ class LogAccessController extends Controller
 {    
     public function index(Request $request)
     {
-        return view('admin.logs.index');
+        return view('admin.logs.index',['pageTitle' => 'Registro de accesos']);
     }
 
     // Método para la API de KTDataTable

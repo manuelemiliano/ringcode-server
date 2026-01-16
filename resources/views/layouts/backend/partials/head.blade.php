@@ -13,8 +13,8 @@
     <meta content="{{ $pageDescription ?? ($config['system_default_description'] ?? '') }}" name="description"/>
 
     {{-- TWITTER CARDS --}}
-    <meta content="{{ $config['social_twitter_handle'] ?? '@keenthemes' }}" name="twitter:site"/>
-    <meta content="{{ $config['social_twitter_handle'] ?? '@keenthemes' }}" name="twitter:creator"/>
+    <meta content="{{ $config['social_twitter_handle'] ?? '@manuelaguado' }}" name="twitter:site"/>
+    <meta content="{{ $config['social_twitter_handle'] ?? '@manuelaguado' }}" name="twitter:creator"/>
     <meta content="summary_large_image" name="twitter:card"/>
     <meta content="{{ $pageTitle ?? '' }}" name="twitter:title"/>
     <meta content="{{ $pageDescription ?? '' }}" name="twitter:description"/>

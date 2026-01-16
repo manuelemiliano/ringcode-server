@@ -14,7 +14,7 @@ class UserController extends Controller
 {
     public function index()
     {
-        return view('admin.users.index');
+        return view('admin.users.index',['pageTitle' => 'Usuarios']);
     }
 
     /**
@@ -101,7 +101,8 @@ class UserController extends Controller
         return view('admin.users.form', [
             'user' => new Usuario(),
             'roles' => Role::all(), // Para el select
-            'statuses' => Catalogo::getOpciones('SYS_ESTATUS_USUARIO') // Usamos tu Helper
+            'statuses' => Catalogo::getOpciones('SYS_ESTATUS_USUARIO'), // Usamos tu Helper
+            'pageTitle' => 'Nuevo usuario'
         ]);
     }
 
@@ -136,7 +137,8 @@ class UserController extends Controller
             'user' => $user,
             'roles' => Role::all(),
             'statuses' => Catalogo::getOpciones('SYS_ESTATUS_USUARIO'),
-            'userRoles' => $user->roles->pluck('id')->toArray() // IDs para pre-llenar el select
+            'userRoles' => $user->roles->pluck('id')->toArray(), // IDs para pre-llenar el select
+            'pageTitle' => 'Editar usuario'
         ]);
     }
 

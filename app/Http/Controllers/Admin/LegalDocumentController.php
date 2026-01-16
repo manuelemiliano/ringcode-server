@@ -16,7 +16,7 @@ class LegalDocumentController extends Controller
 {
     public function index()
     {
-        return view('admin.legal.index');
+        return view('admin.legal.index',['pageTitle' => 'Documentos legales']);
     }
 
     /**
@@ -104,7 +104,8 @@ class LegalDocumentController extends Controller
             'version'   => $ultimaVersion,
             'roles'     => Role::all(),
             'tipos'     => Catalogo::getOpciones('SYS_TIPO_DOC'),
-            'selectedRoles' => $legal->roles->pluck('id')->toArray()
+            'selectedRoles' => $legal->roles->pluck('id')->toArray(),
+            'pageTitle' => 'Editar documento'
         ]);
     }
 
@@ -225,7 +226,8 @@ public function data(Request $request)
             'version' => new DocumentoVersion(), // Versión vacía para el editor
             'roles' => Role::all(),
             'tipos' => Catalogo::getOpciones('SYS_TIPO_DOC'),
-            'selectedRoles' => []
+            'selectedRoles' => [],
+            'pageTitle' => 'Nuevo documento legal'
         ]);
     }
 
@@ -276,8 +278,9 @@ public function data(Request $request)
         
         $Parsedown = new \Parsedown();
         $htmlContent = $Parsedown->text($ultimaVersion->contenido);
+        $pageTitle = 'Documento borrador';
 
-        return view('admin.legal.show', compact('legal', 'ultimaVersion', 'htmlContent'));
+        return view('admin.legal.show', compact('legal', 'ultimaVersion', 'htmlContent','pageTitle'));
     }
 
     // Nota: El método EDIT será más complejo (manejo de versiones), lo veremos en la siguiente interacción

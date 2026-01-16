@@ -15,7 +15,7 @@ class RoleController extends Controller
      */
     public function index()
     {
-        return view('admin.roles.index');
+        return view('admin.roles.index', ['pageTitle' => 'Listado de roles']);
     }
 
 
@@ -31,7 +31,8 @@ class RoleController extends Controller
         return view('admin.roles.form', [
             'role' => new Role(), // Rol vacío para reutilizar el formulario
             'permissionGroups' => $permissionGroups,
-            'permissions' => [] // Array vacío de IDs seleccionados
+            'permissions' => [], // Array vacío de IDs seleccionados
+            'pageTitle' => 'Nuevo rol',
         ]);
     }
 
@@ -72,8 +73,9 @@ class RoleController extends Controller
         
         // Obtenemos los IDs de los permisos que ya tiene este rol
         $permissions = $role->permissions->pluck('id')->toArray();
+        $pageTitle = 'Editar rol';
 
-        return view('admin.roles.form', compact('role', 'permissionGroups', 'permissions'));
+        return view('admin.roles.form', compact('role', 'permissionGroups', 'permissions','pageTitle'));
     }
 
     /**

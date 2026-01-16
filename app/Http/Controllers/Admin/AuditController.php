@@ -17,8 +17,9 @@ class AuditController extends Controller
         if ($request->has('user_id')) {
             $preselectedUser = Usuario::find($request->user_id);
         }
+        $pageTitle = 'Auditoría';
 
-        return view('admin.auditoria.index', compact('preselectedUser'));
+        return view('admin.auditoria.index', compact('preselectedUser','pageTitle'));
     }
 
     /**

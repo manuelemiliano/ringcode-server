@@ -16,7 +16,7 @@ class ForgotPasswordController extends Controller
     // 1. Mostrar el formulario
     public function showLinkRequestForm()
     {
-        return view('auth.forgot-password');
+        return view('auth.forgot-password', ['pageTitle' => 'Recuperacion de contraseña']);
     }
 
     // 2. Procesar la solicitud

@@ -14,7 +14,7 @@ class ResetPasswordController extends Controller
     // 1. Mostrar el formulario al hacer clic en el correo
     public function showResetForm($token)
     {
-        return view('auth.reset-password', ['token' => $token]);
+        return view('auth.reset-password', ['token' => $token,'pageTitle' => 'Reestablecer contraseña']);
     }
 
     // 2. Procesar el cambio de contraseña

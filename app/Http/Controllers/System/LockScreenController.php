@@ -19,7 +19,7 @@ class LockScreenController extends Controller
             return redirect()->route('administracion.index');
         }
 
-        return view('auth.lock-screen', ['user' => Auth::user()]);
+        return view('auth.lock-screen', ['user' => Auth::user(),'pageTitle' => 'Bloqueo por inactividad']);
     }
 
     /**

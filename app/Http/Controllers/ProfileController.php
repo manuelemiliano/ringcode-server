@@ -14,7 +14,7 @@ class ProfileController extends Controller
     // 1. Mostrar la Vista
     public function edit()
     {
-        return view('profile.edit');
+        return view('profile.edit', ['pageTitle' => 'Perfil de usuario']);
     }
 
     // 2. Basic Settings (Core + Avatar)

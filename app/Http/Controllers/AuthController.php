@@ -21,7 +21,7 @@ class AuthController extends Controller
     // Mostrar la vista de login
     public function showLogin()
     {
-        return view('pages.signin.index');
+        return view('pages.signin.index', ['pageTitle' => 'Acceso al sistema']);
     }
 
     // Procesar el login

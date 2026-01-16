@@ -11,7 +11,7 @@ class PermissionController extends Controller
 {
     public function index()
     {
-        return view('admin.permissions.index');
+        return view('admin.permissions.index',['pageTitle' => 'Permisos']);
     }
 
     /**
@@ -71,7 +71,7 @@ class PermissionController extends Controller
     {
         // Obtenemos módulos existentes para sugerir en el datalist
         $modules = Permission::select('module')->distinct()->pluck('module');
-        return view('admin.permissions.form', ['permission' => new Permission(), 'modules' => $modules]);
+        return view('admin.permissions.form', ['permission' => new Permission(), 'modules' => $modules],['pageTitle' => 'Nuevo permiso']);
     }
 
     public function store(Request $request)
@@ -95,7 +95,8 @@ class PermissionController extends Controller
     public function edit(Permission $permission)
     {
         $modules = Permission::select('module')->distinct()->pluck('module');
-        return view('admin.permissions.form', compact('permission', 'modules'));
+        $pageTitle = 'Editar permiso';
+        return view('admin.permissions.form', compact('permission', 'modules','pageTitle'));
     }
 
     public function update(Request $request, Permission $permission)

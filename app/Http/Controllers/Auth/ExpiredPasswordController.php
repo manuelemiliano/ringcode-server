@@ -20,8 +20,8 @@ class ExpiredPasswordController extends Controller
             'numbers'    => \App\Models\ConfiguracionSistema::getValor('security_require_numbers', false),
             'symbols'    => \App\Models\ConfiguracionSistema::getValor('security_require_symbols', false),
         ];
-
-        return view('auth.password-expired', compact('policies'));
+        $pageTitle = 'Políticas de contraseña';
+        return view('auth.password-expired', compact('policies','pageTitle'));
     }
 
     // 2. Procesar cambio obligado

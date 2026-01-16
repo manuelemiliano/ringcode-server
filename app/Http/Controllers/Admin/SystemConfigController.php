@@ -13,7 +13,8 @@ public function index()
     {
         // Agrupamos por categoría para iterar fácil en la vista
         $groupedConfigs = ConfiguracionSistema::all()->groupBy('categoria');
-        return view('admin.config.index', compact('groupedConfigs'));
+        $pageTitle = 'Variables del sistema';
+        return view('admin.config.index', compact('groupedConfigs','pageTitle'));
     }
 
     public function update(Request $request)

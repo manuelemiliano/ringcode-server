@@ -35,8 +35,9 @@ class ActiveSessionController extends Controller
         // --------------------------
 
         $sesiones = $query->orderBy('last_activity', 'desc')->get();
+        $pageTitle = 'Sesiones activas';
 
-        return view('admin.sessions.index', compact('sesiones'));
+        return view('admin.sessions.index', compact('sesiones','pageTitle'));
     }
 
     public function destroy($id)

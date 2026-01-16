@@ -29,7 +29,8 @@ class LegalAcceptanceController extends Controller
         return view('auth.legal-acceptance', [
             'documento' => $documentoPendiente,
             'version' => $documentoPendiente->versionActual,
-            'htmlContent' => $htmlContent
+            'htmlContent' => $htmlContent,
+            'pageTitle' => 'Aceptar documento'
         ]);
     }
 
