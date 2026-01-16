@@ -8,7 +8,7 @@ class ConfiguracionSistema extends Model
 {
     protected $table = 'configuracion_sistema';
     
-    protected $fillable = ['clave', 'valor', 'descripcion', 'tipo_dato'];
+    protected $fillable = ['clave', 'valor', 'descripcion', 'tipo_dato', 'categoria'];
 
     // Helper para obtener valores (con caché)
     public static function getValor($clave, $default = null)
