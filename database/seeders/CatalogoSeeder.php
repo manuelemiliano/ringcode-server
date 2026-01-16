@@ -118,5 +118,24 @@ class CatalogoSeeder extends Seeder
             ['catalogo_id' => $grupoConfig->id, 'etiqueta' => 'Histórico', 'orden' => 2]
         );
 
+        // 1. Estatus de Documentos (Versiones)
+        $grupoDocStatus = Catalogo::firstOrCreate(
+            ['catalogo' => 'SYS_ESTATUS_DOC'],
+            ['etiqueta' => 'Estatus de Documento', 'activo' => 'true']
+        );
+
+        Catalogo::firstOrCreate(['catalogo' => 'DOC_BORRADOR'], ['catalogo_id' => $grupoDocStatus->id, 'etiqueta' => 'Borrador', 'orden' => 1]);
+        Catalogo::firstOrCreate(['catalogo' => 'DOC_PUBLICADO'], ['catalogo_id' => $grupoDocStatus->id, 'etiqueta' => 'Publicado (Vigente)', 'orden' => 2]);
+        Catalogo::firstOrCreate(['catalogo' => 'DOC_OBSOLETO'], ['catalogo_id' => $grupoDocStatus->id, 'etiqueta' => 'Obsoleto / Histórico', 'orden' => 3]);
+
+        // 2. Tipos de Documento
+        $grupoDocType = Catalogo::firstOrCreate(
+            ['catalogo' => 'SYS_TIPO_DOC'],
+            ['etiqueta' => 'Tipo de Documento', 'activo' => 'true']
+        );
+
+        Catalogo::firstOrCreate(['catalogo' => 'DOC_LEGAL'], ['catalogo_id' => $grupoDocType->id, 'etiqueta' => 'Legal (Términos, Privacidad)', 'orden' => 1]);
+        Catalogo::firstOrCreate(['catalogo' => 'DOC_AVISO'], ['catalogo_id' => $grupoDocType->id, 'etiqueta' => 'Aviso / Notificación', 'orden' => 2]);
+
     }
 }

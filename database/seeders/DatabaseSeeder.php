@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use App\Models\Usuario;
 
 class DatabaseSeeder extends Seeder
 {
@@ -18,16 +19,13 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CatalogoSeeder::class,
             UsuarioAdminSeeder::class,
-            AdminPermissionsSeeder::class,
+            AclFullPermissionsSeeder::class,
             SystemConfigSeeder::class,
             TimezoneSeeder::class,
-            RolePermissionsSeeder::class,
-            UserPermissionsSeeder::class,
-            HorizonPermissionSeeder::class,
-            SystemModulesSeeder::class,
-            ConfigPermissionSeeder::class,
-            LegalCatalogsSeeder::class,
-            LegalPermissionsSeeder::class,
+            // Generamos 100 usuarios adicionales aleatorios
+            //Usuario::factory(100)->create(),
+            //php artisan tinker
+            //>>> \App\Models\Usuario::factory(100)->create();
         ]);
     }
 }

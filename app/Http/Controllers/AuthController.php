@@ -157,21 +157,24 @@ class AuthController extends Controller
 
     private function bloquearUsuarioEnBD($loginInput)
     {
+        // 1. Buscar al usuario
         $user = Usuario::where('correo', $loginInput)->orWhere('usuario', $loginInput)->first();
         
         if ($user) {
-            // 1. Buscamos el OBJETO catálogo usando el código de texto
+            // 2. DEFINIR LAS VARIABLES DE CATÁLOGO (Esto es lo que faltaba o estaba fuera de lugar)
             $catBloqueo = Catalogo::where('catalogo', 'USR_BLOQUEO_TEMP')->first();
             $catSuspendido = Catalogo::where('catalogo', 'USR_SUSPENDIDO')->first();
 
-            // 2. Validamos que existan los catálogos y que el usuario no esté suspendido
+            // 3. Validar: 
+            // - Que existan los catálogos en la BD ($catBloqueo && $catSuspendido)
+            // - Que el usuario no esté suspendido definitivamente
             if ($catBloqueo && $catSuspendido && $user->cat_status != $catSuspendido->id) {
                 
-                // 3. ASIGNAMOS EL ID (El número), NO EL TEXTO
-                $user->cat_status = $catBloqueo->id; 
+                // 4. Aplicar bloqueo en MySQL
+                $user->cat_status = $catBloqueo->id;
                 $user->save();
 
-                // Auditoría
+                // 5. Enviar Auditoría a MongoDB
                 ProcessAuditLog::dispatch([
                     'usuario_id'     => $user->id,
                     'usuario_nombre' => $user->usuario,
@@ -180,8 +183,8 @@ class AuthController extends Controller
                     'metodo'         => 'AUTO',
                     'ip'             => request()->ip(),
                     'user_agent'     => request()->userAgent(),
-                    'status'         => 200,
-                    'payload'        => ['motivo' => 'Exceso de intentos fallidos'],
+                    'status'         => 429, // Too Many Requests
+                    'payload'        => ['motivo' => 'Exceso de intentos fallidos (RateLimiter)'],
                     'created_at'     => now(),
                 ]);
             }
