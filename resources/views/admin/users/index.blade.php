@@ -200,7 +200,7 @@
                         render: function (value, row) {
                             var avatarHtml = '';
                             if (row.avatar) {
-                                avatarHtml = `<img src="/storage/${row.avatar}" class="w-10 h-10 rounded-full object-cover">`;
+                                avatarHtml = `<img src="{{ asset('storage') }}/${row.avatar}" class="w-10 h-10 rounded-full object-cover">`;
                             } else {
                                 var initials = value.charAt(0).toUpperCase();
                                 avatarHtml = `<div style="font-size:2em; color:blue;" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;

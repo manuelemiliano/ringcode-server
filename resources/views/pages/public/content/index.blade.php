@@ -8,8 +8,8 @@
   <div class="flex items-center justify-center grow h-full">
    <div class="flex flex-col items-center">
     <div class="mb-16">
-     <img alt="image" class="dark:hidden max-h-[160px]" src="assets/media/illustrations/21.svg"/>
-     <img alt="image" class="light:hidden max-h-[160px]" src="assets/media/illustrations/21-dark.svg"/>
+     <img alt="image" class="dark:hidden max-h-[160px]" src="{{ asset('assets/media/illustrations/21.svg') }}"/>
+     <img alt="image" class="light:hidden max-h-[160px]" src="{{ asset('assets/media/illustrations/21-dark.svg') }}"/>
     </div>
     <h3 class="text-2xl font-semibold text-mono text-center mb-2">
      {{ $config['system_app_name'] ?? config('app.name') }} página pública

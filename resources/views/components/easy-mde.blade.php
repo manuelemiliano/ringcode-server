@@ -14,63 +14,60 @@
     >{{ $value }}</textarea>
 </div>
 
-<!-- Inyección de Estilos (Solo una vez) -->
+{{-- Estilos específicos solo para ajustar bordes (Opcional, si quieres mantener el look Metronic) --}}
 @push('styles')
-    @once
-        <link rel="stylesheet" href="https://unpkg.com/easymde/dist/easymde.min.css">
-        <style>
-            /* Ajustes para que se vea bien en Metronic/Tailwind */
-            .easy-mde-wrapper .editor-toolbar {
-                border-radius: 0.5rem 0.5rem 0 0;
-                border-color: #E2E8F0; /* Slate-200 */
-                background-color: #F8FAFC; /* Slate-50 */
-            }
-            .easy-mde-wrapper .CodeMirror {
-                border-radius: 0 0 0.5rem 0.5rem;
-                border-color: #E2E8F0;
-                min-height: 300px;
-                font-size: 14px;
-            }
-            .easy-mde-wrapper .editor-statusbar {
-                display: none; /* Opcional: Ocultar barra de estado inferior */
-            }
-        </style>
-    @endonce
+    <style>
+        .easy-mde-wrapper {
+            border-radius: 0.5rem 0.5rem 0 0;
+            border-color: #E2E8F0;
+            background-color: #F8FAFC;
+        }
+        .easy-mde-wrapper .CodeMirror {
+            border-radius: 0 0 0.5rem 0.5rem;
+            border-color: #E2E8F0;
+            min-height: 300px;
+            font-size: 14px;
+        }
+        .editor-toolbar {
+            border: none;
+            position: sticky;
+            top: 0;
+            left: 0;
+            z-index: 10;
+            background: white;
+            opacity: 1;
+            margin-left: 1px;
+            margin-right: 1px;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            border-top-right-radius: 0.5em;
+            border-top-left-radius: 0.5em;
+            overflow: hidden;
+            color: #777777;
+            font-size: .8em;
+        }
+    </style>
 @endpush
 
-<!-- Inyección de Scripts (Solo una vez) -->
-@push('scripts')
-    @once
-        <script src="https://unpkg.com/easymde/dist/easymde.min.js"></script>
-    @endonce
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const editorElement = document.getElementById('{{ $id }}');
+        
+        if (editorElement) {
+            // Ya no necesitamos esperar scripts externos, EasyMDE ya está en app.js
+            // "fullscreen", "side-by-side" << descompone
+            const easyMDE = new EasyMDE({
+                element: editorElement,
+                spellChecker: false,
+                forceSync: true,
+                status: false,
+                autosave: { enabled: false },
+                toolbar: ["bold", "italic", "heading", "|", "quote", "unordered-list", "ordered-list", "|", "link", "table", "|", "preview", "|"],
+                minHeight: "350px",
+            });
 
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
-            const editorElement = document.getElementById('{{ $id }}');
-            
-            if (editorElement) {
-                const easyMDE = new EasyMDE({
-                    element: editorElement,
-                    spellChecker: false, // Desactiva corrección ortográfica (suele marcar código como error)
-                    forceSync: true,     // VITAL: Sincroniza datos con el textarea nativo al escribir
-                    status: false,       // Oculta barra de estado
-                    autosave: {
-                        enabled: false,
-                    },
-                    toolbar: [
-                        "bold", "italic", "heading", "|", 
-                        "quote", "unordered-list", "ordered-list", "|",
-                        "link", "table", "|", 
-                        "preview", "side-by-side", "fullscreen", "|"
-                    ],
-                    minHeight: "350px",
-                });
-
-                // Fix para que EasyMDE se renderice correctamente si está en un tab oculto o modal
-                setTimeout(() => {
-                    easyMDE.codemirror.refresh();
-                }, 200);
-            }
-        });
-    </script>
-@endpush
+            setTimeout(() => {
+                easyMDE.codemirror.refresh();
+            }, 200);
+        }
+    });
+</script>

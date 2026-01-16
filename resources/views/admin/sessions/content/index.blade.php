@@ -104,7 +104,7 @@
              <tr>
               <td>
                <div class="flex items-center gap-2.5">
-                <img alt="" class="rounded-full size-7 shrink-0" src="assets/media/avatars/300-3.png">
+                <img alt="" class="rounded-full size-7 shrink-0" src="{{ asset('assets/media/avatars/300-3.png') }}">
                  <div class="flex flex-col">
                   {{ substr($s->usuario->nombres, 0, 1) }}
                  </div>

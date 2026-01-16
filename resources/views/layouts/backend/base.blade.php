@@ -31,7 +31,7 @@
     <!-- End of Page -->
     <!-- Scripts -->
     @include('layouts.backend.partials.scripts')
-    <script src="assets/js/layouts/backend.js">
+    <script src="{{ asset('assets/js/layouts/backend.js') }}">
     </script>
     @stack('backend_js')
     <!-- End of Scripts -->

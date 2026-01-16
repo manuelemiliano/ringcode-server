@@ -9,8 +9,8 @@
        </div>
        <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
         <div class="mb-9">
-         <img alt="image" class="dark:hidden max-h-[150px]" src="assets/media/illustrations/23.svg">
-          <img alt="image" class="light:hidden max-h-[150px]" src="assets/media/illustrations/23-dark.svg">
+         <img alt="image" class="dark:hidden max-h-[150px]" src="{{ asset('assets/media/illustrations/23.svg') }}">
+          <img alt="image" class="light:hidden max-h-[150px]" src="{{ asset('assets/media/illustrations/23-dark.svg') }}">
           </img>
          </img>
         </div>

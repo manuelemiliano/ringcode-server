@@ -4,8 +4,8 @@
     <div class="kt-container-fixed flex justify-between items-stretch lg:gap-4" id="headerContainer">
         <!-- Mobile Logo -->
         <div class="flex gap-2.5 lg:hidden items-center -ms-1">
-            <a class="shrink-0" href="html/demo1.html">
-                <img class="max-h-[25px] w-full" src="assets/media/app/mini-logo.svg" />
+            <a class="shrink-0" href="javascript:void(0)">
+                <img class="max-h-[25px] w-full" src="{{ asset('assets/media/app/mini-logo.svg') }}" />
             </a>
             <div class="flex items-center">
                 <button class="kt-btn kt-btn-icon kt-btn-ghost" data-kt-drawer-toggle="#sidebar">
@@ -32,7 +32,7 @@
                 <div class="cursor-pointer shrink-0" data-kt-dropdown-toggle="true">
                     @php
                     $user = auth()->user(); 
-                    $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
+                    $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : asset('assets/media/avatars/blank.png'); 
                     @endphp
                     <img alt="" class="size-9 rounded-full border-2 border-green-500 shrink-0"
                         src="{{ $avatarUrl }}" />
@@ -47,7 +47,7 @@
                                     {{ old('nombres', $user->nombres) }}
                                 </span>
                                 <a class="text-xs text-secondary-foreground hover:text-primary font-medium leading-none"
-                                    href="html/demo1/account/home/get-started.html">
+                                    href="javascript:void(0)">
                                     {{ old('correo', $user->correo) }}
                                 </a>
                             </div>

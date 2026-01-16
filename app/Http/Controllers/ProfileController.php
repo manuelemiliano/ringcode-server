@@ -32,9 +32,20 @@ class ProfileController extends Controller
         // Actualizar Tabla Usuarios
         $user->update($request->only(['nombres', 'apellido_paterno', 'apellido_materno']));
 
-        // Manejo de Avatar (Guardado en EAV)
+        // Metronic envía "1" en avatar_remove cuando se pulsa la X
+        if ($request->input('avatar_remove') == '1') {
+            $oldAvatar = $user->getConfig('avatar');
+            if ($oldAvatar) {
+                // Borrar archivo físico
+                Storage::disk('public')->delete($oldAvatar);
+                // Borrar referencia en BD (Guardamos null o string vacío)
+                $user->setConfig('avatar', null);
+            }
+        }
+
+        // Verificar si se subió uno NUEVO (Sobrescribe lo anterior)
         if ($request->hasFile('photo')) {
-            // Borrar anterior si existe
+            // Borrar anterior si existe (y si no se borró ya en el paso 1)
             $oldAvatar = $user->getConfig('avatar');
             if ($oldAvatar && Storage::disk('public')->exists($oldAvatar)) {
                 Storage::disk('public')->delete($oldAvatar);
