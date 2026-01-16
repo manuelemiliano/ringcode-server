@@ -13,7 +13,7 @@ class SystemConfigSeeder extends Seeder
             // --- GRUPO: IDENTIDAD Y SEO ---
             [
                 'clave' => 'system_app_name',
-                'valor' => 'Framedev v12',
+                'valor' => $config['system_app_name'] ?? config('app.name'),
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
                 'descripcion' => 'Nombre global de la aplicación.'
@@ -41,7 +41,7 @@ class SystemConfigSeeder extends Seeder
             ],
             [
                 'clave' => 'social_twitter_handle',
-                'valor' => '@keenthemes',
+                'valor' => '@manuelaguado',
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
                 'descripcion' => 'Usuario de Twitter para tarjetas sociales.'

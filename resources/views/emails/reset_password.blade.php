@@ -22,7 +22,7 @@
         <p>Este enlace expirará en 60 minutos.</p>
         
         <div class="footer">
-            &copy; {{ date('Y') }} Framedev. Todos los derechos reservados.
+            &copy; {{ date('Y') }} {{ $config['system_app_name'] ?? config('app.name') }}. Todos los derechos reservados.
         </div>
     </div>
 </body>

@@ -12,7 +12,7 @@
      <img alt="image" class="light:hidden max-h-[160px]" src="assets/media/illustrations/21-dark.svg"/>
     </div>
     <h3 class="text-2xl font-semibold text-mono text-center mb-2">
-     Framedev página pública
+     {{ $config['system_app_name'] ?? config('app.name') }} página pública
     </h3>
     <br/><br/>
     <a class="kt-btn kt-btn-primary flex justify-center" href="{{ route(name: 'login') }}">

@@ -166,29 +166,7 @@
      </form>
     </div>
    </div>
-   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg">
-    <div class="flex flex-col p-8 lg:p-16 gap-4">
-     <a href="html/demo1.html">
-      <img class="h-[28px] max-w-none" src="assets/media/app/mini-logo.svg"/>
-     </a>
-     <div class="flex flex-col gap-3">
-      <h3 class="text-2xl font-semibold text-mono">
-       Acceso seguro al portal
-      </h3>
-      <div class="text-base font-medium text-secondary-foreground">
-       Una robusta puerta de enlace que garantiza un acceso
-       <br/>
-       seguro
-       <span class="text-mono font-semibold">
-        y eficiente a los usuarios
-       </span>
-       al panel administrativo
-       <br/>
-       del sistema.
-      </div>
-     </div>
-    </div>
-   </div>
+   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>
   </div>
   <!-- End of Page -->
   <!-- Scripts -->

@@ -1082,7 +1082,7 @@
                         <div class="flex flex-center text-secondary-foreground font-medium text-xs">
                             Anyone at
                             <a class="text-xs font-medium link mx-1" href="#">
-                                KeenThemes
+                                {{ $config['system_app_name'] ?? config('app.name') }}
                             </a>
                             can view
                         </div>

@@ -8,7 +8,7 @@
                     {{ date('Y') }}&copy;
                 </span>
                 <a class="text-secondary-foreground hover:text-primary" href="{{ url('/') }}">
-                    Framedev v.12
+                    {{ $config['system_app_name'] ?? config('app.name') }}
                 </a>
             </div>
             <nav class="flex order-1 md:order-2 gap-4 font-normal text-sm text-secondary-foreground">
