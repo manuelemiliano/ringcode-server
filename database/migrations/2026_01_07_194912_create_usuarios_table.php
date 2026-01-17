@@ -29,6 +29,8 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             // password: varchar(255)
             $table->string('password');
+            // Obliga a un usuario a cambiar su contraseña
+            $table->boolean('must_change_password')->default(false);
             // remember token
             $table->rememberToken();
             // status de usuario login bloqueo

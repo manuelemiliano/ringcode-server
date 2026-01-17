@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,
             'session.lock' => \App\Http\Middleware\CheckSessionLock::class,
+            'password.force' => \App\Http\Middleware\CheckForcedPasswordChange::class,
             'password.expired' => \App\Http\Middleware\CheckPasswordExpiration::class,
             'legal.check' => \App\Http\Middleware\CheckPendingDocuments::class,
         ]);

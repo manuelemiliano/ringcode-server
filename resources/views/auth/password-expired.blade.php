@@ -6,10 +6,10 @@
   <!-- Page -->
   <style>
    .branded-bg {
-			background-image:url('assets/media/images/2600x1600/1.png');
+			background-image:url('{{ asset('assets/media/images/2600x1600/1.png') }}');
 		}
 		.dark .branded-bg {
-			background-image: url('assets/media/images/2600x1600/1-dark.png');
+			background-image: url('{{ asset('assets/media/images/2600x1600/1-dark.png') }}');
 		}
   </style>
     <!-- Notificaciones Toast -->
@@ -155,15 +155,26 @@
 
 
       <div class="flex items-center gap-2.5">
-        <a href="{{ route('logout') }}" class="kt-btn kt-btn-outline">
-        Cerrar sesión
-        </a>
         <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow">
         Actualizar y Acceder
         </button>
       </div>
 
      </form>
+
+
+    <form action="{{ route('logout') }}" method="POST">
+            @csrf
+        <div class="flex items-center justify-center gap-1 text-2sm">
+        <span class="text-secondary-foreground">
+        ¿Desea elegirla en otro momento?
+        </span>
+        <button type="submit" class="font-medium kt-link" href="html/demo1/authentication/classic/sign-in.html">
+        Cerrar sesión
+        </button>
+        </div><br><br>
+    </form>
+
     </div>
    </div>
    <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>

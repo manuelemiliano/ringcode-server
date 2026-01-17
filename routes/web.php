@@ -20,6 +20,7 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ResetPasswordController;
 use App\Http\Controllers\System\LockScreenController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
@@ -32,6 +33,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/bloqueo', [LockScreenController::class, 'unlock'])->name('system.lock.unlock');
     // Ruta AJAX para que el JS active el bloqueo
     Route::post('/api/system/lock', [LockScreenController::class, 'lock'])->name('api.system.lock');
+
+    // Rutas de Cambio Forzoso (Dentro de Auth pero fuera del middleware de bloqueo)
+    Route::get('/password/change-required', [ForcePasswordChangeController::class, 'show'])->name('password.force.show');
+    Route::post('/password/change-required', [ForcePasswordChangeController::class, 'update'])->name('password.force.update');
 });
 
 // Redirect public user
@@ -83,7 +88,7 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
 });
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.expired', 'session.lock'])->group(function () {
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock'])->group(function () {
 
     Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:legal.view')->name('index');

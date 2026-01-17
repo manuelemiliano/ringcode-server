@@ -90,7 +90,22 @@
                                 <label class="kt-form-label flex items-center gap-1 max-w-56 {{ !$user->exists ? 'required' : '' }}">
                                 Contraseña
                                 </label>
-                                <input {{ !$user->exists ? 'required' : '' }} class="kt-input" type="password" name="password" placeholder="{{ $user->exists ? 'Dejar vacío para no cambiar' : 'Mínimo 8 caracteres' }}"">
+                                <input {{ !$user->exists ? 'required' : '' }} class="kt-input" type="password" name="password" placeholder="{{ $user->exists ? 'Dejar vacío para no cambiar' : 'Generada por Admin' }}"">
+                            </div>
+                        </div>
+
+                        <div class="w-full">
+                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
+                                <label class="kt-form-label max-w-56" {{ !$user->exists ? 'required' : '' }}>Forzar Cambio</label>
+                                <div class="grow">
+                                    <label class="kt-label">
+                                        <input 
+                                                type="checkbox" name="must_change_password" class="kt-switch" type="checkbox" 
+                                                value="1" {{ old('must_change_password', $user->must_change_password) ? 'checked' : '' }}
+                                        />
+                                        <span class="kt-form-description text-2sm">Obligar al usuario a cambiar la contraseña al iniciar sesión</span>
+                                    </label>
+                                </div>
                             </div>
                         </div>
 

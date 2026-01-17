@@ -40,12 +40,14 @@ class Usuario extends Authenticatable
     protected $fillable = [
         'usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
         'correo', 'password', 'cat_status', 'password_changed_at',
+        'must_change_password',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password_changed_at' => 'datetime',
         'password' => 'hashed',
+        'must_change_password' => 'boolean',
     ];
 
     protected $hidden = [

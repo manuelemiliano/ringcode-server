@@ -12,6 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
+use App\Services\PasswordSecurity;
 
 class UserController extends Controller
 {
@@ -122,13 +123,17 @@ class UserController extends Controller
             'apellido_paterno' => 'required|max:255',
             'usuario' => 'required|unique:usuarios,usuario|max:50',
             'correo' => 'required|email|unique:usuarios,correo',
-            'password' => 'required|min:8',
+            'password' => PasswordSecurity::getValidationRules(false),
             'cat_status' => 'required|exists:catalogos,id',
             'roles' => 'array',
+            'must_change_password' => 'sometimes|boolean',
         ]);
 
         $data = $request->except(['password', 'roles']);
         $data['password'] = Hash::make((string) $request->password);
+
+        // Guardar la bandera (Si viene en el request es true, si no, false)
+        $data['must_change_password'] = $request->has('must_change_password');
 
         $user = Usuario::create($data);
 
@@ -166,16 +171,25 @@ class UserController extends Controller
             'apellido_paterno' => 'required|max:255',
             'usuario' => ['required', Rule::unique('usuarios')->ignore($user->id)],
             'correo' => ['required', 'email', Rule::unique('usuarios')->ignore($user->id)],
-            'password' => 'nullable|min:8',
+            'password' => PasswordSecurity::getValidationRules(false),
             'cat_status' => 'required|exists:catalogos,id',
             'roles' => 'array',
+            'must_change_password' => 'sometimes|boolean',
         ]);
 
         $data = $request->except(['password', 'roles']);
 
+        // Solo validamos password si el admin escribió algo nuevo
         if ($request->filled('password')) {
+            $request->validate([
+                'password' => PasswordSecurity::getValidationRules(false)
+            ]); 
+            
             $data['password'] = Hash::make((string) $request->password);
         }
+
+        // Actualizar la bandera (permite activarla o desactivarla en edición)
+        $data['must_change_password'] = $request->has('must_change_password');
 
         $user->update($data);
         $user->roles()->sync($request->input('roles', []));
