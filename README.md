@@ -389,6 +389,38 @@ sudo supervisorctl start reverb
 ```
 
 
+## 21.  Para pruebas unitarias es imprescindible instalar el driver SQLite
+
+```bash
+# 1. Instalar sqlite3 para la versión de PHP actual
+sudo apt-get update
+sudo apt-get install php8.4-sqlite3
+
+# 2. (Opcional) A veces se requiere php-xml si no lo tienes
+sudo apt-get install php-xml
+```
+
+Importante: Después de instalar, a veces es necesario reiniciar PHP-FPM o simplemente volver a correr el comando, ya que CLI lo detecta al instante.
+
+```bash
+sudo systemctl restart php8.4-fpm.service
+```
+
+Redis
+Instalar la extensión específica para PHP 8.4
+Ejecuta este comando para instalar el módulo exacto que le falta a tu versión de PHP:
+
+```bash
+sudo apt-get install php8.4-redis
+```
+Si te dice que el paquete no existe, asegúrate de tener el repositorio de Ondrej actualizado (común en servidores Ubuntu/Laravel):
+
+```bash
+sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
+```
+
+
+
 ---
 
 > 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.

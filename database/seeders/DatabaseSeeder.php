@@ -22,10 +22,6 @@ class DatabaseSeeder extends Seeder
             AclFullPermissionsSeeder::class,
             SystemConfigSeeder::class,
             TimezoneSeeder::class,
-            // Generamos 100 usuarios adicionales aleatorios
-            //Usuario::factory(100)->create(),
-            //php artisan tinker
-            //>>> \App\Models\Usuario::factory(100)->create();
         ]);
     }
 }

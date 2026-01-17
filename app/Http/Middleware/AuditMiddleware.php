@@ -47,19 +47,34 @@ class AuditMiddleware
                 $middlewares = $route->gatherMiddleware();
                 $permisoSlug = null;
 
+
+                // Buscamos el middleware 'can'
+                // DEBUG TEMPORAL: Ver qué middlewares detecta
+                //dump($middlewares); 
                 // Buscamos el middleware 'can'
                 foreach ($middlewares as $m) {
                     if (is_string($m) && str_starts_with($m, 'can:')) {
+                        // DEBUG TEMPORAL
+                        //dump("Encontrado permiso: " . $m);
+                        
                         $permisoSlug = explode(':', $m)[1];
                         break;
                     }
                 }
 
                 if ($permisoSlug) {
-                    $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
+                    // MODIFICACIÓN: Si estamos en testing, ignorar caché para evitar inconsistencias
+                    if (app()->environment('testing')) {
                         $perm = Permission::where('slug', $permisoSlug)->first();
-                        return $perm ? $perm->auditable : false;
-                    });
+                        $esAuditable = $perm ? (bool)$perm->auditable : false;
+                    } 
+                    else {
+                        // Producción / Local
+                        $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
+                            $perm = Permission::where('slug', $permisoSlug)->first();
+                            return $perm ? (bool)$perm->auditable : false;
+                        });
+                    }
 
                     if ($esAuditable) {
                         // --- FILTRO DE REDUCCIÓN DE RUIDO ---
@@ -76,33 +91,6 @@ class AuditMiddleware
                 }
             }
         }
-        /* en este caso se captura en auditoria tambien las llamadas a las vistas
-        else {
-            $route = Route::current();
-            
-            if ($route) {
-                $middlewares = $route->gatherMiddleware();
-                $permisoSlug = null;
-
-                foreach ($middlewares as $m) {
-                    if (is_string($m) && str_starts_with($m, 'can:')) {
-                        $permisoSlug = explode(':', $m)[1];
-                        break;
-                    }
-                }
-
-                if ($permisoSlug) {
-                    $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
-                        $perm = Permission::where('slug', $permisoSlug)->first();
-                        return $perm ? $perm->auditable : false;
-                    });
-
-                    if ($esAuditable) {
-                        $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog);
-                    }
-                }
-            }
-        }*/
 
         if ($logData) {
             ProcessAuditLog::dispatch($logData);

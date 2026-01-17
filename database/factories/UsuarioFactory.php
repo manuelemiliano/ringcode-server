@@ -3,31 +3,37 @@
 namespace Database\Factories;
 
 use App\Models\Usuario;
+use App\Models\Catalogo; // <--- Importar
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class UsuarioFactory extends Factory
 {
-    /**
-     * El nombre del modelo correspondiente al Factory.
-     */
     protected $model = Usuario::class;
 
-    /**
-     * Define el estado predeterminado del modelo.
-     */
     public function definition(): array
     {
         return [
-            'usuario'          => fake()->unique()->userName(),
-            'nombres'          => fake()->firstName(),
-            'apellido_paterno' => fake()->lastName(),
-            'correo'           => fake()->unique()->safeEmail(),
-            'password'         => Hash::make('password123'), // Contraseña genérica para pruebas
-            'cat_status'       => 6, // Usamos el estatus 6 que tienes en tu seeder
-            'created_at'       => now(),
-            'updated_at'       => now(),
+            'nombres' => $this->faker->firstName(),
+            'apellido_paterno' => $this->faker->lastName(),
+            'apellido_materno' => $this->faker->lastName(),
+            'usuario' => $this->faker->unique()->userName(),
+            'correo' => $this->faker->unique()->safeEmail(),
+            'email_verified_at' => now(),
+            'password' => Hash::make('password'),
+            'remember_token' => Str::random(10),
+            
+            // CORRECCIÓN: Crear o buscar el catálogo dinámicamente
+            'cat_status' => function () {
+                // Buscamos si ya existe un estatus activo, si no, lo creamos
+                // Esto asegura que la llave foránea siempre sea válida en tests
+                $cat = Catalogo::firstOrCreate(
+                    ['catalogo' => 'USR_ACTIVO'],
+                    ['etiqueta' => 'Activo', 'activo' => 'true', 'orden' => 1]
+                );
+                return $cat->id;
+            },
         ];
     }
 }

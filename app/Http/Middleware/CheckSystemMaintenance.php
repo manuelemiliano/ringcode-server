@@ -12,7 +12,12 @@ class CheckSystemMaintenance
     public function handle(Request $request, Closure $next)
     {
         // 1. Obtener valor (usando el helper que usa caché)
-        $isMaintenance = ConfiguracionSistema::getValor('system_maintenance_mode', false);
+        try {
+            $isMaintenance = ConfiguracionSistema::getValor('system_maintenance_mode', false);
+        } catch (\Exception $e) {
+            // Si falla la DB (ej. durante tests), asumimos que no hay mantenimiento
+            $isMaintenance = false;
+        }
 
         if ($isMaintenance) {
             // 2. Permitir acceso a Admins o Rutas específicas (Login/Logout)

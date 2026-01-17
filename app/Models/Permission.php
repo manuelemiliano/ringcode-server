@@ -15,7 +15,8 @@ class Permission extends Model
         'slug',        // Ej: users.create
         'name',        // Ej: Crear Usuarios
         'description', // Ej: Permite acceder al formulario...
-        'module'       // Ej: Usuarios
+        'module',       // Ej: Usuarios
+        'auditable'
     ];
 
     // Relación inversa (Opcional, pero útil): Roles que tienen este permiso
