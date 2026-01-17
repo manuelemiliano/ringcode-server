@@ -2,145 +2,123 @@
 
 namespace App\Models;
 
-// Importante: Extender de Authenticatable
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
+/**
+ * @property int $id
+ * @property string $usuario
+ * @property string $nombres
+ * @property string $apellido_paterno
+ * @property string|null $apellido_materno
+ * @property string $correo
+ * @property string $password
+ * @property int $cat_status
+ * @property \Carbon\Carbon|null $password_changed_at
+ * @property \Carbon\Carbon|null $email_verified_at
+ * @property \Carbon\Carbon|null $created_at
+ * @property \Carbon\Carbon|null $updated_at
+ * @property \Carbon\Carbon|null $deleted_at
+ * * @property-read Collection<int, \App\Models\Role> $roles
+ * @property-read Collection<int, \App\Models\DocumentoAceptacion> $aceptaciones
+ * @property-read Collection<int, \App\Models\ConfiguracionUsuario> $configuraciones
+ * @property-read \App\Models\Catalogo|null $estatus
+ */
 class Usuario extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
 
-    // Especificamos la tabla personalizada
     protected $table = 'usuarios';
 
     protected $fillable = [
-        'usuario',
-        'nombres',
-        'apellido_paterno',
-        'apellido_materno',
-        'correo',
-        'password',
-        'cat_status',
-        'password_changed_at',
+        'usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
+        'correo', 'password', 'cat_status', 'password_changed_at',
     ];
 
-    // CASTING Carbon entenderá automáticamente en el middleware
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'password_changed_at' => 'datetime', // <--- IMPORTANTE: Tratar como fecha
+        'password_changed_at' => 'datetime',
         'password' => 'hashed',
     ];
 
     protected $hidden = [
-        'password',
-        'remember_token',
+        'password', 'remember_token',
     ];
-    // Laravel espera que el campo de la contraseña se llame 'password'.
-    // Como en tu migración ya se llama 'password', no necesitamos configuración extra.
 
-    /**
-     * RELACIONES
-     */
-
-    /**
-     * Verifica si el usuario aceptó una versión específica de un documento.
-     */
-    public function haAceptadoVersion($versionId)
+    /** @return HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */
+    public function aceptaciones(): HasMany
     {
-        return $this->aceptaciones()->where('documento_version_id', $versionId)->exists();
-    }
-
-    public function aceptaciones()
-    {
+        /** @var HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */
         return $this->hasMany(DocumentoAceptacion::class, 'usuario_id');
     }
 
-    // Relación N:M con Roles (Tabla intermedia 'role_user')
-    public function roles()
+    /** @return BelongsToMany<\App\Models\Role, \App\Models\Usuario> */
+    public function roles(): BelongsToMany
     {
+        /** @var BelongsToMany<\App\Models\Role, \App\Models\Usuario> */
         return $this->belongsToMany(Role::class, 'role_user', 'usuario_id', 'role_id')
             ->withTimestamps();
     }
 
-    // Relación con el estatus
-    public function estatus()
+    /** @return BelongsTo<\App\Models\Catalogo, \App\Models\Usuario> */
+    public function estatus(): BelongsTo
     {
+        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\Usuario> */
         return $this->belongsTo(Catalogo::class, 'cat_status', 'id');
     }
 
-    // Relación 1:N con Tokens de Recuperación (Tabla 'lost_password')
-    public function tokensRecuperacion()
+    /** @return HasMany<\App\Models\LostPassword, \App\Models\Usuario> */
+    public function tokensRecuperacion(): HasMany
     {
+        /** @var HasMany<\App\Models\LostPassword, \App\Models\Usuario> */
         return $this->hasMany(LostPassword::class, 'usuario_id');
     }
 
-    /**
-     * HELPERS DE SEGURIDAD
-     * Estos métodos facilitan la vida al validar permisos en el código.
-     */
-
-    /**
-     * Verifica si el usuario tiene un permiso específico a través de CUALQUIERA de sus roles.
-     * Este es el método que usaremos internamente en el Gate de Laravel.
-     *
-     * @param  string  $permissionSlug  (ej: 'users.create')
-     * @return bool
-     */
-    public function hasPermission($permissionSlug)
+    /** @return HasMany<\App\Models\ConfiguracionUsuario, \App\Models\Usuario> */
+    public function configuraciones(): HasMany
     {
-        // Iteramos sobre todos los roles del usuario
+        /** @var HasMany<\App\Models\ConfiguracionUsuario, \App\Models\Usuario> */
+        return $this->hasMany(ConfiguracionUsuario::class, 'usuario_id');
+    }
+
+    /** @return HasMany<\App\Models\PasswordHistory, \App\Models\Usuario> */
+    public function historialPasswords(): HasMany
+    {
+        /** @var HasMany<\App\Models\PasswordHistory, \App\Models\Usuario> */
+        return $this->hasMany(PasswordHistory::class, 'usuario_id')->orderBy('created_at', 'desc');
+    }
+
+    /* HELPERS */
+
+    public function haAceptadoVersion(int $versionId): bool
+    {
+        return $this->aceptaciones()->where('documento_version_id', $versionId)->exists();
+    }
+
+    public function hasPermission(string $permissionSlug): bool
+    {
         foreach ($this->roles as $role) {
-            // Si alguno de sus roles tiene el permiso, retornamos true
             if ($role->permissions->contains('slug', $permissionSlug)) {
                 return true;
             }
         }
-
         return false;
     }
 
-    /**
-     * Verifica si el usuario tiene un rol específico por su nombre.
-     * Útil para cosas muy generales como: @if(auth()->user()->hasRole('Admin'))
-     *
-     * @param  string  $roleName  (ej: 'Admin')
-     * @return bool
-     */
-    public function hasRole($roleName)
+    public function hasRole(string $roleName): bool
     {
         return $this->roles->contains('name', $roleName);
     }
 
-    /**
-     * Relación con todas las configuraciones (Históricas y Activas)
-     */
-    public function configuraciones()
+    public function getConfig(string $clave, mixed $default = null): mixed
     {
-        return $this->hasMany(ConfiguracionUsuario::class, 'usuario_id');
-    }
-
-    /**
-     * Relacion con password history
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\HasMany<PasswordHistory, Usuario>
-     */
-    public function historialPasswords()
-    {
-        return $this->hasMany(PasswordHistory::class, 'usuario_id')->orderBy('created_at', 'desc');
-    }
-
-    /**
-     * Recupera una configuración VIGENTE específica.
-     * Uso: $user->getConfig('paginacion', 10);
-     */
-    public function getConfig($clave, $default = null)
-    {
-        // Buscamos el ID del estatus ACTIVO (Cacheado idealmente)
-        // Nota: En producción, cachea este ID para no consultarlo siempre
         $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
-
         $config = $this->configuraciones()
             ->where('clave', $clave)
             ->where('cat_status', $idActivo)
@@ -149,32 +127,22 @@ class Usuario extends Authenticatable
         return $config ? $config->valor : $default;
     }
 
-    /**
-     * Guarda o actualiza una configuración.
-     * Mueve la anterior a histórico automáticamente.
-     */
-    public function setConfig($clave, $valor)
+    public function setConfig(string $clave, mixed $valor): void
     {
         $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
         $idHistorico = \App\Models\Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
 
-        // 1. Buscar si ya tiene una configuración activa para esa clave
         $actual = $this->configuraciones()
             ->where('clave', $clave)
             ->where('cat_status', $idActivo)
             ->first();
 
-        // 2. Si existe y el valor es diferente, la mandamos al histórico
         if ($actual) {
-            if ($actual->valor == $valor) {
-                return;
-            } // No hay cambios
-
+            if ($actual->valor == $valor) return;
             $actual->cat_status = $idHistorico;
             $actual->save();
         }
 
-        // 3. Crear la nueva configuración vigente
         $this->configuraciones()->create([
             'clave' => $clave,
             'valor' => $valor,

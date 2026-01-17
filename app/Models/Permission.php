@@ -4,24 +4,36 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
+/**
+ * @property int $id
+ * @property string $slug
+ * @property string $name
+ * @property string|null $description
+ * @property string|null $module
+ * @property bool $auditable
+ * @property \Carbon\Carbon|null $created_at
+ * @property \Carbon\Carbon|null $updated_at
+ * * @property-read Collection<int, \App\Models\Role> $roles
+ */
 class Permission extends Model
 {
     use HasFactory;
 
     protected $table = 'permissions';
 
-    protected $fillable = [
-        'slug',        // Ej: users.create
-        'name',        // Ej: Crear Usuarios
-        'description', // Ej: Permite acceder al formulario...
-        'module',       // Ej: Usuarios
-        'auditable',
+    protected $fillable = ['slug', 'name', 'description', 'module', 'auditable'];
+
+    protected $casts = [
+        'auditable' => 'boolean',
     ];
 
-    // Relación inversa (Opcional, pero útil): Roles que tienen este permiso
-    public function roles()
+    /** @return BelongsToMany<\App\Models\Role, \App\Models\Permission> */
+    public function roles(): BelongsToMany
     {
+        /** @var BelongsToMany<\App\Models\Role, \App\Models\Permission> */
         return $this->belongsToMany(Role::class, 'permission_role', 'permission_id', 'role_id');
     }
 }

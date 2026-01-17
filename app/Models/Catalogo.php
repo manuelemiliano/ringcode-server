@@ -5,57 +5,59 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Collection;
 
+/**
+ * @property int $id
+ * @property int|null $catalogo_id
+ * @property string $catalogo
+ * @property string $etiqueta
+ * @property string $activo
+ * @property int|null $orden
+ * @property string|null $valor
+ * @property \Carbon\Carbon|null $created_at
+ * @property \Carbon\Carbon|null $updated_at
+ * @property \Carbon\Carbon|null $deleted_at
+ * * @property-read Collection<int, \App\Models\Catalogo> $hijos
+ * @property-read \App\Models\Catalogo|null $padre
+ */
 class Catalogo extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = [
-        'catalogo_id', // El padre
-        'catalogo',    // Código interno (ej: L_PASS_PEND)
-        'etiqueta',    // Lo que se ve (ej: Pendiente)
-        'activo',
-        'orden',
-        'valor',
-    ];
+    protected $fillable = ['catalogo_id', 'catalogo', 'etiqueta', 'activo', 'orden', 'valor'];
 
-    // Relación recursiva: Un catálogo tiene hijos (sub-opciones)
-    public function hijos()
+    /** @return HasMany<\App\Models\Catalogo, \App\Models\Catalogo> */
+    public function hijos(): HasMany
     {
+        /** @var HasMany<\App\Models\Catalogo, \App\Models\Catalogo> */
         return $this->hasMany(Catalogo::class, 'catalogo_id');
     }
 
-    // Relación recursiva inversa: Un catálogo tiene un padre
-    public function padre()
+    /** @return BelongsTo<\App\Models\Catalogo, \App\Models\Catalogo> */
+    public function padre(): BelongsTo
     {
+        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\Catalogo> */
         return $this->belongsTo(Catalogo::class, 'catalogo_id');
     }
 
-    /**
-     * Helper para obtener opciones de un catálogo específico.
-     *
-     * @param  string  $slugPadre  El código del agrupador (ej: 'SYS_ZONA_HORARIA')
-     * @return \Illuminate\Database\Eloquent\Collection
-     */
-    public static function getOpciones($slugPadre)
+    /** @return Collection<int, \App\Models\Catalogo> */
+    public static function getOpciones(string $slugPadre): Collection
     {
-        // 1. Buscamos el ID del padre usando Cache para optimizar
-        // (Usamos una clave de cache simple por slug)
-        $padre = \Illuminate\Support\Facades\Cache::remember("cat_slug_{$slugPadre}", 3600, function () use ($slugPadre) {
+        $padre = Cache::remember("cat_slug_{$slugPadre}", 3600, function () use ($slugPadre) {
             return self::where('catalogo', $slugPadre)->first();
         });
 
-        if (! $padre) {
-            return collect([]); // Retorna colección vacía si no existe
-        }
+        if (!$padre) return collect([]);
 
-        // 2. Retornamos los hijos activos y ordenados
-        // Cacheamos también el resultado de los hijos
-        return \Illuminate\Support\Facades\Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
+        return Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
             return $padre->hijos()
                 ->where('activo', 'true')
                 ->orderBy('orden', 'asc')
-                ->get(['id', 'etiqueta', 'valor']); // Solo traemos lo necesario
+                ->get(['id', 'etiqueta', 'valor']);
         });
     }
 }

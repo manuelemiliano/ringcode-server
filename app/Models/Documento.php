@@ -4,7 +4,27 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
+/**
+ * @property int $id
+ * @property string $nombre
+ * @property string $slug
+ * @property int $cat_tipo_documento
+ * @property bool $obligatorio
+ * @property \Carbon\Carbon|null $created_at
+ * @property \Carbon\Carbon|null $updated_at
+ * @property \Carbon\Carbon|null $deleted_at
+ * * @property-read Collection<int, DocumentoVersion> $versiones
+ * @property-read DocumentoVersion|null $versionActual
+ * @property-read DocumentoVersion|null $ultimaVersion
+ * @property-read Collection<int, Role> $roles
+ * @property-read Catalogo|null $tipo
+ */
 class Documento extends Model
 {
     use SoftDeletes;
@@ -13,38 +33,61 @@ class Documento extends Model
 
     protected $fillable = ['nombre', 'slug', 'cat_tipo_documento', 'obligatorio'];
 
-    // Relación con Versiones
-    public function versiones()
+    protected $casts = [
+        'obligatorio' => 'boolean',
+    ];
+
+    /**
+     * Relación con Versiones
+     * @return HasMany<DocumentoVersion, \App\Models\Documento>
+     */
+    public function versiones(): HasMany
     {
+        /** @var HasMany<DocumentoVersion, \App\Models\Documento> */
         return $this->hasMany(DocumentoVersion::class, 'documento_id');
     }
 
-    // Relación para ver la versión PUBLICADA (Lo que ve el usuario)
-    public function versionActual()
+    /**
+     * Relación para ver la versión PUBLICADA
+     * @return HasOne<DocumentoVersion, \App\Models\Documento>
+     */
+    public function versionActual(): HasOne
     {
-        // Esto fallaba si no importabas Catalogo arriba
         $idPublicado = Catalogo::where('catalogo', 'DOC_PUBLICADO')->value('id');
 
+        /** @var HasOne<DocumentoVersion, \App\Models\Documento> */
         return $this->hasOne(DocumentoVersion::class, 'documento_id')
             ->where('cat_status', $idPublicado)
             ->latest('fecha_publicacion');
     }
 
-    // NUEVA RELACIÓN: Para ver la ÚLTIMA versión (Aunque sea Borrador) - Útil para el Admin
-    public function ultimaVersion()
+    /**
+     * Para ver la ÚLTIMA versión (Útil para el Admin)
+     * @return HasOne<DocumentoVersion, \App\Models\Documento>
+     */
+    public function ultimaVersion(): HasOne
     {
+        /** @var HasOne<DocumentoVersion, \App\Models\Documento> */
         return $this->hasOne(DocumentoVersion::class, 'documento_id')->latestOfMany();
     }
 
-    // Relación con Roles (Target)
-    public function roles()
+    /**
+     * Relación con Roles (Target)
+     * @return BelongsToMany<Role, \App\Models\Documento>
+     */
+    public function roles(): BelongsToMany
     {
+        /** @var BelongsToMany<Role, \App\Models\Documento> */
         return $this->belongsToMany(Role::class, 'documento_rol', 'documento_id', 'role_id');
     }
 
-    // Tipo de documento
-    public function tipo()
+    /**
+     * Tipo de documento
+     * @return BelongsTo<Catalogo, \App\Models\Documento>
+     */
+    public function tipo(): BelongsTo
     {
+        /** @var BelongsTo<Catalogo, \App\Models\Documento> */
         return $this->belongsTo(Catalogo::class, 'cat_tipo_documento');
     }
 }

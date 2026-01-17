@@ -2,14 +2,24 @@
 
 namespace App\Models;
 
-use MongoDB\Laravel\Eloquent\Model; // Importante: Usar el modelo de Mongo
+use MongoDB\Laravel\Eloquent\Model;
 
+/**
+ * @property string $_id
+ * @property int|null $usuario_id
+ * @property string|null $usuario_nombre
+ * @property string|null $permiso
+ * @property string $url
+ * @property string $metodo
+ * @property string $ip
+ * @property string $user_agent
+ * @property int $status
+ * @property array|string|null $payload
+ * @property \Carbon\Carbon $created_at
+ */
 class AuditLog extends Model
 {
-    // Definimos explícitamente la conexión secundaria
     protected $connection = 'mongodb';
-
-    // En Mongo se llaman "colecciones", no tablas
     protected $collection = 'auditoria';
 
     protected $fillable = [
@@ -20,13 +30,13 @@ class AuditLog extends Model
         'metodo',
         'ip',
         'user_agent',
-        'status', // <--- AGREGAR ESTO
+        'status',
         'payload',
         'created_at',
     ];
 
-    // Importante: Los fechas en Mongo son objetos BSON, esto ayuda a que Laravel las entienda
     protected $casts = [
         'created_at' => 'datetime',
+        'status' => 'integer',
     ];
 }
