@@ -2,13 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Jobs\ProcessAuditLog;
+use App\Models\Permission;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Models\Permission;
-use App\Jobs\ProcessAuditLog;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 
 class AuditMiddleware
 {
@@ -39,24 +39,15 @@ class AuditMiddleware
             // Pasamos $userToLog al helper
             $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog);
         }
-                // CASO B: Auditoría Automática (Basada en Permisos @can)
+        // CASO B: Auditoría Automática (Basada en Permisos @can)
         else {
             $route = Route::current();
-            
+
             if ($route) {
                 $middlewares = $route->gatherMiddleware();
                 $permisoSlug = null;
-
-
-                // Buscamos el middleware 'can'
-                // DEBUG TEMPORAL: Ver qué middlewares detecta
-                //dump($middlewares); 
-                // Buscamos el middleware 'can'
                 foreach ($middlewares as $m) {
                     if (is_string($m) && str_starts_with($m, 'can:')) {
-                        // DEBUG TEMPORAL
-                        //dump("Encontrado permiso: " . $m);
-                        
                         $permisoSlug = explode(':', $m)[1];
                         break;
                     }
@@ -66,13 +57,13 @@ class AuditMiddleware
                     // MODIFICACIÓN: Si estamos en testing, ignorar caché para evitar inconsistencias
                     if (app()->environment('testing')) {
                         $perm = Permission::where('slug', $permisoSlug)->first();
-                        $esAuditable = $perm ? (bool)$perm->auditable : false;
-                    } 
-                    else {
+                        $esAuditable = $perm ? (bool) $perm->auditable : false;
+                    } else {
                         // Producción / Local
-                        $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function() use ($permisoSlug) {
+                        $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
                             $perm = Permission::where('slug', $permisoSlug)->first();
-                            return $perm ? (bool)$perm->auditable : false;
+
+                            return $perm ? (bool) $perm->auditable : false;
                         });
                     }
 
@@ -81,10 +72,10 @@ class AuditMiddleware
                         // Ignoramos peticiones GET que sean solo para mostrar formularios (.create o .edit)
                         // Pero mantenemos auditoría en GET index (listados) o show (detalles)
                         $routeName = $route->getName(); // Ej: admin.permissions.create
-                        $isFormView = $request->isMethod('GET') && 
+                        $isFormView = $request->isMethod('GET') &&
                                       (str_ends_with($routeName, '.create') || str_ends_with($routeName, '.edit'));
 
-                        if (!$isFormView) {
+                        if (! $isFormView) {
                             $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog);
                         }
                     }
@@ -106,17 +97,17 @@ class AuditMiddleware
     private function cleanPayload(array $data)
     {
         foreach ($data as $key => $value) {
-            
+
             // Si es un archivo subido (La causa del error)
             if ($value instanceof UploadedFile) {
                 $data[$key] = [
                     'filename' => $value->getClientOriginalName(),
                     'mime_type' => $value->getMimeType(),
                     'size_kb' => round($value->getSize() / 1024, 2),
-                    '_type' => 'file_upload' // Marca para saber que fue un archivo
+                    '_type' => 'file_upload', // Marca para saber que fue un archivo
                 ];
-            } 
-            
+            }
+
             // Si es un array anidado (ej: form repeater), limpiamos recursivamente
             elseif (is_array($value)) {
                 $data[$key] = $this->cleanPayload($value);
@@ -133,21 +124,21 @@ class AuditMiddleware
     {
         // 1. Obtener datos crudos
         $rawData = $request->except(['password', 'password_confirmation', 'current_password', '_token', '_method']);
-        
+
         // 2. LIMPIEZA CRÍTICA (Aquí solucionamos el error)
         $cleanData = $this->cleanPayload($rawData);
 
         return [
-            'usuario_id'     => $user ? $user->id : null,
+            'usuario_id' => $user ? $user->id : null,
             'usuario_nombre' => $user ? $user->usuario : 'Invitado',
-            'permiso'        => $accion,
-            'url'            => $request->fullUrl(),
-            'metodo'         => $request->method(),
-            'ip'             => $request->ip(),
-            'user_agent'     => $request->userAgent(),
-            'status'         => $response->getStatusCode(),
-            'payload'        => $cleanData, // <--- Usamos la data limpia
-            'created_at'     => now(),
+            'permiso' => $accion,
+            'url' => $request->fullUrl(),
+            'metodo' => $request->method(),
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'status' => $response->getStatusCode(),
+            'payload' => $cleanData, // <--- Usamos la data limpia
+            'created_at' => now(),
         ];
     }
 }

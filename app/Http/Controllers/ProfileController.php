@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PasswordSecurity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use App\Models\Usuario;
-use App\Services\PasswordSecurity;
 
 class ProfileController extends Controller
 {
@@ -92,7 +91,7 @@ class ProfileController extends Controller
             $user->correo = $request->correo;
             $user->email_verified_at = null; // Regla: Invalidar verificación anterior
             $user->save();
-            
+
             // Aquí podrías disparar el evento de verificación: $user->sendEmailVerificationNotification();
         }
 
@@ -111,8 +110,9 @@ class ProfileController extends Controller
         $user = auth()->user();
 
         // 2. Validación de Historial
-        if (!PasswordSecurity::checkHistory($user, $request->password)) {
+        if (! PasswordSecurity::checkHistory($user, $request->password)) {
             $limit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+
             return back()->withErrors(['password' => "No puedes usar ninguna de tus últimas $limit contraseñas."]);
         }
 
@@ -122,7 +122,7 @@ class ProfileController extends Controller
         // 4. Actualizar
         $user->update([
             'password' => Hash::make($request->password),
-            'password_changed_at' => now() // <--- Importante para la caducidad
+            'password_changed_at' => now(), // <--- Importante para la caducidad
         ]);
 
         return back()->with('success', 'Contraseña actualizada y políticas de seguridad aplicadas.');

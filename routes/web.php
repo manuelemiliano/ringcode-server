@@ -1,40 +1,29 @@
 <?php
-// routes/web.php
-use Illuminate\Support\Facades\Route;
 
-use App\Http\Controllers\{
-    AdministracionController,
-    PublicController,
-    AuthController,
-    ForgotPasswordController,
-    ResetPasswordController,
-    ProfileController,
-    LegalAcceptanceController,
-};
-use App\Http\Controllers\Admin\{
-    ActiveSessionController,
-    LogAccessController,
-    RoleController,
-    PermissionController,
-    UserController,
-    CatalogoController,
-    AuditController,
-    SystemConfigController,
-    LegalDocumentController,
-};
-use App\Http\Controllers\Auth\{
-    ExpiredPasswordController,
-};
-use App\Http\Middleware\{
-    CheckPasswordExpiration,
-};
-use App\Http\Controllers\System\{
-    LockScreenController,
-};
+// routes/web.php
+use App\Http\Controllers\Admin\ActiveSessionController;
+use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\CatalogoController;
+use App\Http\Controllers\Admin\LegalDocumentController;
+use App\Http\Controllers\Admin\LogAccessController;
+use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SystemConfigController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AdministracionController;
+use App\Http\Controllers\Auth\ExpiredPasswordController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\LegalAcceptanceController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicController;
+use App\Http\Controllers\ResetPasswordController;
+use App\Http\Controllers\System\LockScreenController;
+use Illuminate\Support\Facades\Route;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
-    //Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
+    // Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
     Route::get('/password/expired', [ExpiredPasswordController::class, 'show'])->name('password.expired');
     Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
 
@@ -46,7 +35,9 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // Redirect public user
-Route::get('/', function () { return redirect('/public'); });
+Route::get('/', function () {
+    return redirect('/public');
+});
 
 // Public Site
 Route::get('/', [PublicController::class, 'index'])->name('public.index');
@@ -69,42 +60,40 @@ Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showRese
 Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
     ->middleware(['guest', 'auditar:cambio_password_exitoso'])
     ->name('password.update');
-    
 
 // Rutas de Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])
-        ->middleware('guest')
-        ->name('login');
+    ->middleware('guest')
+    ->name('login');
 Route::post('/login', [AuthController::class, 'login'])
-        ->middleware(['guest','auditar:intento_login']) // <--- AGREGAR ESTO
-        ->name('login.post');
+    ->middleware(['guest', 'auditar:intento_login']) // <--- AGREGAR ESTO
+    ->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])
-        ->middleware(['auth', 'auditar:cierre_sesion']) // <--- AGREGAR ESTO
-        ->name('logout');
-
+    ->middleware(['auth', 'auditar:cierre_sesion']) // <--- AGREGAR ESTO
+    ->name('logout');
 
 // Rutas de Cumplimiento Legal (Accesso restringido pero permitidas por el middleware de bloqueo)
 Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(function () {
-    
+
     Route::get('/legal/pendiente', [LegalAcceptanceController::class, 'show'])
         ->name('legal.show_pending');
-        
+
     Route::post('/legal/{id}/aceptar', [LegalAcceptanceController::class, 'accept'])
         ->name('legal.accept');
 });
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth','no-cache','auditar','check.session','password.expired','session.lock'])->group(function () {
-    
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.expired', 'session.lock'])->group(function () {
+
     Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:legal.view')->name('index');
         Route::get('/api', 'data')->middleware('can:legal.view')->name('data');
-        
+
         Route::get('/crear', 'create')->middleware('can:legal.create')->name('create');
         Route::post('/', 'store')->middleware('can:legal.create')->name('store');
-        
+
         Route::get('/{legal}', 'show')->middleware('can:legal.view')->name('show');
-        
+
         // 1. PUBLICAR (Acción crítica)
         Route::post('/{legal}/publicar', 'publish')
             ->middleware('can:legal.publish')
@@ -119,18 +108,17 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
         Route::put('/{legal}', 'update')
             ->middleware('can:legal.edit')
             ->name('update');
-            
+
         // Eliminar (Ya estaba en el plan, asegurémonos de tenerla)
         Route::delete('/{legal}', 'destroy')
             ->middleware('can:legal.delete')
             ->name('destroy');
-            
+
         // Generar nuevo borrador a partir del publicado
         Route::post('/{legal}/nueva-version', 'createVersion')
             ->middleware('can:legal.create')
             ->name('new_version');
     });
-
 
     // Configuración del Sistema
     Route::get('/configuracion', [SystemConfigController::class, 'index'])
@@ -139,7 +127,6 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
     Route::put('/configuracion', [SystemConfigController::class, 'update'])
         ->middleware('can:system.config')
         ->name('admin.config.update'); // Nota: Auditoría registrará "admin.config.update"
-
 
     // Auditorías en MongoDB
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
@@ -159,8 +146,6 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
         Route::put('/{catalogo}', 'update')->middleware('can:catalogos.edit')->name('update');
         Route::delete('/{catalogo}', 'destroy')->middleware('can:catalogos.delete')->name('destroy');
     });
-
-
 
     // Gestión de Roles
     Route::get('/roles', [RoleController::class, 'index'])
@@ -187,8 +172,6 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
     Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
         ->middleware('can:roles.delete')
         ->name('admin.roles.destroy');
-    
-
 
     // GRUPO DE PERMISOS
     Route::prefix('permisos')->name('admin.permissions.')->controller(PermissionController::class)->group(function () {
@@ -221,11 +204,9 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
             ->name('destroy');
     });
 
-    
-
     // GRUPO DE USUARIOS
     Route::prefix('usuarios')->name('admin.users.')->controller(UserController::class)->group(function () {
-        
+
         // 1. VISUALIZACIÓN (Index y API)
         Route::get('/', 'index')
             ->middleware('can:users.view')
@@ -254,19 +235,16 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
             ->name('destroy');
     });
 
-
     // Registro de accesos
     Route::get('/logs-accesos', [LogAccessController::class, 'index'])
-    ->middleware('can:audit.view') // Asume que tienes este permiso
-    ->name('admin.logs.index');
+        ->middleware('can:audit.view') // Asume que tienes este permiso
+        ->name('admin.logs.index');
     Route::get('/api/logs-accesos', [LogAccessController::class, 'data'])
-    ->middleware(['auth']) 
-    ->name('admin.logs.data');
-
+        ->middleware(['auth'])
+        ->name('admin.logs.data');
 
     // Dashboard
     Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
-    
 
     // Gestión de Sesiones
     Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
@@ -276,7 +254,6 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
         ->middleware('can:sessions.manage') // Mismo permiso
         ->name('admin.sessions.destroy');
 
-
     // Vista Principal
     Route::get('/perfil', [ProfileController::class, 'edit'])
         ->middleware('can:edicion.perfil') // Mismo permiso
@@ -284,22 +261,21 @@ Route::middleware(['auth','no-cache','auditar','check.session','password.expired
 
     // Procesadores por Sección
     Route::put('/perfil/basic', [ProfileController::class, 'updateBasic'])
-                    ->middleware('can:edicion.perfil')
-                    ->name('profile.update.basic');
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.basic');
     Route::put('/perfil/additional', [ProfileController::class, 'updateAdditional'])
-                    ->middleware('can:edicion.perfil')
-                    ->name('profile.update.additional');
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.additional');
     Route::put('/perfil/email', [ProfileController::class, 'updateEmail'])
-                    ->middleware('can:edicion.perfil')
-                    ->name('profile.update.email');
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.email');
     Route::put('/perfil/password', [ProfileController::class, 'updatePassword'])
-                    ->middleware('can:edicion.perfil')
-                    ->name('profile.update.password');
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.password');
     Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])
-                    ->middleware('can:edicion.perfil')
-                    ->name('profile.update.preferences');
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.preferences');
 });
-
 
 Route::fallback(function () {
     // Al entrar aquí, el middleware 'web' ya corrió, así que Auth funciona.

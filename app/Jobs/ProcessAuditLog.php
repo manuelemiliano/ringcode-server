@@ -2,12 +2,12 @@
 
 namespace App\Jobs;
 
+use App\Models\AuditLog;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
-use App\Models\AuditLog; // Importante importar el modelo
+use Illuminate\Queue\SerializesModels; // Importante importar el modelo
 
 class ProcessAuditLog implements ShouldQueue
 {
@@ -44,9 +44,9 @@ class ProcessAuditLog implements ShouldQueue
     {
         // Usamos '??' para evitar errores si el usuario_id viene nulo (invitado)
         return [
-            'auditoria', 
-            'user:' . ($this->data['usuario_id'] ?? 'invitado'), 
-            'accion:' . $this->data['permiso']
+            'auditoria',
+            'user:'.($this->data['usuario_id'] ?? 'invitado'),
+            'accion:'.$this->data['permiso'],
         ];
     }
 }

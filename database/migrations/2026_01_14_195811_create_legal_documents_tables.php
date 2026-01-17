@@ -13,9 +13,9 @@ return new class extends Migration
             $table->id();
             $table->string('nombre'); // Ej: Términos y Condiciones
             $table->string('slug')->unique(); // Ej: terminos-y-condiciones
-            
+
             // Tipo: Legal (Bloqueante) o Aviso (Informativo)
-            $table->unsignedBigInteger('cat_tipo_documento'); 
+            $table->unsignedBigInteger('cat_tipo_documento');
             $table->foreign('cat_tipo_documento')->references('id')->on('catalogos');
 
             $table->boolean('obligatorio')->default(true); // Si es false, es opcional
@@ -31,9 +31,9 @@ return new class extends Migration
 
             $table->string('version'); // Ej: "1.0", "2.1"
             $table->longText('contenido'); // HTML del documento
-            
+
             // Estatus: Borrador, Publicado, Obsoleto
-            $table->unsignedBigInteger('cat_status'); 
+            $table->unsignedBigInteger('cat_status');
             $table->foreign('cat_status')->references('id')->on('catalogos');
 
             $table->timestamp('fecha_publicacion')->nullable();

@@ -40,9 +40,9 @@ return new class extends Migration
 
             // Constraint: La llave foránea se apunta a sí misma (self-referencing)
             $table->foreign('catalogo_id')
-                  ->references('id')
-                  ->on('catalogos')
-                  ->onDelete('cascade'); // O set null, según prefieras
+                ->references('id')
+                ->on('catalogos')
+                ->onDelete('cascade'); // O set null, según prefieras
         });
     }
 

@@ -22,7 +22,7 @@ class AuditLog extends Model
         'user_agent',
         'status', // <--- AGREGAR ESTO
         'payload',
-        'created_at'
+        'created_at',
     ];
 
     // Importante: Los fechas en Mongo son objetos BSON, esto ayuda a que Laravel las entienda

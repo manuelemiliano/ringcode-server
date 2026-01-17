@@ -5,7 +5,6 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
-use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -21,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'check.session' => \App\Http\Middleware\CheckActiveSession::class,
             'session.lock' => \App\Http\Middleware\CheckSessionLock::class,
             'password.expired' => \App\Http\Middleware\CheckPasswordExpiration::class,
-            'legal.check'      => \App\Http\Middleware\CheckPendingDocuments::class,
+            'legal.check' => \App\Http\Middleware\CheckPendingDocuments::class,
         ]);
 
         // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)
@@ -32,19 +31,19 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CheckPendingDocuments::class,
         ]);
 
-        // Esto le dice al middleware 'guest': 
+        // Esto le dice al middleware 'guest':
         // "Si ya está logueado, mándalo a esta ruta"
         $middleware->redirectUsersTo(fn () => route('administracion.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // INTERCEPTOR DE ERROR 419 (Token Expirado)
         $exceptions->render(function (TokenMismatchException $e, Request $request) {
-            
+
             // 1. Si la petición es AJAX (API/DataTables), devolvemos JSON
             if ($request->wantsJson()) {
                 return response()->json([
                     'message' => 'La sesión ha expirado. Recargue la página.',
-                    'error' => 'csrf_token_expired'
+                    'error' => 'csrf_token_expired',
                 ], 419);
             }
 

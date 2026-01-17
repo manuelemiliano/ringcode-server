@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreign('usuario_id')->references('id')->on('usuarios')->onDelete('cascade');
 
             // 2. La Clave (Ej: 'paginacion', 'avatar', 'terminos_aceptados')
-            $table->string('clave')->index(); 
+            $table->string('clave')->index();
 
             // 3. El Valor (Ej: '10', 'https://...', '2024-01-01 10:00')
             // Lo ponemos TEXT para que quepan URLs largas o JSONs

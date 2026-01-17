@@ -16,14 +16,14 @@ class ConfiguracionUsuario extends Model
         'usuario_id',
         'clave',
         'valor',
-        'cat_status'
+        'cat_status',
     ];
 
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
-    
+
     // Relación con el catálogo para saber si es vigente
     public function estatus()
     {

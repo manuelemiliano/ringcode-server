@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Usuario;
+use Illuminate\Database\Seeder;
 
 class AclFullPermissionsSeeder extends Seeder
 {
@@ -21,32 +21,32 @@ class AclFullPermissionsSeeder extends Seeder
 
         // --- MÓDULO: GESTIÓN DE USUARIOS ---
         $userPermissions = [
-            'users.view'      => 'Ver listado de Usuarios',
-            'users.create'    => 'Crear nuevos Usuarios',
-            'users.edit'      => 'Editar Usuarios y asignar Roles',
-            'users.delete'    => 'Eliminar/Suspender Usuarios',
-            'edicion.perfil'  => 'Permitir edición del perfil',
+            'users.view' => 'Ver listado de Usuarios',
+            'users.create' => 'Crear nuevos Usuarios',
+            'users.edit' => 'Editar Usuarios y asignar Roles',
+            'users.delete' => 'Eliminar/Suspender Usuarios',
+            'edicion.perfil' => 'Permitir edición del perfil',
         ];
 
         foreach ($userPermissions as $slug => $name) {
             $perm = Permission::firstOrCreate(['slug' => $slug], [
-                'name' => $name, 
-                'module' => 'Gestión de Usuarios', 
-                'auditable' => true
+                'name' => $name,
+                'module' => 'Gestión de Usuarios',
+                'auditable' => true,
             ]);
             $allPermissionIds[] = $perm->id;
         }
 
         // --- MÓDULO: ROLES Y PERMISOS ---
         $rolePermissions = [
-            'roles.view'           => 'Ver listado de Roles',
-            'roles.create'         => 'Crear nuevos Roles',
-            'roles.edit'           => 'Editar Roles y asignar permisos',
-            'roles.delete'         => 'Eliminar Roles',
-            'permissions.view'     => 'Ver listado de Permisos',
-            'permissions.create'   => 'Crear nuevos Permisos',
-            'permissions.edit'     => 'Editar Permisos',
-            'permissions.delete'   => 'Eliminar Permisos',
+            'roles.view' => 'Ver listado de Roles',
+            'roles.create' => 'Crear nuevos Roles',
+            'roles.edit' => 'Editar Roles y asignar permisos',
+            'roles.delete' => 'Eliminar Roles',
+            'permissions.view' => 'Ver listado de Permisos',
+            'permissions.create' => 'Crear nuevos Permisos',
+            'permissions.edit' => 'Editar Permisos',
+            'permissions.delete' => 'Eliminar Permisos',
         ];
 
         foreach ($rolePermissions as $slug => $name) {
@@ -54,38 +54,38 @@ class AclFullPermissionsSeeder extends Seeder
                 'name' => $name,
                 'description' => 'Gestión administrativa de accesos',
                 'module' => 'Roles y Permisos',
-                'auditable' => true
+                'auditable' => true,
             ]);
             $allPermissionIds[] = $perm->id;
         }
 
         // --- MÓDULO: LEGAL Y COMPLIANCE ---
         $legalPermissions = [
-            'legal.view'    => 'Ver documentos legales',
-            'legal.create'  => 'Crear/Redactar documentos',
-            'legal.edit'    => 'Editar documentos y versiones',
-            'legal.delete'  => 'Eliminar documentos',
+            'legal.view' => 'Ver documentos legales',
+            'legal.create' => 'Crear/Redactar documentos',
+            'legal.edit' => 'Editar documentos y versiones',
+            'legal.delete' => 'Eliminar documentos',
             'legal.publish' => 'Publicar versiones (Hacer vigente)',
         ];
 
         foreach ($legalPermissions as $slug => $name) {
             $perm = Permission::firstOrCreate(['slug' => $slug], [
-                'name' => $name, 
-                'module' => 'Legal y Compliance', 
-                'auditable' => true
+                'name' => $name,
+                'module' => 'Legal y Compliance',
+                'auditable' => true,
             ]);
             $allPermissionIds[] = $perm->id;
         }
 
         // --- MÓDULO: SISTEMA Y CONFIGURACIÓN (Incluye Catálogos) ---
         $systemPermissions = [
-            'horizon.view'     => ['name' => 'Acceder a Laravel Horizon', 'desc' => 'Panel de monitoreo de colas.'],
-            'system.config'    => ['name' => 'Configurar Parámetros del Sistema', 'desc' => 'Modificar reglas globales y mantenimiento.'],
-            'catalogos.view'   => ['name' => 'Ver configuración de Catálogos', 'desc' => 'Visualizar maestros de datos.'],
+            'horizon.view' => ['name' => 'Acceder a Laravel Horizon', 'desc' => 'Panel de monitoreo de colas.'],
+            'system.config' => ['name' => 'Configurar Parámetros del Sistema', 'desc' => 'Modificar reglas globales y mantenimiento.'],
+            'catalogos.view' => ['name' => 'Ver configuración de Catálogos', 'desc' => 'Visualizar maestros de datos.'],
             'catalogos.create' => ['name' => 'Crear nuevos Catálogos', 'desc' => 'Agregar nuevos registros maestros.'],
-            'catalogos.edit'   => ['name' => 'Editar Catálogos', 'desc' => 'Modificar registros existentes.'],
+            'catalogos.edit' => ['name' => 'Editar Catálogos', 'desc' => 'Modificar registros existentes.'],
             'catalogos.delete' => ['name' => 'Eliminar Catálogos', 'desc' => 'Borrado de registros de sistema.'],
-            'catalogos.cache'  => ['name' => 'Limpiar Caché de Catálogos', 'desc' => 'Forzar actualización de datos cacheados.'],
+            'catalogos.cache' => ['name' => 'Limpiar Caché de Catálogos', 'desc' => 'Forzar actualización de datos cacheados.'],
         ];
 
         foreach ($systemPermissions as $slug => $data) {
@@ -93,7 +93,7 @@ class AclFullPermissionsSeeder extends Seeder
                 'name' => $data['name'],
                 'description' => $data['desc'] ?? null,
                 'module' => 'Sistema y Configuración',
-                'auditable' => true
+                'auditable' => true,
             ]);
             $allPermissionIds[] = $perm->id;
         }
@@ -101,16 +101,16 @@ class AclFullPermissionsSeeder extends Seeder
         // --- MÓDULO: SEGURIDAD Y AUDITORÍA ---
         $securityPermissions = [
             'sessions.manage' => ['name' => 'Gestionar Sesiones Activas', 'module' => 'Seguridad'],
-            'audit.view'      => ['name' => 'Ver Bitácora de Accesos', 'module' => 'Auditoría'],
-            'audit.search'    => ['name' => 'Búsqueda avanzada en Auditoría', 'module' => 'Auditoría'],
-            'audit.export'    => ['name' => 'Exportar Logs', 'module' => 'Auditoría'],
+            'audit.view' => ['name' => 'Ver Bitácora de Accesos', 'module' => 'Auditoría'],
+            'audit.search' => ['name' => 'Búsqueda avanzada en Auditoría', 'module' => 'Auditoría'],
+            'audit.export' => ['name' => 'Exportar Logs', 'module' => 'Auditoría'],
         ];
 
         foreach ($securityPermissions as $slug => $data) {
             $perm = Permission::firstOrCreate(['slug' => $slug], [
                 'name' => $data['name'],
                 'module' => $data['module'],
-                'auditable' => true
+                'auditable' => true,
             ]);
             $allPermissionIds[] = $perm->id;
         }
@@ -123,7 +123,7 @@ class AclFullPermissionsSeeder extends Seeder
         if ($usuario) {
             $usuario->roles()->syncWithoutDetaching([$rolAdmin->id]);
         }
-        
+
         $this->command->info('ACL: Todos los permisos han sido poblados y asignados al Super Admin.');
     }
 }

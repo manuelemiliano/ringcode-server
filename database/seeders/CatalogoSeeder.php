@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Catalogo;
+use Illuminate\Database\Seeder;
 
 class CatalogoSeeder extends Seeder
 {
@@ -17,56 +17,54 @@ class CatalogoSeeder extends Seeder
                 'catalogo_id' => null, // Es raíz, no tiene padre
                 'etiqueta' => 'Estatus Recuperación Contraseña',
                 'activo' => 'true',
-                'orden' => 1
+                'orden' => 1,
             ]
         );
 
         // 2. Crear los Estatus (Hijos)
-        
+
         // Estatus: PENDIENTE (El usuario pidió el link pero no lo ha usado)
         Catalogo::firstOrCreate(
-            ['catalogo' => 'LP_PENDIENTE'], 
+            ['catalogo' => 'LP_PENDIENTE'],
             [
                 'catalogo_id' => $grupoLostPass->id, // Lo vinculamos al padre
                 'etiqueta' => 'Pendiente',
                 'activo' => 'true',
                 'orden' => 1,
-                'valor' => 'pending' // Valor auxiliar por si sirve en lógica
+                'valor' => 'pending', // Valor auxiliar por si sirve en lógica
             ]
         );
 
         // Estatus: USADO (El usuario ya cambió su contraseña con este token)
         Catalogo::firstOrCreate(
-            ['catalogo' => 'LP_USADO'], 
+            ['catalogo' => 'LP_USADO'],
             [
                 'catalogo_id' => $grupoLostPass->id,
                 'etiqueta' => 'Usado',
                 'activo' => 'true',
                 'orden' => 2,
-                'valor' => 'used'
+                'valor' => 'used',
             ]
         );
 
         // Estatus: EXPIRADO (El tiempo de validez pasó)
         Catalogo::firstOrCreate(
-            ['catalogo' => 'LP_EXPIRADO'], 
+            ['catalogo' => 'LP_EXPIRADO'],
             [
                 'catalogo_id' => $grupoLostPass->id,
                 'etiqueta' => 'Expirado',
                 'activo' => 'true',
                 'orden' => 3,
-                'valor' => 'expired'
+                'valor' => 'expired',
             ]
         );
 
-
-        
         // 1. Agrupador
         $grupoEstatusUser = Catalogo::firstOrCreate(
             ['catalogo' => 'SYS_ESTATUS_USUARIO'],
             [
                 'etiqueta' => 'Estatus de Usuario',
-                'activo' => 'true'
+                'activo' => 'true',
             ]
         );
 
@@ -76,7 +74,7 @@ class CatalogoSeeder extends Seeder
             [
                 'catalogo_id' => $grupoEstatusUser->id,
                 'etiqueta' => 'Activo',
-                'orden' => 1
+                'orden' => 1,
             ]
         );
 
@@ -86,7 +84,7 @@ class CatalogoSeeder extends Seeder
             [
                 'catalogo_id' => $grupoEstatusUser->id,
                 'etiqueta' => 'Bloqueado Temporalmente',
-                'orden' => 2
+                'orden' => 2,
             ]
         );
 
@@ -96,7 +94,7 @@ class CatalogoSeeder extends Seeder
             [
                 'catalogo_id' => $grupoEstatusUser->id,
                 'etiqueta' => 'Suspendido Administrativamente',
-                'orden' => 3
+                'orden' => 3,
             ]
         );
 

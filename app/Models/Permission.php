@@ -16,7 +16,7 @@ class Permission extends Model
         'name',        // Ej: Crear Usuarios
         'description', // Ej: Permite acceder al formulario...
         'module',       // Ej: Usuarios
-        'auditable'
+        'auditable',
     ];
 
     // Relación inversa (Opcional, pero útil): Roles que tienen este permiso

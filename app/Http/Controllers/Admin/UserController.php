@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Usuario;
-use App\Models\Role;
 use App\Models\Catalogo;
+use App\Models\Role;
+use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -14,7 +14,7 @@ class UserController extends Controller
 {
     public function index()
     {
-        return view('admin.users.index',['pageTitle' => 'Usuarios']);
+        return view('admin.users.index', ['pageTitle' => 'Usuarios']);
     }
 
     /**
@@ -31,11 +31,11 @@ class UserController extends Controller
         $search = $request->input('search') ?? $request->input('query');
 
         if ($search) {
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('nombres', 'like', "%{$search}%")
-                  ->orWhere('apellido_paterno', 'like', "%{$search}%")
-                  ->orWhere('correo', 'like', "%{$search}%")
-                  ->orWhere('usuario', 'like', "%{$search}%");
+                    ->orWhere('apellido_paterno', 'like', "%{$search}%")
+                    ->orWhere('correo', 'like', "%{$search}%")
+                    ->orWhere('usuario', 'like', "%{$search}%");
             });
         }
 
@@ -45,18 +45,22 @@ class UserController extends Controller
         // Tu URL manda 'sortField' y 'sortOrder'
         $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
-        
-        // Validar que sortOrder no venga vacío (tu URL traía sortOrder=&...)
-        if (empty($sortOrder)) $sortOrder = 'desc';
-        // Validar que sortField no sea string "null"
-        if ($sortField === 'null') $sortField = 'created_at';
 
-        $dbField = match($sortField) {
+        // Validar que sortOrder no venga vacío (tu URL traía sortOrder=&...)
+        if (empty($sortOrder)) {
+            $sortOrder = 'desc';
+        }
+        // Validar que sortField no sea string "null"
+        if ($sortField === 'null') {
+            $sortField = 'created_at';
+        }
+
+        $dbField = match ($sortField) {
             'name' => 'nombres',
             'status' => 'cat_status',
             default => 'created_at'
         };
-        
+
         $query->orderBy($dbField, $sortOrder);
 
         // ---------------------------------------------------------
@@ -64,7 +68,7 @@ class UserController extends Controller
         // ---------------------------------------------------------
         // Tu URL manda 'size', el controlador esperaba 'pageSize'
         $perPage = $request->input('size') ?? $request->input('pageSize', 10);
-        
+
         // Importante: Convertir a entero por seguridad
         $perPage = (int) $perPage;
 
@@ -75,15 +79,15 @@ class UserController extends Controller
             return [
                 'id' => $user->id,
                 'avatar' => $user->getConfig('avatar'),
-                'name' => $user->nombres . ' ' . $user->apellido_paterno,
+                'name' => $user->nombres.' '.$user->apellido_paterno,
                 'email' => $user->correo,
                 'username' => $user->usuario,
-                'roles' => $user->roles->map(fn($r) => ['name' => $r->name, 'id' => $r->id]),
+                'roles' => $user->roles->map(fn ($r) => ['name' => $r->name, 'id' => $r->id]),
                 'status' => $user->estatus?->etiqueta ?? 'Sin Estatus',
                 'status_code' => $user->estatus?->valor,
                 'created_at' => $user->created_at->format('d/m/Y'),
                 'is_me' => $user->id === auth()->id(),
-                'actions' => 'view'
+                'actions' => 'view',
             ];
         });
 
@@ -92,17 +96,17 @@ class UserController extends Controller
             'totalCount' => $users->total(),
             'page' => $users->currentPage(),
             'pageSize' => $users->perPage(),
-            'totalPages' => $users->lastPage()
+            'totalPages' => $users->lastPage(),
         ]);
     }
 
     public function create()
     {
         return view('admin.users.form', [
-            'user' => new Usuario(),
+            'user' => new Usuario,
             'roles' => Role::all(), // Para el select
             'statuses' => Catalogo::getOpciones('SYS_ESTATUS_USUARIO'), // Usamos tu Helper
-            'pageTitle' => 'Nuevo usuario'
+            'pageTitle' => 'Nuevo usuario',
         ]);
     }
 
@@ -115,7 +119,7 @@ class UserController extends Controller
             'correo' => 'required|email|unique:usuarios,correo',
             'password' => 'required|min:8',
             'cat_status' => 'required|exists:catalogos,id',
-            'roles' => 'array'
+            'roles' => 'array',
         ]);
 
         $data = $request->except(['password', 'roles']);
@@ -138,7 +142,7 @@ class UserController extends Controller
             'roles' => Role::all(),
             'statuses' => Catalogo::getOpciones('SYS_ESTATUS_USUARIO'),
             'userRoles' => $user->roles->pluck('id')->toArray(), // IDs para pre-llenar el select
-            'pageTitle' => 'Editar usuario'
+            'pageTitle' => 'Editar usuario',
         ]);
     }
 
@@ -151,7 +155,7 @@ class UserController extends Controller
             'correo' => ['required', 'email', Rule::unique('usuarios')->ignore($user->id)],
             'password' => 'nullable|min:8', // Opcional en edición
             'cat_status' => 'required|exists:catalogos,id',
-            'roles' => 'array'
+            'roles' => 'array',
         ]);
 
         $data = $request->except(['password', 'roles']);
@@ -162,7 +166,7 @@ class UserController extends Controller
         }
 
         $user->update($data);
-        
+
         // Sincronizar roles
         $user->roles()->sync($request->input('roles', []));
 
@@ -176,6 +180,7 @@ class UserController extends Controller
         }
 
         $user->delete(); // Soft delete
+
         return back()->with('success', 'Usuario enviado a la papelera.');
     }
 }

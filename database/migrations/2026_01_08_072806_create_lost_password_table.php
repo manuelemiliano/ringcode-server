@@ -14,9 +14,9 @@ return new class extends Migration
             // 1. Relación con Usuarios (Optimización solicitada: ID en vez de Email)
             $table->unsignedBigInteger('usuario_id');
             $table->foreign('usuario_id')
-                  ->references('id')
-                  ->on('usuarios')
-                  ->onDelete('cascade'); // Si borran al usuario, se borran sus tokens
+                ->references('id')
+                ->on('usuarios')
+                ->onDelete('cascade'); // Si borran al usuario, se borran sus tokens
 
             // 2. El Token de seguridad
             $table->string('token');
@@ -24,9 +24,9 @@ return new class extends Migration
             // 3. Estatus (Relación con la tabla 'catalogos' usando 'cat_status')
             $table->unsignedBigInteger('cat_status')->nullable();
             $table->foreign('cat_status')
-                  ->references('id')
-                  ->on('catalogos'); 
-            
+                ->references('id')
+                ->on('catalogos');
+
             // Campos de control
             $table->timestamps();
             $table->softDeletes();

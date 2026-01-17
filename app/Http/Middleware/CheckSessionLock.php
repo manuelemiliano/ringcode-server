@@ -11,16 +11,16 @@ class CheckSessionLock
     {
         // 1. Verificamos si la variable de sesión 'is_locked' es true
         if (session('is_locked', false)) {
-            
+
             // 2. Lista blanca de rutas permitidas estando bloqueado
             // (La pantalla de bloqueo, el proceso de desbloqueo y el logout)
             $allowedRoutes = [
                 'system.lock.show',
                 'system.lock.unlock',
-                'logout'
+                'logout',
             ];
 
-            if (!in_array($request->route()->getName(), $allowedRoutes)) {
+            if (! in_array($request->route()->getName(), $allowedRoutes)) {
                 return redirect()->route('system.lock.show');
             }
         }

@@ -11,7 +11,7 @@ return new class extends Migration
         // 1. Tabla de Sesiones Activas e Históricas (Espejo de Redis)
         Schema::create('login', function (Blueprint $table) {
             $table->id();
-            
+
             $table->unsignedBigInteger('usuario_id');
             $table->foreign('usuario_id')->references('id')->on('usuarios')->onDelete('cascade');
 
@@ -19,26 +19,26 @@ return new class extends Migration
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->timestamp('last_activity')->index(); // Para saber cuándo hizo clic por última vez
-            
+
             // open: 1 = Logueado, 0 = Deslogueado/Expirado
-            $table->boolean('open')->default(true); 
-            
+            $table->boolean('open')->default(true);
+
             $table->timestamps();
         });
 
         // 2. Tabla de Intentos / Bitácora (Seguridad)
         Schema::create('login_log', function (Blueprint $table) {
             $table->id();
-            
+
             // Puede ser nulo si el usuario no existe (intento con correo falso)
-            $table->unsignedBigInteger('usuario_id')->nullable(); 
-            
+            $table->unsignedBigInteger('usuario_id')->nullable();
+
             $table->string('usuario_input')->nullable(); // Qué escribió (correo/user)
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->boolean('exitoso')->default(false);
             $table->string('mensaje_error')->nullable(); // Ej: "Contraseña incorrecta"
-            
+
             $table->timestamps();
             $table->foreign('usuario_id')
                 ->references('id')

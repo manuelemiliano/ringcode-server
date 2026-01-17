@@ -16,7 +16,7 @@ class LostPassword extends Model
     protected $fillable = [
         'usuario_id',
         'token',
-        'cat_status'
+        'cat_status',
     ];
 
     /**

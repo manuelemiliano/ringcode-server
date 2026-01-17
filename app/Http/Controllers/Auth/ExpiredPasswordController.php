@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\PasswordSecurity;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use App\Services\PasswordSecurity; // Reusamos tu servicio de reglas
+use Illuminate\Support\Facades\Hash; // Reusamos tu servicio de reglas
 
 class ExpiredPasswordController extends Controller
 {
@@ -15,13 +15,14 @@ class ExpiredPasswordController extends Controller
         // Recuperamos las políticas activas
         $policies = [
             'min_length' => (int) \App\Models\ConfiguracionSistema::getValor('security_password_min_length', 8),
-            'uppercase'  => \App\Models\ConfiguracionSistema::getValor('security_require_uppercase', false),
-            'lowercase'  => \App\Models\ConfiguracionSistema::getValor('security_require_lowercase', false),
-            'numbers'    => \App\Models\ConfiguracionSistema::getValor('security_require_numbers', false),
-            'symbols'    => \App\Models\ConfiguracionSistema::getValor('security_require_symbols', false),
+            'uppercase' => \App\Models\ConfiguracionSistema::getValor('security_require_uppercase', false),
+            'lowercase' => \App\Models\ConfiguracionSistema::getValor('security_require_lowercase', false),
+            'numbers' => \App\Models\ConfiguracionSistema::getValor('security_require_numbers', false),
+            'symbols' => \App\Models\ConfiguracionSistema::getValor('security_require_symbols', false),
         ];
         $pageTitle = 'Políticas de contraseña';
-        return view('auth.password-expired', compact('policies','pageTitle'));
+
+        return view('auth.password-expired', compact('policies', 'pageTitle'));
     }
 
     // 2. Procesar cambio obligado
@@ -35,8 +36,9 @@ class ExpiredPasswordController extends Controller
         ]);
 
         // Validar Historial
-        if (!PasswordSecurity::checkHistory($user, $request->password)) {
+        if (! PasswordSecurity::checkHistory($user, $request->password)) {
             $limit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+
             return back()->withErrors(['password' => "No puedes repetir tus últimas $limit contraseñas."]);
         }
 
@@ -46,10 +48,10 @@ class ExpiredPasswordController extends Controller
         // Actualizar Contraseña y FECHA
         $user->update([
             'password' => Hash::make($request->password),
-            'password_changed_at' => now() // ¡Esto desbloquea al usuario!
+            'password_changed_at' => now(), // ¡Esto desbloquea al usuario!
         ]);
 
         return redirect()->route('administracion.index')
-                         ->with('status', 'Contraseña actualizada. Acceso restablecido.');
+            ->with('status', 'Contraseña actualizada. Acceso restablecido.');
     }
 }

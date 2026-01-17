@@ -2,71 +2,71 @@
 
 namespace Tests\Feature\Security;
 
-use Tests\TestCase;
-use App\Models\Usuario;
-use App\Models\Role;
-use App\Models\Permission;
-use App\Models\Catalogo;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Cache;
-use App\Jobs\ProcessAuditLog;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\Test;
 use App\Http\Middleware\CheckActiveSession;
-use App\Http\Middleware\CheckPendingDocuments;
 use App\Http\Middleware\CheckPasswordExpiration;
+use App\Http\Middleware\CheckPendingDocuments;
 use App\Http\Middleware\CheckSystemMaintenance;
+use App\Jobs\ProcessAuditLog;
+use App\Models\Catalogo;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Usuario;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 class AuditTest extends TestCase
 {
     use RefreshDatabase;
 
-#[Test]
+    #[Test]
     public function acciones_auditables_despachan_un_job_a_la_cola()
     {
         // 1. Limpieza
         Queue::fake();
         Cache::flush();
         // Aseguramos borrar la llave específica por si acaso
-        Cache::forget("audit_check_users.create");
+        Cache::forget('audit_check_users.create');
 
         // 2. Setup
         $user = Usuario::factory()->create();
         $rol = Role::create(['name' => 'Admin']);
-        
+
         $permiso = Permission::create([
-            'slug' => 'users.create', 
-            'name' => 'Crear', 
-            'module' => 'Users', 
-            'auditable' => true
+            'slug' => 'users.create',
+            'name' => 'Crear',
+            'module' => 'Users',
+            'auditable' => true,
         ]);
-        
+
         $rol->permissions()->attach($permiso);
         $user->roles()->attach($rol);
 
         $estatus = Catalogo::create([
-            'catalogo' => 'USR_ACTIVO', 
-            'etiqueta' => 'Activo', 
+            'catalogo' => 'USR_ACTIVO',
+            'etiqueta' => 'Activo',
             'activo' => 'true',
-            'orden' => 1
+            'orden' => 1,
         ]);
 
         // 3. Ejecución
         $response = $this->actingAs($user)
-             ->withoutMiddleware([
-                 CheckActiveSession::class, 
-                 CheckPendingDocuments::class,
-                 CheckPasswordExpiration::class,
-                 CheckSystemMaintenance::class
-             ])
-             ->post(route('admin.users.store'), [
+            ->withoutMiddleware([
+                CheckActiveSession::class,
+                CheckPendingDocuments::class,
+                CheckPasswordExpiration::class,
+                CheckSystemMaintenance::class,
+            ])
+            ->post(route('admin.users.store'), [
                 'nombres' => 'Juan',
                 'apellido_paterno' => 'Perez',
                 'usuario' => 'juan.perez',
                 'correo' => 'juan@test.com',
                 'password' => 'password123',
                 'cat_status' => $estatus->id,
-                'roles' => [$rol->id]
+                'roles' => [$rol->id],
             ]);
 
         // 4. DIAGNÓSTICO DE ERRORES
@@ -75,7 +75,7 @@ class AuditTest extends TestCase
             $errors = session('errors');
             if ($errors) {
                 // Imprimimos el error en la consola para verlo
-                fwrite(STDERR, print_r($errors->all(), TRUE));
+                fwrite(STDERR, print_r($errors->all(), true));
             }
         }
 

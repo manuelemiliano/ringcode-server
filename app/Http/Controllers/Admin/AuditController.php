@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
-use Carbon\Carbon;
 
 class AuditController extends Controller
 {
@@ -19,7 +18,7 @@ class AuditController extends Controller
         }
         $pageTitle = 'Auditoría';
 
-        return view('admin.auditoria.index', compact('preselectedUser','pageTitle'));
+        return view('admin.auditoria.index', compact('preselectedUser', 'pageTitle'));
     }
 
     /**
@@ -35,20 +34,20 @@ class AuditController extends Controller
 
         if ($search) {
             // --- ESTRATEGIA DE PREFIJOS ---
-            
+
             // CASO A: Filtro por Usuario (uid:123)
             if (str_starts_with($search, 'uid:')) {
                 $userId = substr($search, 4);
-                $query->where('usuario_id', (int)$userId);
-            } 
+                $query->where('usuario_id', (int) $userId);
+            }
             // CASO B: Búsqueda General (Texto)
             else {
-                $query->where(function($q) use ($search) {
+                $query->where(function ($q) use ($search) {
                     $regex = new \MongoDB\BSON\Regex($search, 'i');
                     $q->where('usuario_nombre', 'regex', $regex)
-                      ->orWhere('permiso', 'regex', $regex)
-                      ->orWhere('url', 'regex', $regex)
-                      ->orWhere('ip', 'regex', $regex);
+                        ->orWhere('permiso', 'regex', $regex)
+                        ->orWhere('url', 'regex', $regex)
+                        ->orWhere('ip', 'regex', $regex);
                 });
             }
         }
@@ -56,8 +55,10 @@ class AuditController extends Controller
         // --- ORDENAMIENTO (Igual que antes) ---
         $sortField = $request->input('sortField') ?? 'created_at';
         $sortOrder = $request->input('sortOrder') ?? 'desc';
-        if ($sortField === 'null') $sortField = 'created_at';
-        
+        if ($sortField === 'null') {
+            $sortField = 'created_at';
+        }
+
         $query->orderBy($sortField, $sortOrder);
 
         // --- PAGINACIÓN (Igual que antes) ---
@@ -67,7 +68,7 @@ class AuditController extends Controller
         // --- TRANSFORMACIÓN (Igual que antes) ---
         $data = $logs->getCollection()->transform(function ($log) {
             return [
-                'id' => (string) $log->_id, 
+                'id' => (string) $log->_id,
                 'usuario' => $log->usuario_nombre ?? 'Invitado',
                 'permiso' => $log->permiso,
                 'metodo' => $log->metodo,
@@ -78,7 +79,7 @@ class AuditController extends Controller
                 'payload_json' => json_encode($log->payload ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
                 'date' => $log->created_at ? $log->created_at->format('d/m/Y H:i:s') : '-',
                 'date_human' => $log->created_at ? $log->created_at->diffForHumans() : '-',
-                'actions' => 'view'
+                'actions' => 'view',
             ];
         });
 
@@ -87,7 +88,7 @@ class AuditController extends Controller
             'totalCount' => $logs->total(),
             'page' => $logs->currentPage(),
             'pageSize' => $logs->perPage(),
-            'totalPages' => $logs->lastPage()
+            'totalPages' => $logs->lastPage(),
         ]);
     }
 }

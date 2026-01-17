@@ -2,9 +2,7 @@
 
 namespace App\Events;
 
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast; // <--- IMPORTANTE
 use Illuminate\Foundation\Events\Dispatchable;
@@ -31,10 +29,10 @@ class UserSessionTerminated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('user.' . $this->userId),
+            new PrivateChannel('user.'.$this->userId),
         ];
     }
-    
+
     /**
      * Nombre del evento para escuchar en JS (Opcional, por defecto es el nombre de la clase)
      */

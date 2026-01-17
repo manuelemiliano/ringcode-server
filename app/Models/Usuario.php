@@ -3,11 +3,10 @@
 namespace App\Models;
 
 // Importante: Extender de Authenticatable
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Usuario extends Authenticatable
 {
@@ -52,6 +51,7 @@ class Usuario extends Authenticatable
     {
         return $this->aceptaciones()->where('documento_version_id', $versionId)->exists();
     }
+
     public function aceptaciones()
     {
         return $this->hasMany(DocumentoAceptacion::class, 'usuario_id');
@@ -61,7 +61,7 @@ class Usuario extends Authenticatable
     public function roles()
     {
         return $this->belongsToMany(Role::class, 'role_user', 'usuario_id', 'role_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 
     // Relación con el estatus
@@ -84,8 +84,8 @@ class Usuario extends Authenticatable
     /**
      * Verifica si el usuario tiene un permiso específico a través de CUALQUIERA de sus roles.
      * Este es el método que usaremos internamente en el Gate de Laravel.
-     * 
-     * @param string $permissionSlug (ej: 'users.create')
+     *
+     * @param  string  $permissionSlug  (ej: 'users.create')
      * @return bool
      */
     public function hasPermission($permissionSlug)
@@ -97,14 +97,15 @@ class Usuario extends Authenticatable
                 return true;
             }
         }
+
         return false;
     }
 
     /**
      * Verifica si el usuario tiene un rol específico por su nombre.
      * Útil para cosas muy generales como: @if(auth()->user()->hasRole('Admin'))
-     * 
-     * @param string $roleName (ej: 'Admin')
+     *
+     * @param  string  $roleName  (ej: 'Admin')
      * @return bool
      */
     public function hasRole($roleName)
@@ -122,6 +123,7 @@ class Usuario extends Authenticatable
 
     /**
      * Relacion con password history
+     *
      * @return \Illuminate\Database\Eloquent\Relations\HasMany<PasswordHistory, Usuario>
      */
     public function historialPasswords()
@@ -140,9 +142,9 @@ class Usuario extends Authenticatable
         $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
 
         $config = $this->configuraciones()
-                       ->where('clave', $clave)
-                       ->where('cat_status', $idActivo)
-                       ->first();
+            ->where('clave', $clave)
+            ->where('cat_status', $idActivo)
+            ->first();
 
         return $config ? $config->valor : $default;
     }
@@ -158,14 +160,16 @@ class Usuario extends Authenticatable
 
         // 1. Buscar si ya tiene una configuración activa para esa clave
         $actual = $this->configuraciones()
-                       ->where('clave', $clave)
-                       ->where('cat_status', $idActivo)
-                       ->first();
+            ->where('clave', $clave)
+            ->where('cat_status', $idActivo)
+            ->first();
 
         // 2. Si existe y el valor es diferente, la mandamos al histórico
         if ($actual) {
-            if ($actual->valor == $valor) return; // No hay cambios
-            
+            if ($actual->valor == $valor) {
+                return;
+            } // No hay cambios
+
             $actual->cat_status = $idHistorico;
             $actual->save();
         }
@@ -174,7 +178,7 @@ class Usuario extends Authenticatable
         $this->configuraciones()->create([
             'clave' => $clave,
             'valor' => $valor,
-            'cat_status' => $idActivo
+            'cat_status' => $idActivo,
         ]);
     }
 }

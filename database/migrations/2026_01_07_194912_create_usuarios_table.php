@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('nombres');
             // apellido_paterno: varchar(255)
             $table->string('apellido_paterno');
-            // apellido_materno: varchar(255) 
+            // apellido_materno: varchar(255)
             // Nota: Lo dejo nullable por si alguien no tiene, pero si es obligatorio quita ->nullable()
             $table->string('apellido_materno')->nullable();
             // correo: varchar(255) - Unique indispensable para auth
@@ -29,7 +29,7 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             // password: varchar(255)
             $table->string('password');
-            //remember token
+            // remember token
             $table->rememberToken();
             // status de usuario login bloqueo
             $table->unsignedBigInteger('cat_status')->nullable();
@@ -39,8 +39,8 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->foreign('cat_status')
-              ->references('id')
-              ->on('catalogos');
+                ->references('id')
+                ->on('catalogos');
         });
     }
 

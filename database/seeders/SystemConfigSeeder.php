@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\ConfiguracionSistema;
+use Illuminate\Database\Seeder;
 
 class SystemConfigSeeder extends Seeder
 {
@@ -16,35 +16,35 @@ class SystemConfigSeeder extends Seeder
                 'valor' => $config['system_app_name'] ?? config('app.name'),
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
-                'descripcion' => 'Nombre global de la aplicación.'
+                'descripcion' => 'Nombre global de la aplicación.',
             ],
             [
                 'clave' => 'system_logo_url',
                 'valor' => 'assets/media/logos/default.svg',
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
-                'descripcion' => 'Ruta relativa del logotipo principal.'
+                'descripcion' => 'Ruta relativa del logotipo principal.',
             ],
             [
                 'clave' => 'system_default_description',
                 'valor' => 'Sistema administrativo empresarial.',
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
-                'descripcion' => 'Meta descripción por defecto para buscadores.'
+                'descripcion' => 'Meta descripción por defecto para buscadores.',
             ],
             [
                 'clave' => 'seo_robots_directive',
                 'valor' => 'index, follow',
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
-                'descripcion' => 'Directiva robots (ej: noindex, nofollow).'
+                'descripcion' => 'Directiva robots (ej: noindex, nofollow).',
             ],
             [
                 'clave' => 'social_twitter_handle',
                 'valor' => '@manuelaguado',
                 'categoria' => 'Identidad y SEO',
                 'tipo_dato' => 'string',
-                'descripcion' => 'Usuario de Twitter para tarjetas sociales.'
+                'descripcion' => 'Usuario de Twitter para tarjetas sociales.',
             ],
 
             // --- GRUPO: SEGURIDAD DE ACCESO ---
@@ -53,28 +53,28 @@ class SystemConfigSeeder extends Seeder
                 'valor' => '5',
                 'categoria' => 'Seguridad y Sesiones',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Intentos fallidos antes del bloqueo temporal.'
+                'descripcion' => 'Intentos fallidos antes del bloqueo temporal.',
             ],
             [
                 'clave' => 'login_decay_minutes',
                 'valor' => '3',
                 'categoria' => 'Seguridad y Sesiones',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Minutos de castigo tras bloquearse.'
+                'descripcion' => 'Minutos de castigo tras bloquearse.',
             ],
             [
                 'clave' => 'security_idle_timeout',
                 'valor' => '15',
                 'categoria' => 'Seguridad y Sesiones',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Minutos de inactividad antes de bloquear pantalla.'
+                'descripcion' => 'Minutos de inactividad antes de bloquear pantalla.',
             ],
             [
                 'clave' => 'security_idle_warning',
                 'valor' => '60',
                 'categoria' => 'Seguridad y Sesiones',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Segundos de advertencia previa al bloqueo.'
+                'descripcion' => 'Segundos de advertencia previa al bloqueo.',
             ],
 
             // --- GRUPO: POLÍTICAS DE CONTRASEÑA ---
@@ -83,49 +83,49 @@ class SystemConfigSeeder extends Seeder
                 'valor' => '8',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Longitud mínima requerida.'
+                'descripcion' => 'Longitud mínima requerida.',
             ],
             [
                 'clave' => 'security_require_uppercase',
                 'valor' => 'true',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'boolean',
-                'descripcion' => 'Exigir mayúsculas.'
+                'descripcion' => 'Exigir mayúsculas.',
             ],
             [
                 'clave' => 'security_require_lowercase',
                 'valor' => 'true',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'boolean',
-                'descripcion' => 'Exigir minúsculas.'
+                'descripcion' => 'Exigir minúsculas.',
             ],
             [
                 'clave' => 'security_require_numbers',
                 'valor' => 'true',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'boolean',
-                'descripcion' => 'Exigir números.'
+                'descripcion' => 'Exigir números.',
             ],
             [
                 'clave' => 'security_require_symbols',
                 'valor' => 'false',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'boolean',
-                'descripcion' => 'Exigir símbolos especiales.'
+                'descripcion' => 'Exigir símbolos especiales.',
             ],
             [
                 'clave' => 'security_password_lifetime',
                 'valor' => '90',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'number',
-                'descripcion' => 'Días de vigencia (0 = Infinito).'
+                'descripcion' => 'Días de vigencia (0 = Infinito).',
             ],
             [
                 'clave' => 'security_history_limit',
                 'valor' => '3',
                 'categoria' => 'Políticas de Contraseña',
                 'tipo_dato' => 'number',
-                'descripcion' => 'No repetir las últimas N contraseñas.'
+                'descripcion' => 'No repetir las últimas N contraseñas.',
             ],
 
             // --- GRUPO: CONTROL OPERATIVO ---
@@ -134,7 +134,7 @@ class SystemConfigSeeder extends Seeder
                 'valor' => 'false',
                 'categoria' => 'Operación del Sistema',
                 'tipo_dato' => 'boolean',
-                'descripcion' => 'Pone el sitio en modo mantenimiento (Error 503).'
+                'descripcion' => 'Pone el sitio en modo mantenimiento (Error 503).',
             ],
         ];
 

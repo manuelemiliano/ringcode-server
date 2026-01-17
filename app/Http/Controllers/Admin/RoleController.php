@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Http\Request;
-use App\Models\Permission;
 use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
@@ -18,7 +18,6 @@ class RoleController extends Controller
         return view('admin.roles.index', ['pageTitle' => 'Listado de roles']);
     }
 
-
     /**
      * Formulario de Creación
      */
@@ -29,7 +28,7 @@ class RoleController extends Controller
         $permissionGroups = Permission::all()->groupBy('module');
 
         return view('admin.roles.form', [
-            'role' => new Role(), // Rol vacío para reutilizar el formulario
+            'role' => new Role, // Rol vacío para reutilizar el formulario
             'permissionGroups' => $permissionGroups,
             'permissions' => [], // Array vacío de IDs seleccionados
             'pageTitle' => 'Nuevo rol',
@@ -44,7 +43,7 @@ class RoleController extends Controller
         $request->validate([
             'name' => 'required|unique:roles,name|max:255',
             'description' => 'nullable|string|max:255',
-            'permissions' => 'array' // Array de IDs de permisos
+            'permissions' => 'array', // Array de IDs de permisos
         ]);
 
         // 1. Crear Rol
@@ -56,7 +55,7 @@ class RoleController extends Controller
         }
 
         return redirect()->route('admin.roles.index')
-                         ->with('success', 'Rol creado correctamente.');
+            ->with('success', 'Rol creado correctamente.');
     }
 
     /**
@@ -70,12 +69,12 @@ class RoleController extends Controller
         }
 
         $permissionGroups = Permission::all()->groupBy('module');
-        
+
         // Obtenemos los IDs de los permisos que ya tiene este rol
         $permissions = $role->permissions->pluck('id')->toArray();
         $pageTitle = 'Editar rol';
 
-        return view('admin.roles.form', compact('role', 'permissionGroups', 'permissions','pageTitle'));
+        return view('admin.roles.form', compact('role', 'permissionGroups', 'permissions', 'pageTitle'));
     }
 
     /**
@@ -90,7 +89,7 @@ class RoleController extends Controller
         $request->validate([
             'name' => ['required', 'max:255', Rule::unique('roles')->ignore($role->id)],
             'description' => 'nullable|string|max:255',
-            'permissions' => 'array'
+            'permissions' => 'array',
         ]);
 
         $role->update($request->only('name', 'description'));
@@ -99,7 +98,7 @@ class RoleController extends Controller
         $role->permissions()->sync($request->input('permissions', []));
 
         return redirect()->route('admin.roles.index')
-                         ->with('success', 'Rol actualizado correctamente.');
+            ->with('success', 'Rol actualizado correctamente.');
     }
 
     /**
@@ -131,23 +130,27 @@ class RoleController extends Controller
         $search = $request->input('search') ?? $request->input('query');
 
         if ($search) {
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
         // 2. Ordenamiento
         $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
-        
-        if (empty($sortOrder)) $sortOrder = 'desc';
-        if ($sortField === 'null') $sortField = 'created_at';
-        
+
+        if (empty($sortOrder)) {
+            $sortOrder = 'desc';
+        }
+        if ($sortField === 'null') {
+            $sortField = 'created_at';
+        }
+
         $sortMap = [
             'name' => 'name',
             'users' => 'usuarios_count',
-            'date' => 'created_at'
+            'date' => 'created_at',
         ];
 
         $dbField = $sortMap[$sortField] ?? 'created_at';
@@ -166,7 +169,7 @@ class RoleController extends Controller
                 'users_count' => $role->usuarios_count,
                 'date' => $role->created_at->format('d/m/Y'),
                 'is_admin' => $role->name === 'Super Admin',
-                'actions' => 'view'
+                'actions' => 'view',
             ];
         });
 
@@ -175,7 +178,7 @@ class RoleController extends Controller
             'totalCount' => $roles->total(),
             'page' => $roles->currentPage(),
             'pageSize' => $roles->perPage(),
-            'totalPages' => $roles->lastPage()
+            'totalPages' => $roles->lastPage(),
         ]);
     }
 }

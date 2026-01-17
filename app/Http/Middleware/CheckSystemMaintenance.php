@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ConfiguracionSistema;
 use Closure;
 use Illuminate\Http\Request;
-use App\Models\ConfiguracionSistema;
 use Illuminate\Support\Facades\Auth;
 
 class CheckSystemMaintenance

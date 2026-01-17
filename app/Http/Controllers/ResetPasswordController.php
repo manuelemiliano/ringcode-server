@@ -2,19 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
+use App\Models\Catalogo;
+use App\Models\LostPassword;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
-use App\Models\LostPassword;
-use App\Models\Catalogo;
 
 class ResetPasswordController extends Controller
 {
     // 1. Mostrar el formulario al hacer clic en el correo
     public function showResetForm($token)
     {
-        return view('auth.reset-password', ['token' => $token,'pageTitle' => 'Reestablecer contraseña']);
+        return view('auth.reset-password', ['token' => $token, 'pageTitle' => 'Reestablecer contraseña']);
     }
 
     // 2. Procesar el cambio de contraseña
@@ -30,22 +29,22 @@ class ResetPasswordController extends Controller
         $registroToken = LostPassword::where('token', $request->token)->first();
 
         // C. Validaciones de Seguridad del Token
-        
+
         // 1. ¿Existe el token?
-        if (!$registroToken) {
+        if (! $registroToken) {
             return back()->withErrors(['email' => 'El enlace de recuperación no es válido.']);
         }
 
         // 2. ¿Está PENDIENTE? (Buscamos el ID de LP_PENDIENTE)
         $estatusPendiente = Catalogo::where('catalogo', 'LP_PENDIENTE')->first()->id;
-        
+
         if ($registroToken->cat_status != $estatusPendiente) {
             return back()->withErrors(['email' => 'Este enlace ya fue utilizado anteriormente.']);
         }
 
         // 3. ¿Ha expirado? (Ejemplo: 60 minutos de validez)
         $tiempoLimite = Carbon::parse($registroToken->created_at)->addMinutes(60);
-        
+
         if (now()->greaterThan($tiempoLimite)) {
             // Opcional: se puede expirar aqui
             return back()->withErrors(['email' => 'El enlace ha expirado. Solicita uno nuevo.']);
@@ -58,7 +57,7 @@ class ResetPasswordController extends Controller
 
         // E. Invalidar el Token (Cambiar estatus a USADO)
         $estatusUsado = Catalogo::where('catalogo', 'LP_USADO')->first()->id;
-        
+
         $registroToken->cat_status = $estatusUsado;
         $registroToken->save();
 

@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Mail;
-use App\Models\Usuario;
+use App\Mail\ResetPasswordMail;
 use App\Models\Catalogo;
 use App\Models\LostPassword;
-use App\Mail\ResetPasswordMail;
+use App\Models\Usuario;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class ForgotPasswordController extends Controller
 {
@@ -28,9 +27,9 @@ class ForgotPasswordController extends Controller
         // B. Buscar al usuario
         $usuario = Usuario::where('correo', $request->email)->first();
 
-        // Si no existe, volvemos atrás (por seguridad a veces no se dice si existe o no, 
+        // Si no existe, volvemos atrás (por seguridad a veces no se dice si existe o no,
         // pero para UX diremos que no encontramos el correo)
-        if (!$usuario) {
+        if (! $usuario) {
             return back()->withErrors(['email' => 'No encontramos un usuario con ese correo electrónico.']);
         }
 
@@ -38,7 +37,7 @@ class ForgotPasswordController extends Controller
         // Usamos el código interno 'LP_PENDIENTE' que definimos en el Seeder
         $catPendiente = Catalogo::where('catalogo', 'LP_PENDIENTE')->first();
 
-        if (!$catPendiente) {
+        if (! $catPendiente) {
             return back()->withErrors(['email' => 'Error interno: Estatus de recuperación no configurado.']);
         }
 
@@ -48,7 +47,7 @@ class ForgotPasswordController extends Controller
         // E. Guardar en la tabla lost_password (Tu estructura optimizada)
         LostPassword::create([
             'usuario_id' => $usuario->id,      // Relación por ID
-            'token'      => $token,            // El código secreto
+            'token' => $token,            // El código secreto
             'cat_status' => $catPendiente->id, // Relación con Catalogos
             // created_at se guarda solo y servirá para validar expiración
         ]);

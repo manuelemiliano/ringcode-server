@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class DocumentoVersion extends Model
 {
     use SoftDeletes;
+
     protected $table = 'documento_versiones';
+
     protected $fillable = ['documento_id', 'version', 'contenido', 'cat_status', 'fecha_publicacion'];
 
     public function documento()

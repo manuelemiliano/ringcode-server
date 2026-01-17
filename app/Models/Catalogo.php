@@ -10,14 +10,13 @@ class Catalogo extends Model
 {
     use HasFactory, SoftDeletes;
 
-
     protected $fillable = [
         'catalogo_id', // El padre
         'catalogo',    // Código interno (ej: L_PASS_PEND)
         'etiqueta',    // Lo que se ve (ej: Pendiente)
         'activo',
         'orden',
-        'valor'
+        'valor',
     ];
 
     // Relación recursiva: Un catálogo tiene hijos (sub-opciones)
@@ -34,8 +33,8 @@ class Catalogo extends Model
 
     /**
      * Helper para obtener opciones de un catálogo específico.
-     * 
-     * @param string $slugPadre  El código del agrupador (ej: 'SYS_ZONA_HORARIA')
+     *
+     * @param  string  $slugPadre  El código del agrupador (ej: 'SYS_ZONA_HORARIA')
      * @return \Illuminate\Database\Eloquent\Collection
      */
     public static function getOpciones($slugPadre)
@@ -46,7 +45,7 @@ class Catalogo extends Model
             return self::where('catalogo', $slugPadre)->first();
         });
 
-        if (!$padre) {
+        if (! $padre) {
             return collect([]); // Retorna colección vacía si no existe
         }
 
@@ -54,9 +53,9 @@ class Catalogo extends Model
         // Cacheamos también el resultado de los hijos
         return \Illuminate\Support\Facades\Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
             return $padre->hijos()
-                         ->where('activo', 'true')
-                         ->orderBy('orden', 'asc')
-                         ->get(['id', 'etiqueta', 'valor']); // Solo traemos lo necesario
+                ->where('activo', 'true')
+                ->orderBy('orden', 'asc')
+                ->get(['id', 'etiqueta', 'valor']); // Solo traemos lo necesario
         });
     }
 }

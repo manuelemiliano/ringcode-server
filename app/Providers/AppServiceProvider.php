@@ -3,16 +3,12 @@
 namespace App\Providers;
 
 use App\Models\ConfiguracionSistema;
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Event;
-use App\Listeners\LoginEventSubscriber; 
-use Illuminate\Support\Facades\Gate; 
-use App\Models\Usuario; 
-use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,7 +30,8 @@ class AppServiceProvider extends ServiceProvider
             View::composer('*', function ($view) {
                 $view->with('currentRoute', Route::currentRouteName());
             });
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         // 2. CONFIGURACIÓN GLOBAL (Aquí es donde fallaban los tests)
         try {
@@ -61,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
                     return $user->hasPermission($ability) ?: null;
                 }
             });
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
     }
 }

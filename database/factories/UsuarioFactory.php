@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Models\Usuario;
-use App\Models\Catalogo; // <--- Importar
+use App\Models\Catalogo;
+use App\Models\Usuario; // <--- Importar
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -23,7 +23,7 @@ class UsuarioFactory extends Factory
             'email_verified_at' => now(),
             'password' => Hash::make('password'),
             'remember_token' => Str::random(10),
-            
+
             // CORRECCIÓN: Crear o buscar el catálogo dinámicamente
             'cat_status' => function () {
                 // Buscamos si ya existe un estatus activo, si no, lo creamos
@@ -32,6 +32,7 @@ class UsuarioFactory extends Factory
                     ['catalogo' => 'USR_ACTIVO'],
                     ['etiqueta' => 'Activo', 'activo' => 'true', 'orden' => 1]
                 );
+
                 return $cat->id;
             },
         ];

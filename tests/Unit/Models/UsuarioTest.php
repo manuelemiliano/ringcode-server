@@ -2,12 +2,12 @@
 
 namespace Tests\Unit\Models;
 
-use Tests\TestCase;
-use App\Models\Usuario;
-use App\Models\Role;
 use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 class UsuarioTest extends TestCase
 {
@@ -29,7 +29,7 @@ class UsuarioTest extends TestCase
 
         // 4. Aserción: El usuario DEBE tener el permiso
         $this->assertTrue($user->hasPermission('test.permission'));
-        
+
         // 5. Aserción: El usuario NO debe tener un permiso falso
         $this->assertFalse($user->hasPermission('fake.permission'));
     }

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class PasswordHistory extends Model
 {
     protected $table = 'password_history';
+
     protected $fillable = ['usuario_id', 'password'];
 
     public function usuario()

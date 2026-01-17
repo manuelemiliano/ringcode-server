@@ -42,7 +42,9 @@ sudo systemctl enable mongod
 #Connector php
 sudo add-apt-repository ppa:ondrej/php
 sudo apt-get update
-sudo apt-get install php8.3-mongodb
+#sudo apt-get install php8.3-mongodb
+sudo apt-get install php8.4-mongodb
+sudo phpenmod -v 8.4 mongodb
 ```
 
 ## 2. Instalar Composer

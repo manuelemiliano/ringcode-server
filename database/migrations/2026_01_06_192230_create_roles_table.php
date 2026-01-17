@@ -11,13 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-    Schema::create('roles', function (Blueprint $table) {
-        $table->id();
-        $table->string('name')->unique(); // Ej: 'Admin', 'Editor'
-        $table->string('description')->nullable(); // Ej: 'Acceso total al sistema'
-        $table->timestamps();
-        $table->softDeletes();
-    });
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->unique(); // Ej: 'Admin', 'Editor'
+            $table->string('description')->nullable(); // Ej: 'Acceso total al sistema'
+            $table->timestamps();
+            $table->softDeletes();
+        });
     }
 
     /**

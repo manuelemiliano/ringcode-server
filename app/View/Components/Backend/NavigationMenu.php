@@ -4,8 +4,8 @@ namespace App\View\Components\Backend;
 
 use Closure;
 use Illuminate\Contracts\View\View;
-use Illuminate\View\Component;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Component;
 
 class NavigationMenu extends Component
 {

@@ -24,7 +24,7 @@ class Role extends Model
     public function usuarios()
     {
         return $this->belongsToMany(Usuario::class, 'role_user', 'role_id', 'usuario_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 
     /**
@@ -40,8 +40,8 @@ class Role extends Model
     /**
      * Helper: Verificar si el rol tiene un permiso específico
      * Esto nos ayudará mucho cuando configuremos el Gate de Laravel
-     * 
-     * @param string $permissionSlug  Ej: 'users.create'
+     *
+     * @param  string  $permissionSlug  Ej: 'users.create'
      * @return bool
      */
     public function hasPermission(string $permissionSlug)

@@ -20,7 +20,7 @@ return new class extends Migration
             $table->text('valor');
 
             // Descripción para que el Admin sepa qué está editando en la UI
-            $table->string('descripcion')->nullable(); 
+            $table->string('descripcion')->nullable();
 
             // Tipo de dato (opcional, para validación en el frontend: 'number', 'boolean', 'string')
             $table->string('tipo_dato')->default('string');
