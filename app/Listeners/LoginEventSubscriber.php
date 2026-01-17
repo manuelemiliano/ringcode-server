@@ -18,18 +18,17 @@ class LoginEventSubscriber
      */
     public function handleUserLogin(Login $event)
     {
+        /** @var \App\Models\Usuario $user */
+        $user = $event->user;
+
         LoginLog::create([
-            'usuario_id' => $event->user->id,
-            // CORRECCIÓN: Usamos request('login') para guardar lo que escribió (user o email)
-            // Si por alguna razón es login social o API, usamos el correo como fallback
-            'usuario_input' => request()->input('login', $event->user->correo),
+            'usuario_id' => $user->id,
+            'usuario_input' => request()->input('login', $user->correo),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'exitoso' => true,
             'mensaje_error' => 'Login Exitoso',
         ]);
-
-        // (Aquí va tu lógica comentada o movida de LoginModel si la quitaste, o déjala vacía si la moviste al controlador)
     }
 
     /**
@@ -37,14 +36,18 @@ class LoginEventSubscriber
      */
     public function handleUserLogout(Logout $event)
     {
-        if ($event->user) {
+        $user = $event->user;
+
+        if ($user instanceof \App\Models\Usuario) {
             LoginModel::where('session_id', session()->getId())
                 ->update(['open' => false]);
+            
+            $name = $user->usuario;
+        } else {
+            $name = 'Un usuario';
         }
 
         // DISPARAR EVENTO Websocket
-        // Nota: Usamos optional() por si el user viene nulo en casos raros
-        $name = optional($event->user)->usuario ?? 'Un usuario';
         ActiveSessionsChanged::dispatch('logout', "Salida: {$name}");
     }
 
@@ -53,10 +56,9 @@ class LoginEventSubscriber
      */
     public function handleFailedLogin(Failed $event)
     {
-        // CORRECCIÓN: Obtenemos el input directo del request
-        $input = request()->input('login') ?? 'Desconocido';
+        $input = (string) request()->input('login', 'Desconocido');
 
-        // Intentamos buscar al usuario (Soft match) para llenar el ID si existe
+        /** @var \App\Models\Usuario|null $usuario */
         $usuario = Usuario::withTrashed()
             ->where('correo', $input)
             ->orWhere('usuario', $input)
@@ -64,7 +66,7 @@ class LoginEventSubscriber
 
         LoginLog::create([
             'usuario_id' => $usuario ? $usuario->id : null,
-            'usuario_input' => $input, // Guardamos exactamente lo que escribió
+            'usuario_input' => $input,
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
             'exitoso' => false,

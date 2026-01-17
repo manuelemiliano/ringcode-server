@@ -52,8 +52,21 @@ class ResetPasswordController extends Controller
 
         // D. Todo correcto: Actualizar Contraseña del Usuario
         $usuario = $registroToken->usuario; // Usamos la relación del modelo
-        $usuario->password = Hash::make($request->password);
-        $usuario->save();
+
+        // Validamos la instancia para Larastan Nivel 2
+        if ($usuario instanceof \App\Models\Usuario) {
+            // Ahora Larastan sabe que $usuario tiene la propiedad 'password'
+            $usuario->password = Hash::make($request->password);
+            
+            // Actualizamos la fecha de cambio (buena práctica para tu seguridad)
+            $usuario->password_changed_at = now();
+            
+            $usuario->save();
+        } else {
+            // Caso de error: El token existe pero el usuario fue eliminado
+            return back()->withErrors(['email' => 'No se pudo encontrar el usuario asociado a este token.']);
+        }        
+
 
         // E. Invalidar el Token (Cambiar estatus a USADO)
         $estatusUsado = Catalogo::where('catalogo', 'LP_USADO')->first()->id;

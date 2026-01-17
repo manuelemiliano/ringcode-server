@@ -61,26 +61,24 @@ class ActiveSessionController extends Controller
         // ---------------------------------------------------------
         // 2. INVALIDAR "REMEMBER ME" (Base de Datos)
         // ---------------------------------------------------------
-        if ($usuario) {
-            // Esto invalida la cookie de larga duración
+        if ($usuario instanceof \App\Models\Usuario) {
+            // Ahora Larastan sabe que aquí $usuario tiene remember_token e id
             $usuario->remember_token = Str::random(60);
             $usuario->save();
-        }
 
-        // ---------------------------------------------------------
-        // 3. ACTUALIZAR ESTADO VISUAL (Base de Datos)
-        // ---------------------------------------------------------
-        $sesionModel->update(['open' => false]);
+            // 3. Actualizar estado visual
+            $sesionModel->update(['open' => false]);
 
-        // --- 4. DISPARAR EL WEBSOCKET ---
-        // Le avisamos al usuario específico que su sesión murió
-        if ($usuario) {
+            // 4. Disparar Websockets con tipos seguros
             UserSessionTerminated::dispatch($usuario->id);
+            
+            // Usamos la propiedad 'usuario' que definimos en el modelo
+            ActiveSessionsChanged::dispatch('kill', "Expulsado: {$usuario->usuario}");
+        } else {
+            // En caso de que no haya usuario (sesión huérfana), solo cerramos el log
+            $sesionModel->update(['open' => false]);
+            ActiveSessionsChanged::dispatch('kill', "Sesión huérfana cerrada");
         }
-        // ------------------------------------
-
-        // AVISAR AL DASHBOARD DE SESIONES Websockets
-        ActiveSessionsChanged::dispatch('kill', "Expulsado: {$usuario->usuario}");
 
         return back()->with('status', 'Sesión cerrada correctamente.');
     }
