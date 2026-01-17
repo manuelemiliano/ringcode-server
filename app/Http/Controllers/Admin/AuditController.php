@@ -66,6 +66,7 @@ class AuditController extends Controller
         $logs = $query->paginate($perPage);
 
         // --- TRANSFORMACIÓN (Igual que antes) ---
+        /** @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\AuditLog> $logs */
         $data = $logs->getCollection()->transform(function ($log) {
             return [
                 'id' => (string) $log->_id,
@@ -77,8 +78,8 @@ class AuditController extends Controller
                 'ip' => $log->ip,
                 'status' => $log->status ?? 200,
                 'payload_json' => json_encode($log->payload ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                'date' => $log->created_at ? $log->created_at->format('d/m/Y H:i:s') : '-',
-                'date_human' => $log->created_at ? $log->created_at->diffForHumans() : '-',
+                'date' => $log->created_at->format('d/m/Y H:i:s'),
+                'date_human' => $log->created_at->diffForHumans(),
                 'actions' => 'view',
             ];
         });

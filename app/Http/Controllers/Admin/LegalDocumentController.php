@@ -193,7 +193,7 @@ class LegalDocumentController extends Controller
                 'id' => $doc->id,
                 'nombre' => $doc->nombre,
                 'slug' => $doc->slug,
-                'tipo' => $doc->tipo?->etiqueta ?? 'N/A',
+                'tipo' => $doc->tipo->etiqueta ?? 'N/A',
 
                 // Datos combinados para el JS
                 'v_publica' => $publicada ? $publicada->version : null,

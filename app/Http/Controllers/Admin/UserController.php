@@ -83,7 +83,7 @@ class UserController extends Controller
                 'email' => $user->correo,
                 'username' => $user->usuario,
                 'roles' => $user->roles->map(fn ($r) => ['name' => $r->name, 'id' => $r->id]),
-                'status' => $user->estatus?->etiqueta ?? 'Sin Estatus',
+                'status' => $user->estatus->etiqueta ?? 'Sin Estatus',
                 'status_code' => $user->estatus?->valor,
                 'created_at' => $user->created_at->format('d/m/Y'),
                 'is_me' => $user->id === auth()->id(),
