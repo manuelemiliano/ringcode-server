@@ -7,7 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels; // Importante importar el modelo
+use Illuminate\Queue\SerializesModels;
 
 class ProcessAuditLog implements ShouldQueue
 {
@@ -15,13 +15,15 @@ class ProcessAuditLog implements ShouldQueue
 
     /**
      * Propiedad para guardar los datos que vienen del Middleware.
-     * Es vital que sea pública para que Laravel la serialice.
+     *
+     * @var array<string, mixed>
      */
     public $data;
 
     /**
      * Create a new job instance.
-     * Aquí recibimos el array $data y lo guardamos en la propiedad de la clase.
+     *
+     * @param array<string, mixed> $data
      */
     public function __construct(array $data)
     {
@@ -39,14 +41,15 @@ class ProcessAuditLog implements ShouldQueue
 
     /**
      * Etiquetas para buscar en Horizon.
+     *
+     * @return array<int, string>
      */
     public function tags(): array
     {
-        // Usamos '??' para evitar errores si el usuario_id viene nulo (invitado)
         return [
             'auditoria',
             'user:'.($this->data['usuario_id'] ?? 'invitado'),
-            'accion:'.$this->data['permiso'],
+            'accion:'.($this->data['permiso'] ?? 'sin_permiso'),
         ];
     }
 }

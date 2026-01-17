@@ -4,42 +4,45 @@ namespace App\Http\Middleware;
 
 use App\Jobs\ProcessAuditLog;
 use App\Models\Permission;
+use App\Models\Usuario;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
 
 class AuditMiddleware
 {
-    public function handle(Request $request, Closure $next, $accionManual = null)
+    /**
+     * Handle an incoming request.
+     *
+     * @param Request $request
+     * @param Closure(Request): (Response) $next
+     * @param string|null $accionManual
+     * @return Response
+     */
+    public function handle(Request $request, Closure $next, ?string $accionManual = null): Response
     {
         // 1. CAPTURAR USUARIO ANTES (Vital para Logout)
-        // Guardamos quién es antes de que el controlador pueda destruir la sesión
+        /** @var Usuario|null $userBefore */
         $userBefore = auth()->user();
 
         // 2. EJECUTAR LA PETICIÓN
         $response = $next($request);
 
         // 3. CAPTURAR USUARIO DESPUÉS (Vital para Login)
-        // Guardamos quién es ahora (útil si acabas de iniciar sesión)
+        /** @var Usuario|null $userAfter */
         $userAfter = auth()->user();
 
         // 4. LÓGICA DE SELECCIÓN DE USUARIO
-        // Si hay usuario ahora (Login), úsalo. Si no, usa el que había antes (Logout).
         $userToLog = $userAfter ?? $userBefore;
-
-        // ---------------------------------------------------------
-        // AUDITORÍA
-        // ---------------------------------------------------------
 
         $logData = null;
 
         if ($accionManual) {
-            // Pasamos $userToLog al helper
             $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog);
         }
-        // CASO B: Auditoría Automática (Basada en Permisos @can)
         else {
             $route = Route::current();
 
@@ -54,24 +57,18 @@ class AuditMiddleware
                 }
 
                 if ($permisoSlug) {
-                    // MODIFICACIÓN: Si estamos en testing, ignorar caché para evitar inconsistencias
                     if (app()->environment('testing')) {
                         $perm = Permission::where('slug', $permisoSlug)->first();
                         $esAuditable = $perm ? (bool) $perm->auditable : false;
                     } else {
-                        // Producción / Local
                         $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
                             $perm = Permission::where('slug', $permisoSlug)->first();
-
                             return $perm ? (bool) $perm->auditable : false;
                         });
                     }
 
                     if ($esAuditable) {
-                        // --- FILTRO DE REDUCCIÓN DE RUIDO ---
-                        // Ignoramos peticiones GET que sean solo para mostrar formularios (.create o .edit)
-                        // Pero mantenemos auditoría en GET index (listados) o show (detalles)
-                        $routeName = $route->getName(); // Ej: admin.permissions.create
+                        $routeName = $route->getName() ?? '';
                         $isFormView = $request->isMethod('GET') &&
                                       (str_ends_with($routeName, '.create') || str_ends_with($routeName, '.edit'));
 
@@ -91,24 +88,22 @@ class AuditMiddleware
     }
 
     /**
-     * Limpia el array de datos para que sea serializable
-     * Convierte objetos de archivo en arrays de información.
+     * Limpia el array de datos para que sea serializable.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
      */
-    private function cleanPayload(array $data)
+    private function cleanPayload(array $data): array
     {
         foreach ($data as $key => $value) {
-
-            // Si es un archivo subido (La causa del error)
             if ($value instanceof UploadedFile) {
                 $data[$key] = [
                     'filename' => $value->getClientOriginalName(),
                     'mime_type' => $value->getMimeType(),
                     'size_kb' => round($value->getSize() / 1024, 2),
-                    '_type' => 'file_upload', // Marca para saber que fue un archivo
+                    '_type' => 'file_upload',
                 ];
             }
-
-            // Si es un array anidado (ej: form repeater), limpiamos recursivamente
             elseif (is_array($value)) {
                 $data[$key] = $this->cleanPayload($value);
             }
@@ -118,14 +113,19 @@ class AuditMiddleware
     }
 
     /**
-     * Ahora recibe el $user explícitamente en lugar de buscarlo con auth()
+     * Prepara los datos finales para el log de auditoría.
+     *
+     * @param Request $request
+     * @param string $accion
+     * @param Response $response
+     * @param Usuario|null $user
+     * @return array<string, mixed>
      */
-    private function prepararDatos(Request $request, $accion, $response, $user)
+    private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user): array
     {
-        // 1. Obtener datos crudos
+        /** @var array<string, mixed> $rawData */
         $rawData = $request->except(['password', 'password_confirmation', 'current_password', '_token', '_method']);
 
-        // 2. LIMPIEZA CRÍTICA (Aquí solucionamos el error)
         $cleanData = $this->cleanPayload($rawData);
 
         return [
@@ -137,7 +137,7 @@ class AuditMiddleware
             'ip' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'status' => $response->getStatusCode(),
-            'payload' => $cleanData, // <--- Usamos la data limpia
+            'payload' => $cleanData,
             'created_at' => now(),
         ];
     }

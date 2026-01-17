@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $open
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
- * * @property-read \App\Models\Usuario|null $usuario
+ * @property-read \App\Models\Usuario|null $usuario
  */
 class Login extends Model
 {
@@ -37,11 +37,12 @@ class Login extends Model
 
     /**
      * Relación con el usuario de la sesión.
-     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\Login>
+     *
+     * @return BelongsTo<\App\Models\Usuario, \App\Models\Login>
      */
     public function usuario(): BelongsTo
     {
-        /** @var \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\Login> */
+        /** @var BelongsTo<\App\Models\Usuario, \App\Models\Login> */
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 }

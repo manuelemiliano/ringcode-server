@@ -6,18 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class PermissionController extends Controller
 {
-    public function index()
+    /**
+     * @return View
+     */
+    public function index(): View
     {
         return view('admin.permissions.index', ['pageTitle' => 'Permisos']);
     }
 
     /**
      * API DataTables
+     * * @param Request $request
+     * @return JsonResponse
      */
-    public function data(Request $request)
+    public function data(Request $request): JsonResponse
     {
         $query = Permission::query();
 
@@ -26,6 +34,7 @@ class PermissionController extends Controller
 
         if ($search) {
             $query->where(function ($q) use ($search) {
+                /** @var \Illuminate\Database\Eloquent\Builder<Permission> $q */
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%")
                     ->orWhere('module', 'like', "%{$search}%");
@@ -33,7 +42,8 @@ class PermissionController extends Controller
         }
 
         // 2. Ordenamiento
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortField = (string) ($request->input('sortField') ?? $request->input('sort.field', 'created_at'));
+        /** @var string $sortOrder */
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
 
         if (empty($sortOrder)) {
@@ -51,6 +61,7 @@ class PermissionController extends Controller
 
         // 4. Transformación
         $data = $permissions->getCollection()->transform(function ($perm) {
+            /** @var Permission $perm */
             return [
                 'id' => $perm->id,
                 'name' => $perm->name,
@@ -71,15 +82,26 @@ class PermissionController extends Controller
         ]);
     }
 
-    public function create()
+    /**
+     * @return View
+     */
+    public function create(): View
     {
         // Obtenemos módulos existentes para sugerir en el datalist
         $modules = Permission::select('module')->distinct()->pluck('module');
 
-        return view('admin.permissions.form', ['permission' => new Permission, 'modules' => $modules], ['pageTitle' => 'Nuevo permiso']);
+        return view('admin.permissions.form', [
+            'permission' => new Permission(), 
+            'modules' => $modules,
+            'pageTitle' => 'Nuevo permiso'
+        ]);
     }
 
-    public function store(Request $request)
+    /**
+     * @param Request $request
+     * @return RedirectResponse
+     */
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'name' => 'required|max:255',
@@ -88,7 +110,6 @@ class PermissionController extends Controller
             'description' => 'nullable|max:255',
         ]);
 
-        // Checkbox de auditable
         $data = $request->all();
         $data['auditable'] = $request->has('auditable');
 
@@ -97,7 +118,11 @@ class PermissionController extends Controller
         return redirect()->route('admin.permissions.index')->with('success', 'Permiso creado correctamente.');
     }
 
-    public function edit(Permission $permission)
+    /**
+     * @param Permission $permission
+     * @return View
+     */
+    public function edit(Permission $permission): View
     {
         $modules = Permission::select('module')->distinct()->pluck('module');
         $pageTitle = 'Editar permiso';
@@ -105,7 +130,12 @@ class PermissionController extends Controller
         return view('admin.permissions.form', compact('permission', 'modules', 'pageTitle'));
     }
 
-    public function update(Request $request, Permission $permission)
+    /**
+     * @param Request $request
+     * @param Permission $permission
+     * @return RedirectResponse
+     */
+    public function update(Request $request, Permission $permission): RedirectResponse
     {
         $request->validate([
             'name' => 'required|max:255',
@@ -114,18 +144,19 @@ class PermissionController extends Controller
         ]);
 
         $data = $request->all();
-        $data['auditable'] = $request->has('auditable'); // Checkbox handling
+        $data['auditable'] = $request->has('auditable');
 
         $permission->update($data);
 
         return redirect()->route('admin.permissions.index')->with('success', 'Permiso actualizado.');
     }
 
-    public function destroy(Permission $permission)
+    /**
+     * @param Permission $permission
+     * @return RedirectResponse
+     */
+    public function destroy(Permission $permission): RedirectResponse
     {
-        // Validación opcional: No borrar si está asignado a roles
-        // if ($permission->roles()->count() > 0) ...
-
         $permission->delete();
 
         return back()->with('success', 'Permiso eliminado.');

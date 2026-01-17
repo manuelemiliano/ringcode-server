@@ -16,11 +16,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property \Carbon\Carbon|null $deleted_at
- * * @property-read \App\Models\Usuario $usuario
+ * @property-read \App\Models\Usuario $usuario
  * @property-read \App\Models\Catalogo $estatus
  */
 class ConfiguracionUsuario extends Model
 {
+    /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
     use HasFactory, SoftDeletes;
 
     protected $table = 'configuracion_usuarios';
@@ -32,17 +33,19 @@ class ConfiguracionUsuario extends Model
         'cat_status',
     ];
 
-    /** @return BelongsTo<\App\Models\Usuario, \App\Models\ConfiguracionUsuario> */
+    /**
+     * @return BelongsTo<Usuario, $this>
+     */
     public function usuario(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Usuario, \App\Models\ConfiguracionUsuario> */
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 
-    /** @return BelongsTo<\App\Models\Catalogo, \App\Models\ConfiguracionUsuario> */
+    /**
+     * @return BelongsTo<Catalogo, $this>
+     */
     public function estatus(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\ConfiguracionUsuario> */
         return $this->belongsTo(Catalogo::class, 'cat_status', 'id');
     }
 }

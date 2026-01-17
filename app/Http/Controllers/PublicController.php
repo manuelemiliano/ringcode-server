@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\View\View;
+
 class PublicController extends Controller
 {
-    public function index()
+    /**
+     * Muestra la página de inicio pública.
+     * * @return View
+     */
+    public function index(): View
     {
         return view('pages.public.index', [
             'pageTitle' => 'Site',

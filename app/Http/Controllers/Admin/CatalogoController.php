@@ -7,12 +7,18 @@ use App\Models\Catalogo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class CatalogoController extends Controller
 {
-    public function index()
+    /**
+     * Muestra la vista principal de catálogos.
+     * * @return View
+     */
+    public function index(): View
     {
-        // Si venimos filtrando por un padre, obtenemos sus datos para mostrar el título
         $parentId = request('parent_id');
         $parent = $parentId ? Catalogo::find($parentId) : null;
         $pageTitle = 'Catalogos';
@@ -21,27 +27,29 @@ class CatalogoController extends Controller
     }
 
     /**
-     * API DataTables
+     * API DataTables.
+     * * @param Request $request
+     * @param int|string|null $parent_id
+     * @return JsonResponse
      */
-    public function data(Request $request, $parent_id = null)
+    public function data(Request $request, $parent_id = null): JsonResponse
     {
-        $parentId = $request->input('parent_id');
+        $parentId = $request->input('parent_id') ?? $parent_id;
 
-        // Filtramos: Si hay parent_id, traemos hijos. Si no, traemos raíces (agrupadores).
-        $query = Catalogo::where('catalogo_id', $parent_id);
+        $query = Catalogo::where('catalogo_id', $parentId);
 
-        // 1. Búsqueda
         $search = $request->input('search') ?? $request->input('query');
         if ($search) {
             $query->where(function ($q) use ($search) {
+                /** @var \Illuminate\Database\Eloquent\Builder<Catalogo> $q */
                 $q->where('etiqueta', 'like', "%{$search}%")
                     ->orWhere('catalogo', 'like', "%{$search}%")
                     ->orWhere('valor', 'like', "%{$search}%");
             });
         }
 
-        // 2. Ordenamiento
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'orden');
+        $sortField = (string) ($request->input('sortField') ?? $request->input('sort.field', 'orden'));
+        /** @var string $sortOrder */
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'asc');
 
         if ($sortField === 'null') {
@@ -49,20 +57,19 @@ class CatalogoController extends Controller
         }
         $query->orderBy($sortField, $sortOrder);
 
-        // 3. Paginación
         $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
         $catalogos = $query->paginate($perPage);
 
-        // 4. Transformación
         $data = $catalogos->getCollection()->transform(function ($cat) {
+            /** @var Catalogo $cat */
             return [
                 'id' => $cat->id,
                 'etiqueta' => $cat->etiqueta,
-                'catalogo' => $cat->catalogo, // Slug interno
+                'catalogo' => $cat->catalogo,
                 'valor' => $cat->valor ?? '-',
                 'orden' => $cat->orden,
-                'activo' => $cat->activo === 'true', // Booleano para switch/badge
-                'hijos_count' => $cat->hijos()->count(), // Para saber si es carpeta o archivo
+                'activo' => $cat->activo === 'true',
+                'hijos_count' => $cat->hijos()->count(),
                 'actions' => 'view',
             ];
         });
@@ -76,18 +83,23 @@ class CatalogoController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    /**
+     * Almacena un nuevo registro de catálogo.
+     * * @param Request $request
+     * @return RedirectResponse
+     */
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'etiqueta' => 'required|max:255',
-            'catalogo' => 'required|alpha_dash|max:255|unique:catalogos,catalogo', // Slug único global
+            'catalogo' => 'required|alpha_dash|max:255|unique:catalogos,catalogo',
             'orden' => 'required|integer',
             'valor' => 'nullable|max:255',
             'parent_id' => 'nullable|exists:catalogos,id',
         ]);
 
         $data = $request->all();
-        $data['catalogo_id'] = $request->parent_id; // Mapeo correcto
+        $data['catalogo_id'] = $request->parent_id;
         $data['activo'] = $request->has('activo') ? 'true' : 'false';
 
         Catalogo::create($data);
@@ -97,7 +109,13 @@ class CatalogoController extends Controller
         return back()->with('success', 'Registro creado correctamente.');
     }
 
-    public function update(Request $request, Catalogo $catalogo)
+    /**
+     * Actualiza un registro existente.
+     * * @param Request $request
+     * @param Catalogo $catalogo
+     * @return RedirectResponse
+     */
+    public function update(Request $request, Catalogo $catalogo): RedirectResponse
     {
         $request->validate([
             'etiqueta' => 'required|max:255',
@@ -116,9 +134,13 @@ class CatalogoController extends Controller
         return back()->with('success', 'Registro actualizado.');
     }
 
-    public function destroy(Catalogo $catalogo)
+    /**
+     * Elimina un registro del catálogo.
+     * * @param Catalogo $catalogo
+     * @return RedirectResponse
+     */
+    public function destroy(Catalogo $catalogo): RedirectResponse
     {
-        // Validación: No borrar si tiene hijos
         if ($catalogo->hijos()->count() > 0) {
             return back()->with('error', 'No puedes eliminar un agrupador que contiene opciones. Elimina el contenido primero.');
         }
@@ -131,17 +153,24 @@ class CatalogoController extends Controller
         return back()->with('success', 'Registro eliminado.');
     }
 
-    public function clearCache()
+    /**
+     * Purgar caché general.
+     * * @return RedirectResponse
+     */
+    public function clearCache(): RedirectResponse
     {
-        Cache::flush(); // Limpia toda la caché o puedes ser específico
+        Cache::flush();
 
         return back()->with('success', 'Caché de catálogos purgada.');
     }
 
     /**
-     * Helper para invalidar la caché específica de un grupo
+     * Helper para invalidar la caché específica de un grupo.
+     *
+     * @param int|string|null $parentId
+     * @return void
      */
-    private function limpiarCache($parentId)
+    private function limpiarCache($parentId): void
     {
         if ($parentId) {
             // Buscamos al padre para obtener su slug y limpiar la llave correcta

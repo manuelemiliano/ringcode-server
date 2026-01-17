@@ -12,16 +12,25 @@ class ActiveSessionsChanged implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    /** @var string */
     public $message;
 
+    /** @var string */
     public $type; // 'login', 'logout', 'kill'
 
-    public function __construct($type, $message)
+    /**
+     * @param string $type
+     * @param string $message
+     */
+    public function __construct(string $type, string $message)
     {
         $this->type = $type;
         $this->message = $message;
     }
 
+    /**
+     * @return array<int, \Illuminate\Broadcasting\Channel>
+     */
     public function broadcastOn(): array
     {
         return [
@@ -29,7 +38,7 @@ class ActiveSessionsChanged implements ShouldBroadcast
         ];
     }
 
-    public function broadcastAs()
+    public function broadcastAs(): string
     {
         return 'sessions.updated';
     }

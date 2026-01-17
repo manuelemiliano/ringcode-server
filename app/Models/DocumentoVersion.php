@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property \Carbon\Carbon|null $deleted_at
- * * @property-read \App\Models\Documento $documento
+ * @property-read \App\Models\Documento $documento
  * @property-read \App\Models\Catalogo $estatus
  * @property-read Collection<int, DocumentoAceptacion> $aceptaciones
  */
@@ -32,31 +32,31 @@ class DocumentoVersion extends Model
 
     /**
      * Relación: La versión pertenece a un documento maestro.
-     * * @return BelongsTo<\App\Models\Documento, \App\Models\DocumentoVersion>
+     *
+     * @return BelongsTo<Documento, $this>
      */
     public function documento(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Documento, \App\Models\DocumentoVersion> */
         return $this->belongsTo(Documento::class, 'documento_id');
     }
 
     /**
      * Relación: La versión tiene un estatus (Borrador, Publicado, etc.)
-     * * @return BelongsTo<\App\Models\Catalogo, \App\Models\DocumentoVersion>
+     *
+     * @return BelongsTo<Catalogo, $this>
      */
     public function estatus(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\DocumentoVersion> */
         return $this->belongsTo(Catalogo::class, 'cat_status');
     }
 
     /**
      * Relación: Una versión puede tener muchas aceptaciones de usuarios.
-     * * @return HasMany<\App\Models\DocumentoAceptacion, \App\Models\DocumentoVersion>
+     *
+     * @return HasMany<DocumentoAceptacion, $this>
      */
     public function aceptaciones(): HasMany
     {
-        /** @var HasMany<\App\Models\DocumentoAceptacion, \App\Models\DocumentoVersion> */
         return $this->hasMany(DocumentoAceptacion::class, 'documento_version_id');
     }
 }

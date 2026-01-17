@@ -15,11 +15,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property \Carbon\Carbon|null $deleted_at
- * * @property-read \App\Models\Usuario $usuario
+ * @property-read \App\Models\Usuario $usuario
  * @property-read \App\Models\Catalogo $estatus
  */
 class LostPassword extends Model
 {
+    /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
     use HasFactory, SoftDeletes;
 
     protected $table = 'lost_password';
@@ -32,21 +33,21 @@ class LostPassword extends Model
 
     /**
      * Relación: Un token pertenece a un Usuario.
-     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\LostPassword>
+     *
+     * @return BelongsTo<Usuario, $this>
      */
     public function usuario(): BelongsTo
     {
-        /** @var \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\LostPassword> */
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 
     /**
      * Relación: Un token tiene un Estatus (Catálogo).
-     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Catalogo, \App\Models\LostPassword>
+     *
+     * @return BelongsTo<Catalogo, $this>
      */
     public function estatus(): BelongsTo
     {
-        /** @var \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Catalogo, \App\Models\LostPassword> */
         return $this->belongsTo(Catalogo::class, 'cat_status', 'id');
     }
 }

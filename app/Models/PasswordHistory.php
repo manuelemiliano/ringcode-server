@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $password
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
- * * @property-read \App\Models\Usuario $usuario
+ * @property-read \App\Models\Usuario $usuario
  */
 class PasswordHistory extends Model
 {
@@ -20,12 +20,13 @@ class PasswordHistory extends Model
     protected $fillable = ['usuario_id', 'password'];
 
     /**
-     * Relación: Un registro de historial pertenece a un Usuario.
-     * * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\PasswordHistory>
+     * @return BelongsTo<\App\Models\Usuario, \App\Models\PasswordHistory>
      */
     public function usuario(): BelongsTo
     {
-        /** @var \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\Usuario, \App\Models\PasswordHistory> */
-        return $this->belongsTo(Usuario::class, 'usuario_id');
+        /** @var BelongsTo<\App\Models\Usuario, \App\Models\PasswordHistory> $relation */
+        $relation = $this->belongsTo(Usuario::class, 'usuario_id');
+        
+        return $relation;
     }
 }

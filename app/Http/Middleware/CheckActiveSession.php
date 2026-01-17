@@ -6,16 +6,24 @@ use App\Models\Login as LoginModel;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckActiveSession
 {
-    public function handle(Request $request, Closure $next)
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function handle(Request $request, Closure $next): Response
     {
         // Solo verificamos si el usuario está logueado
         if (Auth::check()) {
 
             // 1. Obtenemos el ID de la sesión actual del navegador
-            $currentSessionId = session()->getId();
+            $currentSessionId = $request->session()->getId();
 
             // 2. Buscamos en nuestra tabla espejo si esta sesión sigue válida (open = 1)
             $dbSession = LoginModel::where('session_id', $currentSessionId)
@@ -31,7 +39,9 @@ class CheckActiveSession
                 $request->session()->regenerateToken();
 
                 // Redirigimos al login con mensaje
-                return redirect()->route('login')->withErrors(['login' => 'Su sesión ha sido cerrada remotamente por un administrador.']);
+                return redirect()->route('login')->withErrors([
+                    'login' => 'Su sesión ha sido cerrada remotamente por un administrador.'
+                ]);
             }
         }
 

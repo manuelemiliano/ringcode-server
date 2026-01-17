@@ -9,32 +9,42 @@ use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class ForgotPasswordController extends Controller
 {
-    // 1. Mostrar el formulario
-    public function showLinkRequestForm()
+    /**
+     * Mostrar el formulario de solicitud de enlace.
+     *
+     * @return View
+     */
+    public function showLinkRequestForm(): View
     {
         return view('auth.forgot-password', ['pageTitle' => 'Recuperacion de contraseña']);
     }
 
-    // 2. Procesar la solicitud
-    public function sendResetLinkEmail(Request $request)
+    /**
+     * Procesar la solicitud y enviar el correo de recuperación.
+     *
+     * @param Request $request
+     * @return RedirectResponse
+     */
+    public function sendResetLinkEmail(Request $request): RedirectResponse
     {
         // A. Validar que sea un email
         $request->validate(['email' => 'required|email']);
 
         // B. Buscar al usuario
+        /** @var Usuario|null $usuario */
         $usuario = Usuario::where('correo', $request->email)->first();
 
-        // Si no existe, volvemos atrás (por seguridad a veces no se dice si existe o no,
-        // pero para UX diremos que no encontramos el correo)
+        // Si no existe, volvemos atrás
         if (! $usuario) {
             return back()->withErrors(['email' => 'No encontramos un usuario con ese correo electrónico.']);
         }
 
         // C. Buscar el ID del estatus "PENDIENTE" en el Catálogo
-        // Usamos el código interno 'LP_PENDIENTE' que definimos en el Seeder
         $catPendiente = Catalogo::where('catalogo', 'LP_PENDIENTE')->first();
 
         if (! $catPendiente) {
@@ -44,12 +54,11 @@ class ForgotPasswordController extends Controller
         // D. Generar Token Único
         $token = Str::random(64);
 
-        // E. Guardar en la tabla lost_password (Tu estructura optimizada)
+        // E. Guardar en la tabla lost_password
         LostPassword::create([
-            'usuario_id' => $usuario->id,      // Relación por ID
-            'token' => $token,            // El código secreto
-            'cat_status' => $catPendiente->id, // Relación con Catalogos
-            // created_at se guarda solo y servirá para validar expiración
+            'usuario_id' => $usuario->id,
+            'token' => $token,
+            'cat_status' => $catPendiente->id,
         ]);
 
         // F. Enviar el Correo

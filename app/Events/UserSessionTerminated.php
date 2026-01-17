@@ -4,27 +4,28 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast; // <--- IMPORTANTE
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-// Debe implementar ShouldBroadcast para ir a Reverb
 class UserSessionTerminated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public $userId;
+    // Nivel 6: Definimos el tipo de la propiedad directamente
+    public int|string $userId;
 
     /**
-     * Recibimos el ID del usuario al que vamos a expulsar
+     * Recibimos el ID del usuario al que vamos a expulsar.
+     * Nivel 6: El parámetro DEBE tener el tipo en la firma del método.
      */
-    public function __construct($userId)
+    public function __construct(int|string $userId)
     {
         $this->userId = $userId;
     }
 
     /**
-     * Definimos el canal privado. Solo este usuario podrá escuchar este evento.
+     * @return array<int, \Illuminate\Broadcasting\Channel>
      */
     public function broadcastOn(): array
     {
@@ -33,10 +34,7 @@ class UserSessionTerminated implements ShouldBroadcast
         ];
     }
 
-    /**
-     * Nombre del evento para escuchar en JS (Opcional, por defecto es el nombre de la clase)
-     */
-    public function broadcastAs()
+    public function broadcastAs(): string
     {
         return 'session.terminated';
     }

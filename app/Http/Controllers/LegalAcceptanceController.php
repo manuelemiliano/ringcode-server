@@ -5,15 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Catalogo;
 use App\Models\Documento;
 use App\Models\DocumentoAceptacion;
+use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class LegalAcceptanceController extends Controller
 {
     /**
-     * Muestra el siguiente documento pendiente (Uno por uno)
+     * Muestra el siguiente documento pendiente (Uno por uno).
+     *
+     * @return View|RedirectResponse
      */
-    public function show()
+    public function show(): View|RedirectResponse
     {
         $documentoPendiente = $this->getNextPendingDocument();
 
@@ -24,20 +29,26 @@ class LegalAcceptanceController extends Controller
 
         // Parsear Markdown a HTML para lectura
         $Parsedown = new \Parsedown;
-        $htmlContent = $Parsedown->text($documentoPendiente->versionActual->contenido);
+        /** @var \App\Models\DocumentoVersion $versionActual */
+        $versionActual = $documentoPendiente->versionActual;
+        $htmlContent = $Parsedown->text($versionActual->contenido);
 
         return view('auth.legal-acceptance', [
             'documento' => $documentoPendiente,
-            'version' => $documentoPendiente->versionActual,
+            'version' => $versionActual,
             'htmlContent' => $htmlContent,
             'pageTitle' => 'Aceptar documento',
         ]);
     }
 
     /**
-     * Procesa la aceptación
+     * Procesa la aceptación.
+     *
+     * @param Request $request
+     * @param int|string $documentoId
+     * @return RedirectResponse
      */
-    public function accept(Request $request, $documentoId)
+    public function accept(Request $request, $documentoId): RedirectResponse
     {
         $documento = Documento::findOrFail($documentoId);
         $versionPublicada = $documento->versionActual;
@@ -66,15 +77,18 @@ class LegalAcceptanceController extends Controller
     }
 
     /**
-     * Lógica central: Busca qué debe firmar el usuario
+     * Lógica central: Busca qué debe firmar el usuario.
+     *
+     * @return Documento|null
      */
-    /**
-     * Lógica central: Busca qué debe firmar el usuario
-     * (Sincronizada con la lógica del Middleware para evitar bucles)
-     */
-    private function getNextPendingDocument()
+    private function getNextPendingDocument(): ?Documento
     {
+        /** @var Usuario|null $user */
         $user = Auth::user();
+
+        if (! $user) {
+            return null;
+        }
 
         // 1. Obtener los roles del usuario
         $roleIds = $user->roles->pluck('id')->toArray();
@@ -82,7 +96,7 @@ class LegalAcceptanceController extends Controller
         // 2. ID del estatus PUBLICADO
         $idPublicado = Catalogo::where('catalogo', 'DOC_PUBLICADO')->value('id');
 
-        // 3. Buscar candidatos: Documentos obligatorios para mi rol con versión publicada
+        // 3. Buscar candidatos
         $candidatos = Documento::where('obligatorio', true)
             ->whereHas('roles', function ($q) use ($roleIds) {
                 $q->whereIn('roles.id', $roleIds);
@@ -90,30 +104,27 @@ class LegalAcceptanceController extends Controller
             ->whereHas('versionActual', function ($q) use ($idPublicado) {
                 $q->where('cat_status', $idPublicado);
             })
-            ->with(['versionActual']) // Eager loading vital
+            ->with(['versionActual'])
             ->get();
 
-        // 4. Filtrar uno por uno (Lógica infalible)
+        // 4. Filtrar uno por uno
+        /** @var Documento $doc */
         foreach ($candidatos as $doc) {
             $versionVigente = $doc->versionActual;
 
-            // Si por alguna razón no tiene versión vigente cargada, saltar
             if (! $versionVigente) {
                 continue;
             }
 
-            // Verificar si existe la firma EXACTA para esta versión
             $yaFirmado = DocumentoAceptacion::where('usuario_id', $user->id)
                 ->where('documento_version_id', $versionVigente->id)
                 ->exists();
 
-            // Si NO está firmado, este es el ganador. Retornarlo inmediatamente.
             if (! $yaFirmado) {
                 return $doc;
             }
         }
 
-        // Si pasamos el bucle, no hay pendientes.
         return null;
     }
 }

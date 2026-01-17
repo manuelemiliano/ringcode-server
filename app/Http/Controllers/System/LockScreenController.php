@@ -6,31 +6,43 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class LockScreenController extends Controller
 {
     /**
      * Muestra la pantalla de bloqueo
+     *
+     * @return View|RedirectResponse
      */
-    public function show()
+    public function show(): View|RedirectResponse
     {
         // Si no está bloqueado, lo mandamos al dashboard para no confundir
         if (! session('is_locked')) {
             return redirect()->route('administracion.index');
         }
 
-        return view('auth.lock-screen', ['user' => Auth::user(), 'pageTitle' => 'Bloqueo por inactividad']);
+        return view('auth.lock-screen', [
+            'user' => Auth::user(),
+            'pageTitle' => 'Bloqueo por inactividad'
+        ]);
     }
 
     /**
      * Procesa el desbloqueo
+     *
+     * @param Request $request
+     * @return RedirectResponse
      */
-    public function unlock(Request $request)
+    public function unlock(Request $request): RedirectResponse
     {
         $request->validate([
             'password' => 'required',
         ]);
 
+        /** @var \App\Models\Usuario $user */
         $user = Auth::user();
 
         // Validamos contraseña
@@ -39,7 +51,7 @@ class LockScreenController extends Controller
             // 1. Quitar el candado de la sesión
             session(['is_locked' => false]);
 
-            // 2. Recuperar la URL donde estaba el usuario
+            /** @var string $targetUrl */
             $targetUrl = session('lock_redirect_url', route('administracion.index'));
 
             // 3. Limpiar la URL temporal
@@ -53,8 +65,11 @@ class LockScreenController extends Controller
 
     /**
      * Endpoint llamado por JS para activar el bloqueo
+     *
+     * @param Request $request
+     * @return JsonResponse
      */
-    public function lock(Request $request)
+    public function lock(Request $request): JsonResponse
     {
         // Guardamos la URL actual para regresar después
         session([

@@ -6,10 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSistema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class SystemConfigController extends Controller
 {
-    public function index()
+    /**
+     * Muestra el listado de configuraciones agrupadas.
+     * * @return View
+     */
+    public function index(): View
     {
         // Agrupamos por categoría para iterar fácil en la vista
         $groupedConfigs = ConfiguracionSistema::all()->groupBy('categoria');
@@ -18,20 +24,24 @@ class SystemConfigController extends Controller
         return view('admin.config.index', compact('groupedConfigs', 'pageTitle'));
     }
 
-    public function update(Request $request)
+    /**
+     * Actualiza masivamente las variables del sistema.
+     * * @param Request $request
+     * @return RedirectResponse
+     */
+    public function update(Request $request): RedirectResponse
     {
         $configs = ConfiguracionSistema::all();
 
+        /** @var ConfiguracionSistema $config */
         foreach ($configs as $config) {
             // El nombre del input en el HTML será la 'clave' (ej: login_max_attempts)
-            // Verificamos si viene en el request
-
             if ($config->tipo_dato === 'boolean') {
                 // Checkbox/Switch: Si no viene es false, si viene es true
                 $newValue = $request->has($config->clave) ? 'true' : 'false';
             } else {
                 // Texto/Numero: Tomamos el valor directo
-                $newValue = $request->input($config->clave);
+                $newValue = (string) $request->input($config->clave);
             }
 
             // Solo actualizamos si cambió

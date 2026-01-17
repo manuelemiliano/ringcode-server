@@ -4,10 +4,10 @@ includes:
 parameters:
     paths:
         - app/
-    
+        - database/factories
     # Nivel de rigurosidad (0 es laxo, 9 es estricto). 
     # Nivel 5 es ideal para proyectos existentes.
-    level: 4
+    level: 6
 
     # Ignorar errores comunes de Eloquent si es necesario
     ignoreErrors:
@@ -15,3 +15,5 @@ parameters:
         
     excludePaths:
         - ./*/*/FileToBeExcluded.php
+    scanDirectories:
+        - database/factories

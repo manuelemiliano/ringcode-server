@@ -10,20 +10,30 @@ class ResetPasswordMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /** @var string */
     public $token;
 
+    /** @var string */
     public $nombres;
 
-    public function __construct($token, $nombres)
+    /**
+     * @param string $token
+     * @param string $nombres
+     */
+    public function __construct(string $token, string $nombres)
     {
         $this->token = $token;
         $this->nombres = $nombres;
     }
 
-    public function build()
+    /**
+     * Build the message.
+     *
+     * @return $this
+     */
+    public function build(): self
     {
-        // Asunto y Vista del correo
         return $this->subject('Recuperación de Contraseña')
-            ->view('emails.reset_password'); // Crearemos esta vista en el paso 5
+            ->view('emails.reset_password');
     }
 }

@@ -5,24 +5,36 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\LoginLog;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class LogAccessController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Muestra la vista principal de registros de acceso.
+     * * @param Request $request
+     * @return View
+     */
+    public function index(Request $request): View
     {
         return view('admin.logs.index', ['pageTitle' => 'Registro de accesos']);
     }
 
-    // Método para la API de KTDataTable
-    public function data(Request $request)
+    /**
+     * API para el listado de registros de acceso (KTDataTable).
+     * * @param Request $request
+     * @return JsonResponse
+     */
+    public function data(Request $request): JsonResponse
     {
         $query = LoginLog::with('usuario');
 
-        // 1. Búsqueda Estandarizada (search o query)
+        // 1. Búsqueda Estandarizada
         $search = $request->input('search') ?? $request->input('query');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
+                /** @var \Illuminate\Database\Eloquent\Builder<LoginLog> $q */
                 $q->where('ip_address', 'like', "%{$search}%")
                     ->orWhere('usuario_input', 'like', "%{$search}%")
                     ->orWhere('mensaje_error', 'like', "%{$search}%")
@@ -35,6 +47,7 @@ class LogAccessController extends Controller
 
         // 2. Ordenamiento
         $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        /** @var string $sortOrder */
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
 
         if (empty($sortOrder)) {
@@ -44,7 +57,6 @@ class LogAccessController extends Controller
             $sortField = 'created_at';
         }
 
-        // Mapeo de columnas frontend -> backend
         $sortMap = [
             'user' => 'usuario_input',
             'date' => 'created_at',
@@ -59,8 +71,9 @@ class LogAccessController extends Controller
         $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
         $logs = $query->paginate($perPage);
 
-        // 4. Transformación (Igual que antes)
+        // 4. Transformación
         $data = $logs->getCollection()->transform(function ($log) {
+            /** @var LoginLog $log */
             return [
                 'id' => $log->id,
                 'user' => [
@@ -71,7 +84,7 @@ class LogAccessController extends Controller
                 ],
                 'ip_info' => [
                     'ip' => $log->ip_address,
-                    'agent' => \Illuminate\Support\Str::limit($log->user_agent, 25),
+                    'agent' => \Illuminate\Support\Str::limit((string) $log->user_agent, 25),
                 ],
                 'status' => $log->exitoso ? 'success' : 'danger',
                 'status_label' => $log->exitoso ? 'Exitoso' : 'Fallido',

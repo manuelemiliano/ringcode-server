@@ -6,15 +6,25 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class AuditController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Muestra la vista principal de auditoría.
+     *
+     * @param Request $request
+     * @return View
+     */
+    public function index(Request $request): View
     {
         // Si nos mandan un user_id desde la tabla de usuarios, cargamos el usuario para pre-llenar el filtro
         $preselectedUser = null;
         if ($request->has('user_id')) {
-            $preselectedUser = Usuario::find($request->user_id);
+            /** @var int|string $userId */
+            $userId = $request->user_id;
+            $preselectedUser = Usuario::find($userId);
         }
         $pageTitle = 'Auditoría';
 
@@ -22,19 +32,19 @@ class AuditController extends Controller
     }
 
     /**
-     * API DataTables (MongoDB)
+     * API DataTables (MongoDB).
+     *
+     * @param Request $request
+     * @return JsonResponse
      */
-    public function data(Request $request)
+    public function data(Request $request): JsonResponse
     {
         $query = AuditLog::query();
 
         // --- LÓGICA DE BÚSQUEDA UNIFICADA ---
-        // Leemos el parámetro 'search' (configurado en el JS) o 'query' (default)
         $search = $request->input('search') ?? $request->input('query');
 
-        if ($search) {
-            // --- ESTRATEGIA DE PREFIJOS ---
-
+        if ($search && is_string($search)) {
             // CASO A: Filtro por Usuario (uid:123)
             if (str_starts_with($search, 'uid:')) {
                 $userId = substr($search, 4);
@@ -43,6 +53,7 @@ class AuditController extends Controller
             // CASO B: Búsqueda General (Texto)
             else {
                 $query->where(function ($q) use ($search) {
+                    /** @var \Illuminate\Database\Eloquent\Builder<AuditLog> $q */
                     $regex = new \MongoDB\BSON\Regex($search, 'i');
                     $q->where('usuario_nombre', 'regex', $regex)
                         ->orWhere('permiso', 'regex', $regex)
@@ -52,28 +63,32 @@ class AuditController extends Controller
             }
         }
 
-        // --- ORDENAMIENTO (Igual que antes) ---
+        // --- ORDENAMIENTO ---
+        /** @var string $sortField */
         $sortField = $request->input('sortField') ?? 'created_at';
+        /** @var string $sortOrder */
         $sortOrder = $request->input('sortOrder') ?? 'desc';
+        
         if ($sortField === 'null') {
             $sortField = 'created_at';
         }
 
         $query->orderBy($sortField, $sortOrder);
 
-        // --- PAGINACIÓN (Igual que antes) ---
+        // --- PAGINACIÓN ---
         $perPage = (int) ($request->input('pageSize') ?? 10);
         $logs = $query->paginate($perPage);
 
-        // --- TRANSFORMACIÓN (Igual que antes) ---
-        /** @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\AuditLog> $logs */
+        // --- TRANSFORMACIÓN ---
+        /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\AuditLog> $logs */
         $data = $logs->getCollection()->transform(function ($log) {
+            /** @var \App\Models\AuditLog $log */
             return [
                 'id' => (string) $log->_id,
                 'usuario' => $log->usuario_nombre ?? 'Invitado',
                 'permiso' => $log->permiso,
                 'metodo' => $log->metodo,
-                'url' => \Illuminate\Support\Str::limit($log->url, 40),
+                'url' => \Illuminate\Support\Str::limit((string) $log->url, 40),
                 'full_url' => $log->url,
                 'ip' => $log->ip,
                 'status' => $log->status ?? 200,

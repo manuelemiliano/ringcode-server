@@ -32,6 +32,7 @@ use Illuminate\Support\Collection;
  */
 class Usuario extends Authenticatable
 {
+    /** @use HasFactory<\Database\Factories\UsuarioFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
     protected $table = 'usuarios';

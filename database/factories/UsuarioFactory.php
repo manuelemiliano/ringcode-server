@@ -3,15 +3,29 @@
 namespace Database\Factories;
 
 use App\Models\Catalogo;
-use App\Models\Usuario; // <--- Importar
+use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/**
+ * Nivel 6: Especificamos que esta factoría es para el modelo Usuario.
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Usuario>
+ */
 class UsuarioFactory extends Factory
 {
+    /**
+     * El nombre del modelo que esta factoría representa.
+     *
+     * @var class-string<\App\Models\Usuario>
+     */
     protected $model = Usuario::class;
 
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
     public function definition(): array
     {
         return [
@@ -24,10 +38,7 @@ class UsuarioFactory extends Factory
             'password' => Hash::make('password'),
             'remember_token' => Str::random(10),
 
-            // CORRECCIÓN: Crear o buscar el catálogo dinámicamente
             'cat_status' => function () {
-                // Buscamos si ya existe un estatus activo, si no, lo creamos
-                // Esto asegura que la llave foránea siempre sea válida en tests
                 $cat = Catalogo::firstOrCreate(
                     ['catalogo' => 'USR_ACTIVO'],
                     ['etiqueta' => 'Activo', 'activo' => 'true', 'orden' => 1]

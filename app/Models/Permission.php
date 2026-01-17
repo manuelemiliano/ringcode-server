@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 
 /**
@@ -16,10 +17,11 @@ use Illuminate\Support\Collection;
  * @property bool $auditable
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
- * * @property-read Collection<int, \App\Models\Role> $roles
+ * @property-read Collection<int, \App\Models\Role> $roles
  */
 class Permission extends Model
 {
+    /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
     use HasFactory;
 
     protected $table = 'permissions';
@@ -30,10 +32,12 @@ class Permission extends Model
         'auditable' => 'boolean',
     ];
 
-    /** @return BelongsToMany<\App\Models\Role, \App\Models\Permission> */
+    /**
+     * Nivel 6: Especificamos los 4 tipos del genérico BelongsToMany
+     * @return BelongsToMany<Role, $this, Pivot, 'pivot'>
+     */
     public function roles(): BelongsToMany
     {
-        /** @var BelongsToMany<\App\Models\Role, \App\Models\Permission> */
         return $this->belongsToMany(Role::class, 'permission_role', 'permission_id', 'role_id');
     }
 }

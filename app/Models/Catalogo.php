@@ -21,37 +21,47 @@ use Illuminate\Support\Collection;
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property \Carbon\Carbon|null $deleted_at
- * * @property-read Collection<int, \App\Models\Catalogo> $hijos
+ * @property-read Collection<int, \App\Models\Catalogo> $hijos
  * @property-read \App\Models\Catalogo|null $padre
  */
 class Catalogo extends Model
 {
+    /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
     use HasFactory, SoftDeletes;
+
+    protected $table = 'catalogos';
 
     protected $fillable = ['catalogo_id', 'catalogo', 'etiqueta', 'activo', 'orden', 'valor'];
 
-    /** @return HasMany<\App\Models\Catalogo, \App\Models\Catalogo> */
+    /**
+     * @return HasMany<Catalogo, $this>
+     */
     public function hijos(): HasMany
     {
-        /** @var HasMany<\App\Models\Catalogo, \App\Models\Catalogo> */
         return $this->hasMany(Catalogo::class, 'catalogo_id');
     }
 
-    /** @return BelongsTo<\App\Models\Catalogo, \App\Models\Catalogo> */
+    /**
+     * @return BelongsTo<Catalogo, $this>
+     */
     public function padre(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\Catalogo> */
         return $this->belongsTo(Catalogo::class, 'catalogo_id');
     }
 
-    /** @return Collection<int, \App\Models\Catalogo> */
+    /**
+     * @param string $slugPadre
+     * @return Collection<int, Catalogo>
+     */
     public static function getOpciones(string $slugPadre): Collection
     {
         $padre = Cache::remember("cat_slug_{$slugPadre}", 3600, function () use ($slugPadre) {
             return self::where('catalogo', $slugPadre)->first();
         });
 
-        if (!$padre) return collect([]);
+        if (!$padre) {
+            return collect();
+        }
 
         return Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
             return $padre->hijos()

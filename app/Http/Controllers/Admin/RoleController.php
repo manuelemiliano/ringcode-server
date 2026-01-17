@@ -7,49 +7,52 @@ use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class RoleController extends Controller
 {
     /**
-     * Muestra la vista principal (Contenedor HTML)
+     * Muestra la vista principal.
+     * * @return View
      */
-    public function index()
+    public function index(): View
     {
         return view('admin.roles.index', ['pageTitle' => 'Listado de roles']);
     }
 
     /**
-     * Formulario de Creación
+     * Formulario de Creación.
+     * * @return View
      */
-    public function create()
+    public function create(): View
     {
-        // Obtenemos todos los permisos y los agrupamos por su columna 'module'
-        // Esto crea una estructura: ['Usuarios' => [p1, p2], 'Auditoría' => [p3]]
         $permissionGroups = Permission::all()->groupBy('module');
 
         return view('admin.roles.form', [
-            'role' => new Role, // Rol vacío para reutilizar el formulario
+            'role' => new Role(),
             'permissionGroups' => $permissionGroups,
-            'permissions' => [], // Array vacío de IDs seleccionados
+            'permissions' => [],
             'pageTitle' => 'Nuevo rol',
         ]);
     }
 
     /**
-     * Guardar nuevo Rol
+     * Guardar nuevo Rol.
+     * * @param Request $request
+     * @return RedirectResponse
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'name' => 'required|unique:roles,name|max:255',
             'description' => 'nullable|string|max:255',
-            'permissions' => 'array', // Array de IDs de permisos
+            'permissions' => 'array',
         ]);
 
-        // 1. Crear Rol
         $role = Role::create($request->only('name', 'description'));
 
-        // 2. Sincronizar Permisos
         if ($request->has('permissions')) {
             $role->permissions()->sync($request->permissions);
         }
@@ -59,18 +62,17 @@ class RoleController extends Controller
     }
 
     /**
-     * Formulario de Edición
+     * Formulario de Edición.
+     * * @param Role $role
+     * @return View|RedirectResponse
      */
-    public function edit(Role $role)
+    public function edit(Role $role): View|RedirectResponse
     {
-        // Protección: No dejar editar al Super Admin
         if ($role->name === 'Super Admin') {
             return back()->with('error', 'El rol de Super Admin no puede ser modificado.');
         }
 
         $permissionGroups = Permission::all()->groupBy('module');
-
-        // Obtenemos los IDs de los permisos que ya tiene este rol
         $permissions = $role->permissions->pluck('id')->toArray();
         $pageTitle = 'Editar rol';
 
@@ -78,9 +80,12 @@ class RoleController extends Controller
     }
 
     /**
-     * Actualizar Rol
+     * Actualizar Rol.
+     * * @param Request $request
+     * @param Role $role
+     * @return RedirectResponse
      */
-    public function update(Request $request, Role $role)
+    public function update(Request $request, Role $role): RedirectResponse
     {
         if ($role->name === 'Super Admin') {
             return back()->with('error', 'El rol de Super Admin no puede ser modificado.');
@@ -93,8 +98,6 @@ class RoleController extends Controller
         ]);
 
         $role->update($request->only('name', 'description'));
-
-        // Sincronizar (Borra los viejos y pone los nuevos)
         $role->permissions()->sync($request->input('permissions', []));
 
         return redirect()->route('admin.roles.index')
@@ -102,9 +105,11 @@ class RoleController extends Controller
     }
 
     /**
-     * Eliminar Rol
+     * Eliminar Rol.
+     * * @param Role $role
+     * @return RedirectResponse
      */
-    public function destroy(Role $role)
+    public function destroy(Role $role): RedirectResponse
     {
         if ($role->name === 'Super Admin') {
             return back()->with('error', 'No puedes eliminar el rol principal.');
@@ -120,24 +125,26 @@ class RoleController extends Controller
     }
 
     /**
-     * API para KTDataTable
+     * API para KTDataTable.
+     * * @param Request $request
+     * @return JsonResponse
      */
-    public function data(Request $request)
+    public function data(Request $request): JsonResponse
     {
         $query = Role::withCount('usuarios');
 
-        // 1. Búsqueda (Soporte para 'search' o 'query')
         $search = $request->input('search') ?? $request->input('query');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
+                /** @var \Illuminate\Database\Eloquent\Builder<Role> $q */
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%");
             });
         }
 
-        // 2. Ordenamiento
         $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        /** @var string $sortOrder */
         $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
 
         if (empty($sortOrder)) {
@@ -156,12 +163,11 @@ class RoleController extends Controller
         $dbField = $sortMap[$sortField] ?? 'created_at';
         $query->orderBy($dbField, $sortOrder);
 
-        // 3. Paginación
         $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
         $roles = $query->paginate($perPage);
 
-        // 4. Transformación
         $data = $roles->getCollection()->transform(function ($role) {
+            /** @var Role $role */
             return [
                 'id' => $role->id,
                 'name' => $role->name,

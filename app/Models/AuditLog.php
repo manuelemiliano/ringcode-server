@@ -14,14 +14,18 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $ip
  * @property string $user_agent
  * @property int $status
- * @property array|string|null $payload
+ * @property array<string, mixed>|string|null $payload
  * @property \Carbon\Carbon $created_at
  */
 class AuditLog extends Model
 {
+    /** @var string */
     protected $connection = 'mongodb';
+
+    /** @var string */
     protected $collection = 'auditoria';
 
+    /** @var list<string> */
     protected $fillable = [
         'usuario_id',
         'usuario_nombre',
@@ -35,6 +39,7 @@ class AuditLog extends Model
         'created_at',
     ];
 
+    /** @var array<string, string> */
     protected $casts = [
         'created_at' => 'datetime',
         'status' => 'integer',

@@ -3,41 +3,54 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Usuario;
+use App\Models\ConfiguracionSistema;
 use App\Services\PasswordSecurity;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash; // Reusamos tu servicio de reglas
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class ExpiredPasswordController extends Controller
 {
-    // 1. Mostrar formulario de bloqueo
-    public function show()
+    /**
+     * Muestra el formulario de cambio de contraseña obligatoria.
+     * * @return View
+     */
+    public function show(): View
     {
         // Recuperamos las políticas activas
+        /** @var array<string, int|string|bool> $policies */
         $policies = [
-            'min_length' => (int) \App\Models\ConfiguracionSistema::getValor('security_password_min_length', 8),
-            'uppercase' => \App\Models\ConfiguracionSistema::getValor('security_require_uppercase', false),
-            'lowercase' => \App\Models\ConfiguracionSistema::getValor('security_require_lowercase', false),
-            'numbers' => \App\Models\ConfiguracionSistema::getValor('security_require_numbers', false),
-            'symbols' => \App\Models\ConfiguracionSistema::getValor('security_require_symbols', false),
+            'min_length' => (int) ConfiguracionSistema::getValor('security_password_min_length', 8),
+            'uppercase' => (bool) ConfiguracionSistema::getValor('security_require_uppercase', false),
+            'lowercase' => (bool) ConfiguracionSistema::getValor('security_require_lowercase', false),
+            'numbers' => (bool) ConfiguracionSistema::getValor('security_require_numbers', false),
+            'symbols' => (bool) ConfiguracionSistema::getValor('security_require_symbols', false),
         ];
         $pageTitle = 'Políticas de contraseña';
 
         return view('auth.password-expired', compact('policies', 'pageTitle'));
     }
 
-    // 2. Procesar cambio obligado
-    public function update(Request $request)
+    /**
+     * Procesa el cambio obligado de contraseña.
+     * * @param Request $request
+     * @return RedirectResponse
+     */
+    public function update(Request $request): RedirectResponse
     {
+        /** @var Usuario $user */
         $user = auth()->user();
 
         $request->validate([
             'current_password' => 'required|current_password',
-            'password' => PasswordSecurity::getValidationRules(), // Reglas dinámicas (longitud, símbolos)
+            'password' => PasswordSecurity::getValidationRules(),
         ]);
 
         // Validar Historial
-        if (! PasswordSecurity::checkHistory($user, $request->password)) {
-            $limit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+        if (! PasswordSecurity::checkHistory($user, (string) $request->password)) {
+            $limit = ConfiguracionSistema::getValor('security_history_limit');
 
             return back()->withErrors(['password' => "No puedes repetir tus últimas $limit contraseñas."]);
         }
@@ -47,8 +60,8 @@ class ExpiredPasswordController extends Controller
 
         // Actualizar Contraseña y FECHA
         $user->update([
-            'password' => Hash::make($request->password),
-            'password_changed_at' => now(), // ¡Esto desbloquea al usuario!
+            'password' => Hash::make((string) $request->password),
+            'password_changed_at' => now(),
         ]);
 
         return redirect()->route('administracion.index')

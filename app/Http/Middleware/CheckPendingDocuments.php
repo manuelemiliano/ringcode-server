@@ -5,14 +5,24 @@ namespace App\Http\Middleware;
 use App\Models\Catalogo;
 use App\Models\Documento;
 use App\Models\DocumentoAceptacion;
+use App\Models\Usuario;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckPendingDocuments
 {
-    public function handle(Request $request, Closure $next)
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function handle(Request $request, Closure $next): Response
     {
+        /** @var Usuario|null $user */
         $user = Auth::user();
 
         // 1. Si no hay usuario, pasa (lo atrapa el auth middleware)
@@ -21,18 +31,14 @@ class CheckPendingDocuments
         }
 
         // 2. Excepciones: Rutas permitidas
-        // (Logout, Rutas de Legal, y Rutas de Admin Legal para que el admin no se bloquee a sí mismo editando)
         if ($request->routeIs('legal.show_pending') ||
             $request->routeIs('legal.accept') ||
             $request->routeIs('logout') ||
-            $request->is('admin/legal*')) { // Opcional: permitir al admin entrar al módulo legal
+            $request->is('admin/legal*')) {
             return $next($request);
         }
 
-        // 3. Verificación Rápida (Optimización)
-        // Usamos la misma lógica del controlador pero simplificada para solo detectar existencia
-        // Idealmente: Cachear este resultado por request o session para no saturar DB
-
+        // 3. Verificación Rápida
         $tienePendientes = $this->checkUserPendingDocs($user);
 
         if ($tienePendientes) {
@@ -42,9 +48,14 @@ class CheckPendingDocuments
         return $next($request);
     }
 
-    private function checkUserPendingDocs($user)
+    /**
+     * Verifica si el usuario tiene documentos obligatorios pendientes de aceptar.
+     *
+     * @param Usuario $user
+     * @return bool
+     */
+    private function checkUserPendingDocs(Usuario $user): bool
     {
-        // Lógica replicada del controlador (podrías moverla a un Service para no repetir)
         $roleIds = $user->roles->pluck('id')->toArray();
         $idPublicado = Catalogo::where('catalogo', 'DOC_PUBLICADO')->value('id');
 
@@ -55,6 +66,7 @@ class CheckPendingDocuments
             ->get();
 
         foreach ($docs as $doc) {
+            /** @var Documento $doc */
             $versionVigente = $doc->versionActual;
             if ($versionVigente) {
                 $aceptado = DocumentoAceptacion::where('usuario_id', $user->id)
@@ -63,7 +75,7 @@ class CheckPendingDocuments
 
                 if (! $aceptado) {
                     return true;
-                } // Encontró uno pendiente
+                }
             }
         }
 

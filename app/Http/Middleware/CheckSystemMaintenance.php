@@ -6,13 +6,22 @@ use App\Models\ConfiguracionSistema;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class CheckSystemMaintenance
 {
-    public function handle(Request $request, Closure $next)
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function handle(Request $request, Closure $next): Response
     {
         // 1. Obtener valor (usando el helper que usa caché)
         try {
+            /** @var bool $isMaintenance */
             $isMaintenance = ConfiguracionSistema::getValor('system_maintenance_mode', false);
         } catch (\Exception $e) {
             // Si falla la DB (ej. durante tests), asumimos que no hay mantenimiento
@@ -21,9 +30,11 @@ class CheckSystemMaintenance
 
         if ($isMaintenance) {
             // 2. Permitir acceso a Admins o Rutas específicas (Login/Logout)
+            $user = Auth::user();
+            
             // Si el usuario es Super Admin, lo dejamos pasar aunque esté en mantenimiento
-            if (Auth::check() && Auth::user()->hasRole('Super Admin')) {
-                // Opcional: Mostrar mensaje flash de que está en modo mantenimiento
+            /** @var \App\Models\Usuario|null $user */
+            if (Auth::check() && $user && $user->hasRole('Super Admin')) {
                 return $next($request);
             }
 

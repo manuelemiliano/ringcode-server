@@ -16,7 +16,7 @@ class LoginEventSubscriber
     /**
      * Login Exitoso
      */
-    public function handleUserLogin(Login $event)
+    public function handleUserLogin(Login $event): void
     {
         /** @var \App\Models\Usuario $user */
         $user = $event->user;
@@ -34,7 +34,7 @@ class LoginEventSubscriber
     /**
      * Logout
      */
-    public function handleUserLogout(Logout $event)
+    public function handleUserLogout(Logout $event): void
     {
         $user = $event->user;
 
@@ -54,7 +54,7 @@ class LoginEventSubscriber
     /**
      * Login Fallido
      */
-    public function handleFailedLogin(Failed $event)
+    public function handleFailedLogin(Failed $event): void
     {
         $input = (string) request()->input('login', 'Desconocido');
 
@@ -76,6 +76,8 @@ class LoginEventSubscriber
 
     /**
      * Registra los eventos.
+     *
+     * @return array<class-string, string>
      */
     public function subscribe(Dispatcher $events): array
     {
