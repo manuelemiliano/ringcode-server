@@ -70,6 +70,10 @@ class UserController extends Controller
 
         $data = $users->getCollection()->transform(function ($user) {
             /** @var Usuario $user */
+            // Nivel 8: Aseguramos que created_at no sea nulo antes de formatear
+            $fechaCreacion = $user->created_at instanceof \Carbon\Carbon 
+                ? $user->created_at->format('d/m/Y') 
+                : 'N/A';
             return [
                 'id' => $user->id,
                 'avatar' => $user->getConfig('avatar'),
@@ -79,7 +83,7 @@ class UserController extends Controller
                 'roles' => $user->roles->map(fn ($r) => ['name' => $r->name, 'id' => $r->id]),
                 'status' => $user->estatus->etiqueta ?? 'Sin Estatus',
                 'status_code' => $user->estatus?->valor,
-                'created_at' => $user->created_at->format('d/m/Y'),
+                'created_at' => $fechaCreacion, // Usamos la variable segura
                 'is_me' => $user->id === auth()->id(),
                 'actions' => 'view',
             ];

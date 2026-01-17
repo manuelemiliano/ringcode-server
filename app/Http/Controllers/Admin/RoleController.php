@@ -168,12 +168,16 @@ class RoleController extends Controller
 
         $data = $roles->getCollection()->transform(function ($role) {
             /** @var Role $role */
+            // Verificación estricta de fecha para Nivel 8
+            $fecha = $role->created_at instanceof \Carbon\Carbon 
+                ? $role->created_at->format('d/m/Y') 
+                : 'N/A';
             return [
                 'id' => $role->id,
                 'name' => $role->name,
                 'description' => $role->description ?? 'Sin descripción',
                 'users_count' => $role->usuarios_count,
-                'date' => $role->created_at->format('d/m/Y'),
+                'date' => $fecha, // Usamos la variable segura
                 'is_admin' => $role->name === 'Super Admin',
                 'actions' => 'view',
             ];

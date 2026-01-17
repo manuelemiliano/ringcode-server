@@ -74,6 +74,19 @@ class LogAccessController extends Controller
         // 4. Transformación
         $data = $logs->getCollection()->transform(function ($log) {
             /** @var LoginLog $log */
+
+            // 1. Extraemos la propiedad a una variable local
+            $createdAt = $log->created_at;
+
+            // 2. Verificamos y formateamos de forma ultra-segura
+            $fechaFormateada = 'N/A';
+            $fechaHumana = 'N/A';
+
+            if ($createdAt instanceof \Carbon\Carbon) {
+                $fechaFormateada = $createdAt->format('d/m/Y H:i');
+                $fechaHumana = $createdAt->diffForHumans();
+            }
+
             return [
                 'id' => $log->id,
                 'user' => [
@@ -89,8 +102,8 @@ class LogAccessController extends Controller
                 'status' => $log->exitoso ? 'success' : 'danger',
                 'status_label' => $log->exitoso ? 'Exitoso' : 'Fallido',
                 'message' => $log->mensaje_error,
-                'date' => $log->created_at->format('d/m/Y H:i'),
-                'date_human' => $log->created_at->diffForHumans(),
+                'date' => $fechaFormateada,
+                'date_human' => $fechaHumana,
             ];
         });
 
