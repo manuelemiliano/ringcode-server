@@ -215,7 +215,11 @@ return [
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'maxProcesses' => 10,
+                'connection' => 'redis',
+                'queue' => ['default', 'auditoria'], // Separa colas si es posible
+                'balance' => 'auto', // Horizon crea más workers si hay tráfico
+                'minProcesses' => 1,
+                'maxProcesses' => 10, // Hasta 10 workers (200 jobs/seg)
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],

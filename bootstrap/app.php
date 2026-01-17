@@ -24,6 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'legal.check'      => \App\Http\Middleware\CheckPendingDocuments::class,
         ]);
 
+        // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         $middleware->web(append: [
             \App\Http\Middleware\CheckSystemMaintenance::class,
             \App\Http\Middleware\CheckPendingDocuments::class,
