@@ -7,7 +7,17 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
-                'resources/js/app.js'
+                'resources/js/app.js',
+
+                // --- NUEVOS MÓDULOS ADMINISTRATIVOS ---
+                'resources/js/admin/audit.js',
+                'resources/js/admin/catalogos.js',
+                'resources/js/admin/logs.js',
+                'resources/js/admin/sessions.js',
+                'resources/js/admin/users.js',
+                'resources/js/admin/legal.js',
+                'resources/js/admin/roles.js',
+                'resources/js/admin/permissions.js',
             ],
             refresh: true,
         }),

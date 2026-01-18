@@ -3,10 +3,21 @@
 @section('content')
     @include('admin.sessions.content.index')
 @endsection
-<x-backend.navigation-menu :active="$currentRoute">
-</x-backend.navigation-menu>
-<x-shared.theme-mode>
-</x-shared.theme-mode>
+
+@push('custom_css')
+<style>
+    /* Definición de la animación */
+    @keyframes fadeGreenToWhite {
+        0% { background-color: #d1fae5; } /* Verde claro (Tailwind green-100) */
+        100% { background-color: transparent; }
+    }
+
+    /* Clase que aplicaremos */
+    .row-highlight {
+        animation: fadeGreenToWhite 3s ease-out forwards;
+    }
+</style>
+@endpush
 
 @push('custom_css')
     <style>
@@ -18,4 +29,8 @@
     <script>
         // Page-specific JavaScript
     </script>
+@endpush
+
+@push('scripts')
+    @vite('resources/js/admin/sessions.js')
 @endpush

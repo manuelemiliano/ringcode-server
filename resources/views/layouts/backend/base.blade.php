@@ -27,7 +27,7 @@
         <!-- End of Wrapper -->
     </div>
     <!-- End of Main -->
-    @include('layouts.backend.modales')
+    <!--Aqui van 'layouts.backend.modales'-->
     <!-- End of Page -->
     <!-- Scripts -->
     @include('layouts.backend.partials.scripts')

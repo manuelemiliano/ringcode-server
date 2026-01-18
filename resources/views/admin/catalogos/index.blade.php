@@ -324,189 +324,23 @@
     </div>
 
 
-<script>
-    'use strict';
+{{-- 
+    =================================================================
+    PUENTE DE DATOS Y CARGA DE JS MODULAR
+    =================================================================
+--}}
 
-    // --- VARIABLES GLOBALES PARA EL ID DEL PADRE ---
-    var parentId = "{{ $parent ? $parent->id : '' }}";
-
-    var KTCatalogosTable = (function () {
-        var init = function () {
-            if (typeof window.KTDataTable === 'undefined') return;
-            var datatableEl = document.getElementById('kt_datatable_catalogos');
-            if (!datatableEl) return;
-
-            var datatable = new KTDataTable(datatableEl, {
-                // Enviamos el parent_id en la URL
-                apiEndpoint: '{{ route("admin.catalogos.data") }}' + (parentId ? '/' + parentId : ''),
-                requestMethod: 'GET',
-                search: { delay: 400, key: 'search' },
-                mapResponse: function (response) { return response; },
-                columns: {
-                    orden: { title: 'Ord.', render: function(val) { return `<span class="font-mono text-gray-500">${val}</span>`; } },
-                    etiqueta: {
-                        title: 'Etiqueta',
-                        render: function (value, row) {
-                            // Si tiene hijos, mostramos icono de carpeta y link para entrar
-                            var icon = row.hijos_count > 0 
-                                ? '<span class="text-yellow-500 mr-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline" viewBox="0 0 20 20" fill="currentColor"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" /></svg></span>'
-                                : '<span class="text-gray-300 mr-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></span>';
-                            
-                            // Link para navegar (Drill-down)
-                            var url = "{{ route('admin.catalogos.index') }}" + "?parent_id=" + row.id;
-                            
-                            // Si es carpeta o raíz, es un link. Si es hoja final, texto plano.
-                            // Para consistencia, siempre permitimos entrar por si quieren agregar hijos a cualquier nivel.
-                            return `<a href="${url}" class="text-gray-800 font-bold hover:text-blue-600 flex items-center">${icon} ${value}</a>`;
-                        }
-                    },
-                    catalogo: { title: 'Clave', render: function(val) { return `<code class="bg-gray-100 text-pink-600 px-2 py-1 rounded text-xs">${val}</code>`; } },
-                    valor: { title: 'Valor' },
-                    activo: {
-                        title: 'Estado',
-                        render: function (val) {
-                            return val 
-                                ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Activo</span>'
-                                : '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800">Inactivo</span>';
-                        }
-                    },
-                    actions: {
-                        title: 'Acciones',
-                        render: function(value, row) {
-                            var rowData = JSON.stringify(row).replace(/"/g, '&quot;');
-                            
-                            // URL de eliminación
-                            var deleteUrl = "{{ route('admin.catalogos.destroy', 0) }}".replace('/0', '/' + row.id);
-
-                            return `
-                                <div class="flex justify-end gap-2">
-                                    <!-- Botón Editar -->
-                                    <button class="btn btn-icon btn-sm btn-light-primary" onclick="editItem(${rowData})">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                                    </button>
-                                    
-                                    <!-- Botón Eliminar (Llamada al Modal) -->
-                                    <button class="btn btn-icon btn-sm btn-light-danger" onclick="confirmDelete('${deleteUrl}')">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                    </button>
-                                </div>`;
-                        }
-                    }
-                },
-                pageSize: 10,
-            });
-
-            // Buscador con Enter
-            var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_catalogos"]');
-            if (searchInput) {
-                searchInput.addEventListener('keyup', function (e) {
-                    if (e.key === 'Enter' || e.keyCode === 13) datatable.search(e.target.value);
-                });
-            }
-        };
-        return { init: function () { init(); } };
-    })();
-
-    // --- LÓGICA DEL MODAL ---
-
-    const modalElement = document.getElementById('modal_catalogo');
-    const formElement = document.getElementById('form_catalogo');
-    const titleElement = document.getElementById('modal_title');
-    const methodInput = document.getElementById('form_method');
-
-    // Inputs del formulario
-    const inputEtiqueta = document.getElementById('input_etiqueta');
-    const inputCatalogo = document.getElementById('input_catalogo');
-    const inputValor = document.getElementById('input_valor');
-    const inputOrden = document.getElementById('input_orden');
-    const inputActivo = document.getElementById('input_activo');
-
-    function openModal() {
-        // 1. Resetear Formulario
-        formElement.reset();
-        
-        // 2. Configurar para CREAR (POST)
-        methodInput.value = 'POST';
-        formElement.action = "{{ route('admin.catalogos.store') }}";
-        titleElement.innerText = parentId ? 'Nueva Opción' : 'Nuevo Catálogo Raíz';
-        
-        // 3. Valores por defecto
-        inputActivo.checked = true;
-        // Si estamos dentro de una carpeta, sugerimos el siguiente orden (opcional)
-        inputOrden.value = 0; 
-
-        // 4. Mostrar
-		const modal = KTModal.getInstance(modalElement);
-		modal?.show();
-        
-        // Focus en el primer campo
-        setTimeout(() => inputEtiqueta.focus(), 100);
-    }
-
-    function editItem(row) {
-        // 1. Llenar Formulario con datos de la fila
-        titleElement.innerText = 'Editar: ' + row.etiqueta;
-        inputEtiqueta.value = row.etiqueta;
-        inputCatalogo.value = row.catalogo;
-        inputValor.value = row.valor !== '-' ? row.valor : ''; // Limpiar el guion visual
-        inputOrden.value = row.orden;
-        inputActivo.checked = row.activo; // row.activo ya viene como booleano desde el controller
-
-        // 2. Configurar para EDITAR (PUT)
-        methodInput.value = 'PUT';
-        
-        // Generar URL de update: /catalogos/{id}
-        var updateUrl = "{{ route('admin.catalogos.update', 0) }}".replace('/0', '/' + row.id);
-        formElement.action = updateUrl;
-
-        // 3. Mostrar
-        modalElement.classList.remove('hidden');
-    }
-
-    // --- MEJORA UX: AUTO-GENERAR SLUG ---
-    // Al escribir en etiqueta, generamos la clave automáticamente si estamos creando
-    inputEtiqueta.addEventListener('input', function() {
-        if (methodInput.value === 'POST') { // Solo al crear
-            let text = this.value;
-            
-            // Lógica: Mayúsculas, sin acentos, espacios por guiones bajos
-            let slug = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Quitar acentos
-                           .toUpperCase()
-                           .replace(/[^A-Z0-9\s]/g, '') // Quitar caracteres raros
-                           .replace(/\s+/g, '_');       // Espacios a guiones bajos
-            
-            // Prefijo opcional: Si es hijo 'OPC_', si es padre 'SYS_' (puedes quitar esto si prefieres limpio)
-            let prefix = parentId ? 'OPC_' : 'SYS_';
-            
-            inputCatalogo.value = prefix + slug;
-        }
-    });
-
-    // --- LÓGICA DE ELIMINACIÓN ---
-    
-    const deleteModal = document.getElementById('modal_delete_confirm');
-    const deleteForm = document.getElementById('delete_form_generic');
-
-    function confirmDelete(url) {
-        // 1. Asignar la URL al formulario oculto
-        deleteForm.action = url;
-        
-        // 2. Mostrar el modal
-		const modal = KTModal.getInstance(deleteModal);
-		modal?.show();
-    }
-
-    function submitDelete() {
-        // 3. Enviar el formulario
-        deleteForm.submit();
-    }
-    
-    // --- FIN LÓGICA DE ELIMINACIÓN --- 
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() { KTCatalogosTable.init(); });
-    } else {
-        setTimeout(function() { KTCatalogosTable.init(); }, 100);
-    }
-</script>
+<!-- Pasamos la ruta de Laravel al JS mediante data-attributes -->
+<div id="catalogos-config"
+     data-api-url="{{ route('admin.catalogos.data') }}"
+     data-index-url="{{ route('admin.catalogos.index') }}"
+     data-parent-id="{{ $parent ? $parent->id : '' }}"
+     data-destroy-url="{{ route('admin.catalogos.destroy', 0) }}"
+     data-store-url="{{ route('admin.catalogos.store') }}"
+     data-update-url="{{ route('admin.catalogos.update', 0) }}" 
+></div>
+<!-- Cargamos el JS compilado -->
+@push('scripts')
+    @vite('resources/js/admin/catalogos.js')
+@endpush
 @endsection
