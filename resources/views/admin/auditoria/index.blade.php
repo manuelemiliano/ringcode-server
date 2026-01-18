@@ -20,35 +20,7 @@
                </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
-
-                <!-- Filtro Usuario (Select2) -->
-                <!-- Nota: Necesitas tener inicializado Select2 en tu layout o aquí -->
-                 Seleccione al usuario:
-                 <select
-                    class="kt-select"
-                    data-kt-select="true"
-                    data-kt-select-placeholder="Filtrar Usuario"
-                    id="filter_user"
-                    data-control="select2"
-                    data-allow-clear="true"
-                    data-kt-select-config='{
-                        "optionsClass": "kt-scrollable overflow-auto max-h-[250px]"
-                    }'
-                    >
-                    <option></option>
-                    @if($preselectedUser)
-                        <option value="{{ $preselectedUser->id }}" selected>{{ $preselectedUser->usuario }}</option>
-                    @endif
-                    <!-- Aquí idealmente cargarías usuarios vía AJAX si son muchos, o todos si son pocos -->
-                    @foreach(\App\Models\Usuario::limit(50)->get() as $u)
-                        @if(!$preselectedUser || $u->id != $preselectedUser->id)
-                            <option value="{{ $u->id }}">{{ $u->usuario }}</option>
-                        @endif
-                    @endforeach
-                </select>
-
-            </div>
+            <div class="flex items-center gap-2.5"></div>
         </div>
     </div>
 
