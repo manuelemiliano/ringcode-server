@@ -7,7 +7,7 @@ parameters:
         - database/factories
     # Nivel de rigurosidad (0 es laxo, 9 es estricto). 
     # Nivel 5 es ideal para proyectos existentes.
-    level: 6
+    level: 9
 
     # Ignorar errores comunes de Eloquent si es necesario
     ignoreErrors:

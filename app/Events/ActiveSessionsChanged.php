@@ -18,7 +18,7 @@ class ActiveSessionsChanged implements ShouldBroadcast
     /** @var string */
     public $type; // 'login', 'logout', 'kill'
 
-    /** @var integer */
+    /** @var int|null */ // <-- CORRECCIÓN: Permitir null en la propiedad
     public $userId;
 
     /**
