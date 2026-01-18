@@ -41,33 +41,7 @@
     @stack('scripts')
 
     <!-- LÓGICA DE WEBSOCKETS GLOBAL -->
-    @auth
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                setTimeout(() => {
-                    if (window.Echo) {
-                        // Nos suscribimos a NUESTRO canal privado
-                        const userId = "{{ auth()->id() }}";
-
-                        window.Echo.private('user.' + userId)
-                            .listen('.session.terminated', (e) => {
-                                console.warn('¡Orden de desconexión recibida!');
-
-                                // Mostrar alerta visual antes de morir (opcional)
-                                // Swal.fire(...) o KTToast
-
-                                // Forzar recarga. 
-                                // Como la sesión ya se borró en el servidor, 
-                                // la recarga activará el Middleware CheckActiveSession y lo mandará al Login.
-                                window.location.reload();
-                            });
-
-                        console.log('Escuchando canal privado: user.' + userId);
-                    }
-                }, 500);
-            });
-        </script>
-    @endauth
+    @include('layouts.backend.partials.auth-listener')
 </body>
 
 </html>
