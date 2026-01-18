@@ -202,10 +202,15 @@ var KTRolesTable = (function () {
                         return `<span class="font-bold text-gray-800">${value}</span>${badge}`;
                     }
 				},
-				users: {
+                users: {
 					title: 'Usuarios',
-                    render: function(value) {
-                        return `<div class="flex items-center gap-1"><span class="text-gray-600 font-bold">${value}</span><span class="text-gray-400 text-xs">asignados</span></div>`;
+                    // Agregamos el segundo parámetro 'row' para acceder a todos los datos
+                    render: function(value, row) {
+                        // Usamos row.users_count en lugar de value
+                        return `<div class="flex items-center gap-1">
+                                    <span class="text-gray-600 font-bold">${row.users_count}</span>
+                                    <span class="text-gray-400 text-xs">asignados</span>
+                                </div>`;
                     }
 				},
 				description: { title: 'Descripción', render: function (value) { return `<span class="text-gray-500 text-sm">${value}</span>`; } },
