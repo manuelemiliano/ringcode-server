@@ -164,37 +164,42 @@ class UserController extends Controller
      * @param Usuario $user
      * @return RedirectResponse
      */
-    public function update(Request $request, Usuario $user): RedirectResponse
+    public function update(Request $request, Usuario $user)
     {
+        // 1. Validamos TODO MENOS la contraseña
         $request->validate([
             'nombres' => 'required|max:255',
             'apellido_paterno' => 'required|max:255',
             'usuario' => ['required', Rule::unique('usuarios')->ignore($user->id)],
             'correo' => ['required', 'email', Rule::unique('usuarios')->ignore($user->id)],
-            'password' => PasswordSecurity::getValidationRules(false),
             'cat_status' => 'required|exists:catalogos,id',
             'roles' => 'array',
             'must_change_password' => 'sometimes|boolean',
         ]);
 
+        // Preparamos los datos básicos
         $data = $request->except(['password', 'roles']);
 
-        // Solo validamos password si el admin escribió algo nuevo
-        if ($request->filled('password')) {
-            $request->validate([
-                'password' => PasswordSecurity::getValidationRules(false)
-            ]); 
-            
-            $data['password'] = Hash::make((string) $request->password);
-        }
-
-        // Actualizar la bandera (permite activarla o desactivarla en edición)
+        // Actualizar la bandera (checkbox)
         $data['must_change_password'] = $request->has('must_change_password');
 
+        // 2. Validar Password SOLO SI el campo tiene contenido
+        if ($request->filled('password')) {
+            $request->validate([
+                // Aquí sí usamos las reglas estrictas porque decidió cambiarla
+                'password' => \App\Services\PasswordSecurity::getValidationRules(false)
+            ]);
+            
+            $data['password'] = Hash::make($request->password);
+        }
+
+        // 3. Actualizar Usuario
         $user->update($data);
+        
+        // Sincronizar roles
         $user->roles()->sync($request->input('roles', []));
 
-        return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado.');
+        return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado correctamente.');
     }
 
     /**
