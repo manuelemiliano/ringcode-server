@@ -1,3 +1,18 @@
+@push('custom_css')
+<style>
+    /* Definición de la animación */
+    @keyframes fadeGreenToWhite {
+        0% { background-color: #d1fae5; } /* Verde claro (Tailwind green-100) */
+        100% { background-color: transparent; }
+    }
+
+    /* Clase que aplicaremos */
+    .row-highlight {
+        animation: fadeGreenToWhite 3s ease-out forwards;
+    }
+</style>
+@endpush
+
      <!-- Container -->
      <div class="kt-container-fixed" id="contentContainer">
      </div>
@@ -101,7 +116,7 @@
             </thead>
             <tbody>
              @forelse($sesiones as $s)
-             <tr>
+             <tr class="{{ request('highlight') == $s->usuario_id ? 'row-highlight' : '' }}">
               <td>
                <div class="flex items-center gap-2.5">
                 <img alt="" class="rounded-full size-7 shrink-0" src="{{ asset('assets/media/avatars/300-3.png') }}">
@@ -253,8 +268,17 @@
                     // 2. Recarga Automática de la Tabla
                     // Como es Blade normal, recargamos la página para ver los cambios
                     // (Opcional: Puedes poner un pequeño delay para que se vea el toast)
+                    // LÓGICA DE RECARGA CON HIGHLIGHT
                     setTimeout(() => {
-                        window.location.reload();
+                        if (e.type === 'login' && e.userId) {
+                            // Construimos la URL actual + el parámetro highlight
+                            const url = new URL(window.location.href);
+                            url.searchParams.set('highlight', e.userId);
+                            window.location.href = url.toString();
+                        } else {
+                            // Recarga normal para otros eventos
+                            window.location.reload();
+                        }
                     }, 1000);
                 });
         }

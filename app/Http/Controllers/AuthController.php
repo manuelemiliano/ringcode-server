@@ -117,7 +117,7 @@ class AuthController extends Controller
                 ]
             );
 
-            ActiveSessionsChanged::dispatch('login', "Nuevo acceso: {$user->usuario}");
+            ActiveSessionsChanged::dispatch('login', "Nuevo acceso: {$user->usuario}", $user->id);
 
             /** @var RedirectResponse $redirect */
             $redirect = redirect()->intended('administracion');
