@@ -279,7 +279,6 @@
 
             // --- Fin Corrección ---
 
-            isInitialized = true;
         };
         return { init: function () { init(); } };
     })();

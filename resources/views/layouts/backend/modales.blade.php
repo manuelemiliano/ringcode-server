@@ -190,7 +190,7 @@
                                             <div
                                                 class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
                                                 <img alt="" class="size-6 shrink-0"
-                                                    src="assets/media/brand-logos/jira.svg" />
+                                                    src="{{ asset('assets/media/brand-logos/jira.svg') }}" />
                                             </div>
                                             <div class="flex flex-col gap-0.5">
                                                 <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -205,7 +205,7 @@
                                             <div class="flex -space-x-2">
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                        src="assets/media/avatars/300-4.png" />
+                                                        src="{{ asset('assets/media/avatars/300-4.png') }}" />
                                                 </div>
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
@@ -213,7 +213,7 @@
                                                 </div>
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                        src="assets/media/avatars/300-2.png" />
+                                                        src="{{ asset('assets/media/avatars/300-2.png') }}" />
                                                 </div>
                                                 <div class="flex">
                                                     <span
@@ -231,7 +231,7 @@
                                             <div
                                                 class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
                                                 <img alt="" class="size-6 shrink-0"
-                                                    src="assets/media/brand-logos/inferno.svg" />
+                                                    src="{{ asset('assets/media/brand-logos/inferno.svg') }}" />
                                             </div>
                                             <div class="flex flex-col gap-0.5">
                                                 <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -246,15 +246,15 @@
                                             <div class="flex -space-x-2">
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                        src="assets/media/avatars/300-14.png" />
+                                                        src="{{ asset('assets/media/avatars/300-14.png') }}" />
                                                 </div>
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                        src="assets/media/avatars/300-12.png" />
+                                                        src="{{ asset('assets/media/avatars/300-12.png') }}" />
                                                 </div>
                                                 <div class="flex">
                                                     <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                        src="assets/media/avatars/300-9.png" />
+                                                        src="{{ asset('assets/media/avatars/300-9.png') }}" />
                                                 </div>
                                             </div>
                                         </div>
@@ -274,7 +274,7 @@
                                         <div class="kt-menu-link flex justify-between gap-2">
                                             <div class="flex items-center gap-2.5">
                                                 <img alt="" class="rounded-full size-9 shrink-0"
-                                                    src="assets/media/avatars/300-3.png" />
+                                                    src="{{ asset('assets/media/avatars/300-3.png') }}" />
                                                 <div class="flex flex-col">
                                                     <a class="text-sm font-semibold text-mono hover:text-primary mb-px"
                                                         href="#">
@@ -449,7 +449,7 @@
                                 <div class="flex items-center grow gap-2">
                                     <div
                                         class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
-                                        <img alt="" class="size-6 shrink-0" src="assets/media/brand-logos/jira.svg" />
+                                        <img alt="" class="size-6 shrink-0" src="{{ asset('assets/media/brand-logos/jira.svg') }}" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
                                         <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -464,7 +464,7 @@
                                     <div class="flex -space-x-2">
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-4.png" />
+                                                src="{{ asset('assets/media/avatars/300-4.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
@@ -472,7 +472,7 @@
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-2.png" />
+                                                src="{{ asset('assets/media/avatars/300-2.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <span
@@ -490,7 +490,7 @@
                                     <div
                                         class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
                                         <img alt="" class="size-6 shrink-0"
-                                            src="assets/media/brand-logos/inferno.svg" />
+                                            src="{{ asset('assets/media/brand-logos/inferno.svg') }}" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
                                         <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -505,15 +505,15 @@
                                     <div class="flex -space-x-2">
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-14.png" />
+                                                src="{{ asset('assets/media/avatars/300-14.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-12.png" />
+                                                src="{{ asset('assets/media/avatars/300-12.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-9.png" />
+                                                src="{{ asset('assets/media/avatars/300-9.png') }}" />
                                         </div>
                                     </div>
                                 </div>
@@ -525,7 +525,7 @@
                                     <div
                                         class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
                                         <img alt="" class="size-6 shrink-0"
-                                            src="assets/media/brand-logos/evernote.svg" />
+                                            src="{{ asset('assets/media/brand-logos/evernote.svg') }}" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
                                         <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -563,7 +563,7 @@
                                 <div class="flex items-center grow gap-2">
                                     <div
                                         class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
-                                        <img alt="" class="size-6 shrink-0" src="assets/media/brand-logos/gitlab.svg" />
+                                        <img alt="" class="size-6 shrink-0" src="{{ asset('assets/media/brand-logos/gitlab.svg') }}" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
                                         <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -578,11 +578,11 @@
                                     <div class="flex -space-x-2">
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-18.png" />
+                                                src="{{ asset('assets/media/avatars/300-18.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-17.png" />
+                                                src="{{ asset('assets/media/avatars/300-17.png') }}" />
                                         </div>
                                     </div>
                                 </div>
@@ -594,7 +594,7 @@
                                     <div
                                         class="flex items-center justify-center size-10 shrink-0 rounded-full border border-border bg-accent/60">
                                         <img alt="" class="size-6 shrink-0"
-                                            src="assets/media/brand-logos/google-webdev.svg" />
+                                            src="{{ asset('assets/media/brand-logos/google-webdev.svg') }}" />
                                     </div>
                                     <div class="flex flex-col gap-0.5">
                                         <a class="text-sm font-semibold text-mono hover:text-primary" href="#">
@@ -609,15 +609,15 @@
                                     <div class="flex -space-x-2">
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-14.png" />
+                                                src="{{ asset('assets/media/avatars/300-14.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-20.png" />
+                                                src="{{ asset('assets/media/avatars/300-20.png') }}" />
                                         </div>
                                         <div class="flex">
                                             <img class="hover:z-5 relative shrink-0 rounded-full ring-1 ring-background size-6"
-                                                src="assets/media/avatars/300-21.png" />
+                                                src="{{ asset('assets/media/avatars/300-21.png') }}" />
                                         </div>
                                     </div>
                                 </div>
@@ -637,7 +637,7 @@
                                 <div class="kt-menu-link flex justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
                                         <img alt="" class="rounded-full size-9 shrink-0"
-                                            src="assets/media/avatars/300-3.png" />
+                                            src="{{ asset('assets/media/avatars/300-3.png') }}" />
                                         <div class="flex flex-col">
                                             <a class="text-sm font-semibold text-mono hover:text-primary mb-px"
                                                 href="#">
@@ -694,7 +694,7 @@
                                 <div class="kt-menu-link flex justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
                                         <img alt="" class="rounded-full size-9 shrink-0"
-                                            src="assets/media/avatars/300-11.png" />
+                                            src="{{ asset('assets/media/avatars/300-11.png') }}" />
                                         <div class="flex flex-col">
                                             <a class="text-sm font-semibold text-mono hover:text-primary mb-px"
                                                 href="#">
@@ -722,7 +722,7 @@
                                 <div class="kt-menu-link flex justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
                                         <img alt="" class="rounded-full size-9 shrink-0"
-                                            src="assets/media/avatars/300-5.png" />
+                                            src="{{ asset('assets/media/avatars/300-5.png') }}" />
                                         <div class="flex flex-col">
                                             <a class="text-sm font-semibold text-mono hover:text-primary mb-px"
                                                 href="#">
@@ -750,7 +750,7 @@
                                 <div class="kt-menu-link flex justify-between gap-2">
                                     <div class="flex items-center gap-2.5">
                                         <img alt="" class="rounded-full size-9 shrink-0"
-                                            src="assets/media/avatars/300-2.png" />
+                                            src="{{ asset('assets/media/avatars/300-2.png') }}" />
                                         <div class="flex flex-col">
                                             <a class="text-sm font-semibold text-mono hover:text-primary mb-px"
                                                 href="#">
@@ -788,7 +788,7 @@
                             <div class="kt-menu-item">
                                 <div class="kt-menu-link flex items-center">
                                     <div class="flex items-center grow gap-2.5">
-                                        <img src="assets/media/file-types/pdf.svg" />
+                                        <img src="{{ asset('assets/media/file-types/pdf.svg') }}" />
                                         <div class="flex flex-col">
                                             <span
                                                 class="text-sm font-semibold text-mono cursor-pointer hover:text-primary mb-px">
@@ -808,7 +808,7 @@
                             <div class="kt-menu-item">
                                 <div class="kt-menu-link flex items-center">
                                     <div class="flex items-center grow gap-2.5">
-                                        <img src="assets/media/file-types/doc.svg" />
+                                        <img src="{{ asset('assets/media/file-types/doc.svg') }}" />
                                         <div class="flex flex-col">
                                             <span
                                                 class="text-sm font-semibold text-mono cursor-pointer hover:text-primary mb-px">
@@ -828,7 +828,7 @@
                             <div class="kt-menu-item">
                                 <div class="kt-menu-link flex items-center">
                                     <div class="flex items-center grow gap-2.5">
-                                        <img src="assets/media/file-types/javascript.svg" />
+                                        <img src="{{ asset('assets/media/file-types/javascript.svg') }}" />
                                         <div class="flex flex-col">
                                             <span
                                                 class="text-sm font-semibold text-mono cursor-pointer hover:text-primary mb-px">
@@ -848,7 +848,7 @@
                             <div class="kt-menu-item">
                                 <div class="kt-menu-link flex items-center">
                                     <div class="flex items-center grow gap-2.5">
-                                        <img src="assets/media/file-types/ai.svg" />
+                                        <img src="{{ asset('assets/media/file-types/ai.svg') }}" />
                                         <div class="flex flex-col">
                                             <span
                                                 class="text-sm font-semibold text-mono cursor-pointer hover:text-primary mb-px">
@@ -868,7 +868,7 @@
                             <div class="kt-menu-item">
                                 <div class="kt-menu-link flex items-center">
                                     <div class="flex items-center grow gap-2.5">
-                                        <img src="assets/media/file-types/php.svg" />
+                                        <img src="{{ asset('assets/media/file-types/php.svg') }}" />
                                         <div class="flex flex-col">
                                             <span
                                                 class="text-sm font-semibold text-mono cursor-pointer hover:text-primary mb-px">
@@ -897,9 +897,9 @@
                     <div class="flex flex-col text-center py-9 gap-5">
                         <div class="flex justify-center">
                             <img alt="image" class="dark:hidden max-h-[113px]"
-                                src="assets/media/illustrations/33.svg" />
+                                src="{{ asset('assets/media/illustrations/33.svg') }}" />
                             <img alt="image" class="light:hidden max-h-[113px]"
-                                src="assets/media/illustrations/33-dark.svg" />
+                                src="{{ asset('assets/media/illustrations/33-dark.svg') }}" />
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <h3 class="text-base font-semibold text-mono text-center">
@@ -922,9 +922,9 @@
                     <div class="flex flex-col text-center py-9 gap-5">
                         <div class="flex justify-center">
                             <img alt="image" class="dark:hidden max-h-[113px]"
-                                src="assets/media/illustrations/33.svg" />
+                                src="{{ asset('assets/media/illustrations/33.svg') }}" />
                             <img alt="image" class="light:hidden max-h-[113px]"
-                                src="assets/media/illustrations/33-dark.svg" />
+                                src="{{ asset('assets/media/illustrations/33-dark.svg') }}" />
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <h3 class="text-base font-semibold text-mono text-center">
@@ -1045,7 +1045,7 @@
                     </div>
                     <div class="flex items-center flex-wrap gap-2">
                         <div class="flex items-center grow gap-2.5">
-                            <img alt="" class="rounded-full size-9 shrink-0" src="assets/media/avatars/300-11.png" />
+                            <img alt="" class="rounded-full size-9 shrink-0" src="{{ asset('assets/media/avatars/300-11.png') }}" />
                             <div class="flex flex-col">
                                 <a class="text-sm font-semibold text-mono hover:text-primary mb-px" href="#">
                                     Jacob Jones
@@ -1162,7 +1162,7 @@
                 <div class="flex flex-col px-5 gap-3">
                     <div class="flex items-center flex-wrap gap-2">
                         <div class="flex items-center grow gap-2.5">
-                            <img alt="" class="rounded-full size-9 shrink-0" src="assets/media/avatars/300-3.png" />
+                            <img alt="" class="rounded-full size-9 shrink-0" src="{{ asset('assets/media/avatars/300-3.png') }}" />
                             <div class="flex flex-col">
                                 <a class="text-sm font-semibold text-mono hover:text-primary mb-px" href="#">
                                     Tyler Hero
@@ -1210,7 +1210,7 @@
                     </div>
                     <div class="flex items-center flex-wrap gap-2">
                         <div class="flex items-center grow gap-2.5">
-                            <img alt="" class="rounded-full size-9 shrink-0" src="assets/media/avatars/300-11.png" />
+                            <img alt="" class="rounded-full size-9 shrink-0" src="{{ asset('assets/media/avatars/300-11.png') }}" />
                             <div class="flex flex-col">
                                 <a class="text-sm font-semibold text-mono hover:text-primary mb-px" href="#">
                                     Jacob Jones

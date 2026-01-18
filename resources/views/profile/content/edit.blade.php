@@ -105,7 +105,7 @@
               <!-- Previsualización -->
               @php
                 $user = auth()->user();  
-                $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'default.jpg'; 
+                $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : 'assets/media/avatars/blank.png'; 
               @endphp
               <div class="kt-image-input-preview" data-kt-image-input-preview="true" style="background-image:url('{{ $avatarUrl }}')">
               </div>
