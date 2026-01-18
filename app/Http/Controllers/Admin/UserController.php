@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 use App\Services\PasswordSecurity;
+use App\Events\UserConfigUpdated;
 
 class UserController extends Controller
 {
@@ -198,6 +199,13 @@ class UserController extends Controller
         
         // Sincronizar roles
         $user->roles()->sync($request->input('roles', []));
+
+        // --- NUEVO: AVISAR AL USUARIO EN TIEMPO REAL ---
+        // Solo disparamos si el usuario modificado NO soy yo mismo (para evitar recarga innecesaria)
+        if ($user->id !== auth()->id()) {
+            UserConfigUpdated::dispatch($user->id, 'Tus permisos o configuración han cambiado. Actualizando...');
+        }
+        // -----------------------------------------------
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado correctamente.');
     }

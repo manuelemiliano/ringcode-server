@@ -26,9 +26,26 @@
                             console.warn('🔥 Auth Listener: ¡KILL SWITCH ACTIVADO!', e);
                             window.location.href = '{{ route("administracion.index") }}';
                         })
+                        .listen('.user.updated', (e) => {
+                            console.log('🔄 Configuración actualizada:', e.message);
+
+                            // Notificación visual (Si usas KTToast)
+                            if (typeof KTToast !== 'undefined') {
+                                KTToast.show({
+                                    message: e.message,
+                                    variant: "info",
+                                });
+                            }
+
+                            // Esperamos 1.5 segundos para que lea el mensaje y recargamos
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 1500);
+                        })
                         .error((error) => {
                             console.error('❌ Auth Listener: Error de suscripción (Posible 403 Forbidden):', error);
                         });
+                        
 
                     console.log('🎧 Auth Listener: Escuchando eventos...');
 
