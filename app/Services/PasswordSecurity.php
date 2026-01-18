@@ -11,10 +11,10 @@ class PasswordSecurity
 {
     /**
      * Genera el objeto de validación de Laravel basado en la BD.
-     * 
-     * @param bool $requireConfirmation Define si se exige el campo 'password_confirmation'
+     * * @param bool $requireConfirmation Define si se exige el campo 'password_confirmation'
+     * @return array<int, string|\Illuminate\Validation\Rules\Password>
      */
-    public static function getValidationRules($requireConfirmation = true) // <--- AQUÍ FALTABA EL PARÁMETRO
+    public static function getValidationRules(bool $requireConfirmation = true): array
     {
         // 1. Obtener Longitud
         $length = (int) ConfiguracionSistema::getValor('security_password_min_length', 8);
@@ -41,8 +41,11 @@ class PasswordSecurity
 
     /**
      * Valida que la nueva contraseña no esté en el historial.
+     * * @param Usuario $user
+     * @param string $newPassword
+     * @return bool
      */
-    public static function checkHistory(Usuario $user, $newPassword)
+    public static function checkHistory(Usuario $user, string $newPassword): bool
     {
         $limit = (int) ConfiguracionSistema::getValor('security_history_limit', 0);
 
@@ -51,7 +54,8 @@ class PasswordSecurity
         $historial = $user->historialPasswords()->take($limit)->get();
 
         foreach ($historial as $record) {
-            if (Hash::check($newPassword, $record->password)) {
+            /** @var \App\Models\PasswordHistory $record */
+            if (Hash::check($newPassword, (string) $record->password)) {
                 return false; 
             }
         }
@@ -61,8 +65,11 @@ class PasswordSecurity
 
     /**
      * Guarda la contraseña actual en el historial.
+     * * @param Usuario $user
+     * @param string $currentHash
+     * @return void
      */
-    public static function storeHistory(Usuario $user, $currentHash)
+    public static function storeHistory(Usuario $user, string $currentHash): void
     {
         $user->historialPasswords()->create([
             'password' => $currentHash

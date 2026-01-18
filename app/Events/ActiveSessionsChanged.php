@@ -24,9 +24,9 @@ class ActiveSessionsChanged implements ShouldBroadcast
     /**
      * @param string $type
      * @param string $message
-     * @param string $userId
+     * @param int|null $userId
      */
-    public function __construct(string $type, string $message, $userId = null)
+    public function __construct(string $type, string $message, ?int $userId = null)
     {
         $this->type = $type;
         $this->message = $message;
