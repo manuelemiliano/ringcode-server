@@ -130,7 +130,21 @@ class TwoFactorController extends Controller
 
     public function enable(Request $request)
     {
-        $request->validate(['code' => 'required|digits:6']);
+        // 1. UNIFICAR LOS 6 INPUTS
+        $codeString = '';
+        for ($i = 0; $i < 6; $i++) {
+            $codeString .= $request->input('code_' . $i);
+        }
+
+        // 2. FUSIONAR EN EL REQUEST
+        // Creamos artificialmente el campo 'code' para que la validación lo encuentre
+        $request->merge(['code' => $codeString]);
+
+        // 3. VALIDACIÓN
+        $request->validate([
+            'code' => 'required|digits:6'
+        ]);
+        
         $user = Auth::user();
         $google2fa = new Google2FA();
 
@@ -161,7 +175,7 @@ class TwoFactorController extends Controller
     {
         // Solo mostramos si vienen en la sesión (seguridad)
         if (!session('codes')) {
-            return redirect()->route('administracion');
+            return redirect()->route('administracion.index');
         }
 
         return view('auth.2fa.recovery', ['codes' => session('codes')]);
@@ -190,8 +204,21 @@ class TwoFactorController extends Controller
 
     public function verify(Request $request)
     {
-        // Validación laxa inicial
-        $request->validate(['code' => 'required']);
+        // 1. UNIFICAR LOS INPUTS
+        // Concatenamos code_0 + code_1 ... code_5
+        $codeString = '';
+        for ($i = 0; $i < 6; $i++) {
+            $codeString .= $request->input('code_' . $i);
+        }
+
+        // 2. FUSIONAR EN EL REQUEST
+        // Creamos el campo 'code' artificialmente para que la validación funcione
+        $request->merge(['code' => $codeString]);
+
+        // 3. VALIDACIÓN ESTÁNDAR (Igual que antes)
+        $request->validate([
+            'code' => 'required|digits:6' // Ahora sí pasa esta regla
+        ]);
 
         $user = Auth::user();
         $input = $request->code;

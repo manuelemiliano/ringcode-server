@@ -256,22 +256,31 @@
 
         @if(auth()->user()->two_factor_confirmed_at)
             {{-- CASO 1: YA ESTÁ ACTIVADO --}}
-            <div class="alert bg-green-50 border border-green-200 text-green-800 p-4 rounded mb-4 flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
-                <span>Tu cuenta está protegida con 2FA.</span>
-            </div>
+
+            <div class="grid gap-5">
+              <div class="flex items-center justify-between flex-wrap border border-border rounded-xl gap-2 p-3.5">
+               <div class="flex items-center flex-wrap gap-3.5">
+                <img alt="" class="size-8 shrink-0" src="{{asset('assets/media/frame/google-authenticator-2.svg')}}"/>
+                <div class="flex flex-col">
+                 <div class="flex items-center gap-1.5">
+                  Tu cuenta esta protegida con 2FA.
+                 </div>
+                 <span class="text-sm font-medium text-secondary-foreground">
+                    <p>Has añadido una capa de seguridad a tu cuenta, ¡ahora es mas segura!.</p><br>
+                 </span>
+                </div>
+               </div>
+              </div>
+             </div>            
 
             @php
                 $mandatory = \App\Models\ConfiguracionSistema::getValor('security_2fa_required', false);
             @endphp
 
             @if(!$mandatory)
-                <form action="{{ route('2fa.disable') }}" method="POST" onsubmit="return confirm('¿Estás seguro? Esto reducirá la seguridad de tu cuenta.');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="kt-btn kt-btn-destructive">Desactivar 2FA</button>
-                </form>
-
+                <div class="mt-4 pt-4">
+                    <button onclick="window.confirmDeactivated()"  type="submit" class="kt-btn kt-btn-destructive">Desactivar 2FA</button>
+                </div>
             @else
                 <p class="text-sm text-gray-500 italic">La autenticación de dos factores es obligatoria por políticas del sistema y no puede desactivarse.</p>
             @endif
@@ -323,6 +332,7 @@
                </div>
               </div>
              </div>
+
         @endif
 
 
@@ -438,3 +448,71 @@
       </div>
      </div>
      <!-- End of Container -->
+
+    <!-- FORMULARIO OCULTO GENÉRICO PARA ELIMINAR -->
+    <form id="deactivated_form_generic" action="{{ route('2fa.disable') }}" method="POST" style="display: none;">
+        @csrf
+        @method('DELETE')
+    </form>
+
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_deactivated">
+        <div class="kt-modal-content" style="max-width: 400px !important;">
+        <div class="kt-modal-header">
+            <h3 class="kt-modal-title">Confirmar desactivación</h3>
+            <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
+                <i class="ki-filled ki-cross"></i>
+            </button>
+        </div>
+        <div class="kt-modal-body">
+            <div class="rounded-lg bg-muted w-full grow h-[200px]">
+
+
+                <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between gap-2">
+                        <svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <div class="kt-menu" data-kt-menu="true">
+                        </div>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                        <a class="text-base font-medium leading-none text-mono hover:text-primary" href="javascript:void(0)">
+                        ¿Desctivar la autenticación de dos factores (2FA)?
+                        </a>
+                        <span class="text-sm text-secondary-foreground leading-5">
+                        ¿Estas seguro de que deseas desactivar la autenticación de dos factores? Esto reducirá la seguridad de tu cuenta.
+                        </span>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+        <div class="kt-modal-footer">
+            <div></div>
+            <div class="flex gap-4">
+            <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_deactivated">
+                Cancel
+            </button>
+            <button class="kt-btn" onclick="submitDeactivated()">
+                Desactivar 2FA
+            </button>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <script>
+        window.confirmDeactivated = function(url) {
+            const deleteModal = document.getElementById('modal_deactivated');
+            if (typeof KTModal !== 'undefined') {
+                const modal = KTModal.getInstance(deleteModal);
+                modal?.show();
+            }
+        }
+        window.submitDeactivated = function() {
+            document.getElementById('deactivated_form_generic').submit();
+        }
+    </script>

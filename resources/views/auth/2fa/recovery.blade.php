@@ -1,45 +1,77 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Códigos de Recuperación</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-gray-100 h-screen flex items-center justify-center font-inter">
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+@include('layouts.backend.partials.head')
+ <body class="antialiased flex h-full text-base text-foreground bg-background">
+@include('layouts.backend.partials.thememode')
+  <!-- Page -->
+  <style>
+        .branded-bg {
+                background-image:url({{ asset('assets/media/images/2600x1600/1.png') }});
+        }
+        .dark .branded-bg {
+                background-image: url({{ asset('assets/media/images/2600x1600/1-dark.png') }});
+        }
+  </style>
+  <div class="grid lg:grid-cols-2 grow">
+   <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
+    <div class="kt-card max-w-[380px] w-full">
 
-    <div class="bg-white p-8 rounded-xl shadow-lg max-w-lg w-full text-center">
-        
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-            </svg>
-        </div>
+      
+        <div class="kt-card-content flex flex-col gap-5 p-10">     
+        <div class="flex items-center justify-center grow bg-center bg-no-repeat page-bg">
+        <div class="kt-card max-w-[380px] w-full" id="2fa_form">
 
-        <h1 class="text-2xl font-bold text-gray-900">¡2FA Activado!</h1>
-        <p class="text-sm text-gray-500 mt-2 mb-6">
-            Guarda estos códigos de recuperación en un lugar seguro. Si pierdes tu teléfono, son la única forma de acceder a tu cuenta.
-        </p>
+            <img alt="image" class="dark:hidden mb-2" src="{{ asset('assets/media/illustrations/21.svg') }}"/>
+            <img alt="image" class="light:hidden mb-2" src="{{ asset('assets/media/illustrations/21-dark.svg') }}"/>
 
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 text-left">
-                @foreach($codes as $code)
-                    <div class="font-mono text-sm text-gray-700 bg-white border px-2 py-1 rounded">
-                        {{ $code }}
-                    </div>
-                @endforeach
+            <div class="text-center mb-2">
+            <h3 class="text-lg font-medium text-mono mb-5">
+            ¡2FA Activado!
+            </h3>
+            <div class="flex flex-col">
+            <span class="text-sm text-secondary-foreground mb-1.5">
+                Guarda estos códigos de recuperación en un lugar seguro. Si pierdes tu teléfono, son la única forma de acceder a tu cuenta.
+            </span>
             </div>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5">
+            @foreach($codes as $code)
+            <code>
+            {{ $code }}
+            </code>
+            @endforeach
+            </div><br>
+
+            <div class="kt-modal-footer">
+              <div></div>
+              <div class="flex gap-4">
+                <button onclick="window.print()" class="kt-btn kt-btn-secondary">
+                    Imprimir / PDF
+                </button>
+                <a href="{{ route('administracion.index') }}" class="kt-btn">
+                    Continuar
+                </a>
+              </div>
+            </div>
+
+        </div>
+        </div>
         </div>
 
-        <div class="flex gap-3">
-            <button onclick="window.print()" class="flex-1 btn btn-light border border-gray-300 py-2 rounded-lg text-gray-700 hover:bg-gray-50">
-                Imprimir / PDF
-            </button>
-            <a href="{{ route('administracion.index') }}" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg flex items-center justify-center">
-                Continuar
-            </a>
-        </div>
+
+
     </div>
+   </div>
+   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>
+  </div>
+  <!-- End of Page -->
+  <!-- Scripts -->
+  <!-- Core JS -->
+  <script src="{{ asset('assets/js/core.bundle.js') }}"></script>
 
-</body>
+  <!-- Vendors JS -->
+  <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
+  <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <!-- End of Scripts -->
+ </body>
 </html>

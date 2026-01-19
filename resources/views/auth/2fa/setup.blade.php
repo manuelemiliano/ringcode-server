@@ -1,65 +1,158 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configurar 2FA</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-gray-100 h-screen flex items-center justify-center font-inter">
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+@include('layouts.backend.partials.head')
+ <body class="antialiased flex h-full text-base text-foreground bg-background">
+@include('layouts.backend.partials.thememode')
+  <!-- Page -->
+  <style>
+        .branded-bg {
+                background-image:url({{ asset('assets/media/images/2600x1600/1.png') }});
+        }
+        .dark .branded-bg {
+                background-image: url({{ asset('assets/media/images/2600x1600/1-dark.png') }});
+        }
+  </style>
+  <div class="grid lg:grid-cols-2 grow">
+   <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
+    <div class="kt-card max-w-[380px] w-full">
 
-    <div class="bg-white p-8 rounded-xl shadow-lg max-w-lg w-full">
+      
         
-        <div class="text-center mb-6">
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-            </div>
-            <h1 class="text-2xl font-bold text-gray-900">Configurar Autenticación de Dos Factores</h1>
-            <p class="text-sm text-gray-500 mt-2">
-                Escanea el código QR con tu aplicación de autenticación (Google Authenticator, Authy, etc.).
-            </p>
+  <div class="flex items-center justify-center grow bg-center bg-no-repeat page-bg">
+   <div class="kt-card max-w-[380px] w-full" id="2fa_form">
+    <form action="{{ route('2fa.enable') }}" class="kt-card-content flex flex-col gap-5 p-10" method="post">
+        @csrf
+     <center>{!! $qr_image !!}</center>
+     <div class="text-center mb-2">
+      <h3 class="text-lg font-medium text-mono mb-5">
+       Configurar Autenticación de Dos Factores
+      </h3>
+      <div class="flex flex-col">
+       <span class="text-sm text-secondary-foreground mb-1.5">
+        Escanea el código QR con tu aplicación de autenticación (Google Authenticator, Authy, etc.).
+       </span>
+      </div>
+     </div>
+     <div class="flex flex-wrap justify-center gap-2.5">
+        <div class="flex items-center justify-center gap-2 sm:gap-4" id="otp_container">
+            @for($i = 0; $i < 6; $i++)
+                <input type="text" 
+                        name="code_{{ $i }}" 
+                        maxlength="1" 
+                        inputmode="numeric" 
+                        class="auth-code-input kt-input focus:border-primary/50 focus:ring-4 focus:ring-primary/10 w-10 h-10 sm:w-12 sm:h-12 text-center text-lg font-bold border rounded-md shadow-sm outline-none transition-all"
+                        placeholder="" 
+                        autocomplete="off">
+            @endfor
         </div>
+        @error('code')
+            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+        @enderror
+     </div>
+     <div class="flex items-center justify-center mb-2">
+      <span class="text-2sm text-secondary-foreground me-1.5">
+       O ingresa esta clave manualmente:
+      </span>
+     </div>
+      <code>
+       {{ $secret }}
+      </code>
+     <button type="submit" class="kt-btn kt-btn-primary">
+       Verificar y Activar
+     </button>
+    </form>
 
-        <!-- QR Code -->
-        <div class="flex justify-center mb-6 p-4 border rounded bg-white">
-            {!! $qr_image !!}
-        </div>
 
-        <!-- Clave de Texto (Backup) -->
-        <div class="text-center mb-6">
-            <p class="text-xs text-gray-400 uppercase tracking-wide">O ingresa esta clave manualmente:</p>
-            <code class="bg-gray-100 text-gray-800 px-3 py-1 rounded text-sm font-mono select-all">{{ $secret }}</code>
-        </div>
-
-        <!-- Formulario de Verificación -->
-        <form action="{{ route('2fa.enable') }}" method="POST">
-            @csrf
-            
-            <div class="mb-6">
-                <label class="block text-sm font-medium text-gray-700 mb-2">Ingresa el código de 6 dígitos</label>
-                <input type="text" name="code" 
-                       class="form-input block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200 text-center text-2xl tracking-widest" 
-                       placeholder="000000" maxlength="6" inputmode="numeric" required autofocus autocomplete="one-time-code">
-                
-                @error('code')
-                    <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
-                @enderror
-            </div>
-
-            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition shadow-md">
-                Verificar y Activar
-            </button>
-        </form>
-
-        <div class="mt-6 text-center border-t pt-4">
+    @php
+        $isMandatory = filter_var(
+            \App\Models\ConfiguracionSistema::getValor('security_2fa_required', false), 
+            FILTER_VALIDATE_BOOLEAN
+        );
+        $mustLogout = $isMandatory && is_null(auth()->user()->two_factor_confirmed_at);
+    @endphp
+    <div class="mt-6 text-center" style="position: relative; top: -40px !important;">
+        @if($mustLogout)
+            {{-- CASO 1: OBLIGATORIO (No hay escape) --}}
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
-                <button type="submit" class="text-sm text-gray-500 hover:text-gray-900 underline">Cancelar y Cerrar Sesión</button>
+                <button type="submit" class="kt-btn kt-btn-outline">Cancelar y Cerrar Sesión</button>
             </form>
-        </div>
+            <p class="text-xs text-gray-400 mt-2">La autenticación de dos factores es requerida para usar este sistema.</p>
+        @else
+            {{-- CASO 2: OPCIONAL (Volver al perfil) --}}
+            <a href="{{ route('profile.edit') }}" class="kt-btn kt-btn-outline">
+                Cancelar y Volver
+            </a>
+        @endif
     </div>
 
-</body>
+   </div>
+  </div>
+
+
+
+    </div>
+   </div>
+   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>
+  </div>
+  <!-- End of Page -->
+  <!-- Scripts -->
+  <!-- Core JS -->
+  <script src="{{ asset('assets/js/core.bundle.js') }}"></script>
+
+  <!-- Vendors JS -->
+  <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
+  <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <!-- End of Scripts -->
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const inputs = document.querySelectorAll('.auth-code-input');
+        const form = inputs[0].closest('form');
+
+        inputs.forEach((input, index) => {
+            // 1. Manejo de Entrada (Escribir)
+            input.addEventListener('input', (e) => {
+                // Si escribió un número y hay siguiente input, enfocar el siguiente
+                if (e.target.value.length === 1 && index < inputs.length - 1) {
+                    inputs[index + 1].focus();
+                }
+                
+                // Si es el último y está lleno, podrías enviar el form automáticamente (opcional)
+                // if (index === inputs.length - 1 && e.target.value.length === 1) form.submit();
+            });
+
+            // 2. Manejo de Teclas Especiales (Borrar / Flechas)
+            input.addEventListener('keydown', (e) => {
+                // Backspace: Si está vacío, mover al anterior
+                if (e.key === 'Backspace' && e.target.value === '' && index > 0) {
+                    inputs[index - 1].focus();
+                }
+            });
+
+            // 3. Manejo de Pegado (Paste)
+            input.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const pasteData = e.clipboardData.getData('text').trim();
+                
+                // Verificar si son números
+                if (!/^\d+$/.test(pasteData)) return;
+
+                // Distribuir caracteres
+                const chars = pasteData.split('');
+                
+                let currentIndex = index;
+                chars.forEach(char => {
+                    if (currentIndex < inputs.length) {
+                        inputs[currentIndex].value = char;
+                        inputs[currentIndex].focus();
+                        currentIndex++;
+                    }
+                });
+            });
+        });
+    });
+</script>
+
+ </body>
 </html>
