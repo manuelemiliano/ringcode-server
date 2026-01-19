@@ -34,6 +34,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/2fa/recovery-login', [TwoFactorController::class, 'showRecoveryForm'])->name('2fa.recovery');
     Route::post('/2fa/recovery-login', [TwoFactorController::class, 'loginWithRecovery'])->name('2fa.recovery.post');
     Route::post('/2fa/regenerate', [TwoFactorController::class, 'regenerateCodes'])->name('2fa.regenerate');
+    Route::get('/2fa/reconfigure', [TwoFactorController::class, 'reconfigure'])->name('2fa.reconfigure');
     
     // Challenge (Login)
     Route::get('/2fa/verify', [TwoFactorController::class, 'showChallenge'])->name('2fa.challenge');

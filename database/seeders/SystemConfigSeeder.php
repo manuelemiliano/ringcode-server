@@ -83,6 +83,13 @@ class SystemConfigSeeder extends Seeder
                 'tipo_dato' => 'boolean',
                 'descripcion' => 'Obligar a todos los usuarios a usar Autenticación de Dos Factores (2FA).'
             ],
+            [
+                'clave' => 'security_2fa_codes_count',
+                'valor' => '10', // Default estándar
+                'categoria' => 'Seguridad y Sesiones', // O 'Políticas de 2FA'
+                'tipo_dato' => 'number',
+                'descripcion' => 'Cantidad de códigos de recuperación generados al activar 2FA (entre 3 y 20).'
+            ],
 
             // --- GRUPO: POLÍTICAS DE CONTRASEÑA ---
             [

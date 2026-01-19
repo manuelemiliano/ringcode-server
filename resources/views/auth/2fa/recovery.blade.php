@@ -22,7 +22,7 @@
         </p>
 
         <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-            <div class="grid grid-cols-2 gap-4 text-left">
+            <div class="grid grid-cols-1 sm:grid-cols-2 text-left">
                 @foreach($codes as $code)
                     <div class="font-mono text-sm text-gray-700 bg-white border px-2 py-1 rounded">
                         {{ $code }}

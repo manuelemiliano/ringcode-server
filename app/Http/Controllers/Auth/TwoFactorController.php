@@ -17,6 +17,34 @@ use Illuminate\Support\Facades\Crypt;
 class TwoFactorController extends Controller
 {
 
+    /**
+     * Permite al usuario configurar un nuevo dispositivo
+     * sobrescribiendo el anterior.
+     */
+    public function reconfigure()
+    {
+        $user = Auth::user();
+
+        // 1. Invalidamos la confirmación actual
+        // Esto pone al usuario en estado "En proceso de configuración"
+        $user->two_factor_confirmed_at = null;
+        
+        // 2. Opcional: Generamos un nuevo secreto inmediatamente
+        // O dejamos que el método showSetup() lo haga.
+        // Lo dejamos null para forzar uno nuevo en showSetup
+        $user->two_factor_secret = null; 
+        
+        $user->save();
+
+        // 3. Forzamos la bandera de sesión para que no lo saque el middleware
+        // (Asumimos que como acaba de poner su password, es seguro)
+        session(['2fa_verified' => true]);
+
+        // 4. Redirigimos al asistente de configuración (El del QR)
+        return redirect()->route('2fa.setup')
+            ->with('status', 'Se ha iniciado la configuración de un nuevo dispositivo. El anterior dejará de funcionar.');
+    }
+    
     // --- PARTE 4: RECUPERACIÓN (LOST DEVICE) ---
     public function showRecoveryForm()
     {
@@ -142,8 +170,12 @@ class TwoFactorController extends Controller
     // Helper Privado
     private function generateRecoveryCodes()
     {
+        $count = (int) \App\Models\ConfiguracionSistema::getValor('security_2fa_codes_count', 10);
+        if ($count < 3) $count = 3;
+        if ($count > 20) $count = 20;
+        
         $codes = [];
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < $count; $i++) {
             $codes[] = Str::random(10) . '-' . Str::random(10);
         }
         return $codes;

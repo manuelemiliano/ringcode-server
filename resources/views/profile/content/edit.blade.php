@@ -277,6 +277,16 @@
             @endif
 
             <div class="mt-4 pt-4 border-t" style="border-color: #e0e0e0;">
+                <h4 class="font-bold text-sm text-gray-800 mb-2">Cambio de dispositivo</h4>
+                <p class="text-xs text-gray-500 mb-3">
+                    Cambia tu dispositivo de autenticación si has perdido el acceso al actual. 
+                </p>
+                <a href="{{ route('2fa.reconfigure') }}" class="kt-btn kt-btn-primary">
+                    <i class="ki-outline ki-refresh fs-4 me-1"></i> Configurar nuevo dispositivo
+                </a>
+            </div>
+
+            <div class="mt-4 pt-4 border-t" style="border-color: #e0e0e0;">
                 <h4 class="font-bold text-sm text-gray-800 mb-2">Códigos de Recuperación</h4>
                 <p class="text-xs text-gray-500 mb-3">
                     Si te quedan pocos códigos o crees que fueron comprometidos, puedes generar nuevos. 
@@ -293,13 +303,26 @@
 
         @else
             {{-- CASO 2: NO ESTÁ ACTIVADO --}}
-            <div class="alert bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 rounded mb-4">
-                Protege tu cuenta añadiendo una capa extra de seguridad.
-            </div>
-            
-            <a href="{{ route('2fa.setup') }}" class="kt-btn kt-btn-primary">
-                Configurar 2FA
-            </a>
+
+
+            <div class="grid gap-5">
+              <div class="flex items-center justify-between flex-wrap border border-border rounded-xl gap-2 p-3.5">
+               <div class="flex items-center flex-wrap gap-3.5">
+                <img alt="" class="size-8 shrink-0" src="{{asset('assets/media/frame/google-authenticator-2.svg')}}"/>
+                <div class="flex flex-col">
+                 <div class="flex items-center gap-1.5">
+                  Autenticación de dos factores (2FA)   
+                 </div>
+                 <span class="text-sm font-medium text-secondary-foreground">
+                    <p>Protege tu cuenta añadiendo una capa extra de seguridad.</p><br>
+                    <a href="{{ route('2fa.setup') }}" class="kt-btn kt-btn-primary">
+                        Configurar 2FA
+                    </a>
+                 </span>
+                </div>
+               </div>
+              </div>
+             </div>
         @endif
 
 

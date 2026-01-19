@@ -18,22 +18,42 @@ class CheckTwoFactor
             return $next($request);
         }
 
-        // 2. Determinar si 2FA es obligatorio
-        $isGlobalMandatory = ConfiguracionSistema::getValor('security_2fa_required', false);
-        $hasEnabled2FA = !is_null($user->two_factor_confirmed_at);
+        // 2. Definir rutas de exclusión (para evitar bucles infinitos)
+        $rutas2fa = [
+            '2fa.setup', 
+            '2fa.enable', 
+            '2fa.challenge', 
+            '2fa.verify', 
+            '2fa.recovery', 
+            '2fa.recovery.post',
+            'logout'
+        ];
 
-        // CASO A: Es obligatorio pero el usuario NO lo tiene configurado
-        if ($isGlobalMandatory && !$hasEnabled2FA) {
-            return redirect()->route('2fa.setup')
-                ->with('warning', 'La seguridad del sistema requiere que actives la Autenticación de Dos Factores.');
+        if (in_array($request->route()->getName(), $rutas2fa)) {
+            return $next($request);
         }
 
-        // CASO B: El usuario tiene 2FA activado (por gusto o por obligación)
-        if ($hasEnabled2FA) {
-            // Verificamos si ya validó el código en esta sesión
-            if (!$request->session()->has('2fa_verified')) {
-                return redirect()->route('2fa.challenge');
+        // 3. Variables de Estado
+        $tiene2faConfigurado = !is_null($user->two_factor_confirmed_at);
+        $yaVerificadoEnSesion = $request->session()->get('2fa_verified', false);
+        
+        // 4. Leer Configuración Global (Aquí está la corrección)
+        $esObligatorio = ConfiguracionSistema::getValor('security_2fa_required', false);
+
+        // --- ESCENARIO A: El usuario YA tiene 2FA configurado ---
+        // (Independientemente de si es obligatorio o no, si lo activó, debe usarlo)
+        if ($tiene2faConfigurado && !$yaVerificadoEnSesion) {
+            return redirect()->route('2fa.challenge');
+        }
+
+        // --- ESCENARIO B: El usuario NO tiene 2FA configurado ---
+        if (!$tiene2faConfigurado) {
+            // Solo lo obligamos a ir a Setup SI la configuración global es TRUE
+            if ($esObligatorio) {
+                return redirect()->route('2fa.setup')
+                    ->with('warning', 'La autenticación de dos factores es obligatoria para usar el sistema.');
             }
+            // Si no es obligatorio, DEJAMOS PASAR
         }
 
         return $next($request);
