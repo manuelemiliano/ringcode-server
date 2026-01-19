@@ -8,13 +8,13 @@
 <style>
     /* Definición de la animación */
     @keyframes fadeGreenToWhite {
-        0% { background-color: #d1fae5; } /* Verde claro (Tailwind green-100) */
+        0% { background-color: #bcff7e; } /* Verde claro (Tailwind green-100) */
         100% { background-color: transparent; }
     }
 
     /* Clase que aplicaremos */
     .row-highlight {
-        animation: fadeGreenToWhite 3s ease-out forwards;
+        animation: fadeGreenToWhite 4s ease-out forwards;
     }
 </style>
 @endpush

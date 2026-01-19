@@ -8,11 +8,11 @@
   <div class="flex items-center justify-center grow h-full">
    <div class="flex flex-col items-center">
     <div class="mb-16">
-     <img alt="image" class="dark:hidden max-h-[160px]" src="{{ asset('assets/media/illustrations/21.svg') }}"/>
-     <img alt="image" class="light:hidden max-h-[160px]" src="{{ asset('assets/media/illustrations/21-dark.svg') }}"/>
+     <img alt="image" class="dark:hidden" style="width: 300px;" src="{{ asset('assets/media/illustrations/manuti.png') }}"/>
+     <img alt="image" class="light:hidden" style="width: 300px;" src="{{ asset('assets/media/illustrations/manuti.png') }}"/>
     </div>
-    <h3 class="text-2xl font-semibold text-mono text-center mb-2">
-     {{ $config['system_app_name'] ?? config('app.name') }} página pública
+    <h3 class="vibes-regular text-2xl font-semibold text-mono text-center mb-2" style="font-size:3em;">
+     {{ $config['system_app_name'] ?? config('app.name') }}
     </h3>
     <br/><br/>
     <a class="kt-btn kt-btn-primary flex justify-center" href="{{ route(name: 'login') }}">

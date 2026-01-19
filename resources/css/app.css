@@ -28,3 +28,8 @@
 .kt-custom-override {
     /* Careful overrides */
 }
+.vibes-regular {
+    font-family: "Vibes", system-ui;
+    font-weight: 400;
+    font-style: normal;
+}

@@ -36,7 +36,10 @@
     <link href="{{ asset('assets/media/app/favicon.ico') }}" rel="shortcut icon"/>
 
     {{-- FUENTES --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Vibes&display=swap" rel="stylesheet">
 
     {{-- VITE (Reverb/Sockets) - CARGAR ANTES DE ESTILOS DEL TEMA --}}
     {{-- Esto evita que el reset de Tailwind rompa los estilos de Metronic --}}
