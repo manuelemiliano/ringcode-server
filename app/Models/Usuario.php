@@ -40,7 +40,8 @@ class Usuario extends Authenticatable
     protected $fillable = [
         'usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
         'correo', 'password', 'cat_status', 'password_changed_at',
-        'must_change_password',
+        'must_change_password','two_factor_secret','two_factor_confirmed_at',
+        'two_factor_recovery_codes',
     ];
 
     protected $casts = [
@@ -48,10 +49,14 @@ class Usuario extends Authenticatable
         'password_changed_at' => 'datetime',
         'password' => 'hashed',
         'must_change_password' => 'boolean',
+        'two_factor_secret' => 'encrypted',
+        'two_factor_recovery_codes' => 'encrypted:array',
+        'two_factor_confirmed_at' => 'datetime',
     ];
 
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token', 'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /** @return HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */

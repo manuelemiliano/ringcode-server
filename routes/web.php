@@ -11,8 +11,10 @@ use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SystemConfigController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AdministracionController;
-use App\Http\Controllers\Auth\ExpiredPasswordController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Auth\ExpiredPasswordController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\LegalAcceptanceController;
 use App\Http\Controllers\ProfileController;
@@ -20,10 +22,26 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ResetPasswordController;
 use App\Http\Controllers\System\LockScreenController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Auth\ForcePasswordChangeController;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
+
+    // 2FA Setup y Gestión
+    // Setup (Perfil)
+    Route::get('/2fa/setup', [TwoFactorController::class, 'showSetup'])->name('2fa.setup');
+    Route::post('/2fa/enable', [TwoFactorController::class, 'enable'])->name('2fa.enable');
+    Route::get('/2fa/recovery-codes', [TwoFactorController::class, 'showCodes'])->name('2fa.show_codes');
+    Route::get('/2fa/recovery-login', [TwoFactorController::class, 'showRecoveryForm'])->name('2fa.recovery');
+    Route::post('/2fa/recovery-login', [TwoFactorController::class, 'loginWithRecovery'])->name('2fa.recovery.post');
+    Route::post('/2fa/regenerate', [TwoFactorController::class, 'regenerateCodes'])->name('2fa.regenerate');
+    
+    // Challenge (Login)
+    Route::get('/2fa/verify', [TwoFactorController::class, 'showChallenge'])->name('2fa.challenge');
+    Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])->name('2fa.verify');
+    
+    // Disable (Perfil)
+    Route::delete('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
+
     // Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
     Route::get('/password/expired', [ExpiredPasswordController::class, 'show'])->name('password.expired');
     Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
@@ -88,7 +106,7 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
 });
 
 // Rutas Protegidas (Administración)
-Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock'])->group(function () {
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
 
     Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:legal.view')->name('index');
@@ -238,6 +256,10 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
         Route::delete('/{user}', 'destroy')
             ->middleware('can:users.delete') // Dispara Log "users.delete"
             ->name('destroy');
+        // 2FA RESET
+         Route::post('/{user}/reset-2fa', 'reset2FA')
+            ->middleware('can:users.edit') // Protegido por el mismo permiso de editar
+            ->name('reset2fa'); // El nombre completo será 'admin.users.reset2fa'
     });
 
     // Registro de accesos

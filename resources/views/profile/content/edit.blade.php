@@ -197,6 +197,7 @@
          </div>
          </form>
         </div>
+
         <div class="kt-card"> <!-- Contraseña -->
          <div class="kt-card-header" id="auth_password">
           <h3 class="kt-card-title">
@@ -242,6 +243,70 @@
          </div>
         </form>
         </div>
+
+        <div class="kt-card"> <!-- 2fa -->
+         <div class="kt-card-header" id="auth_password">
+          <h3 class="kt-card-title">
+           Autenticación de Dos Factores (2FA)
+          </h3>
+         </div>
+
+         <div class="kt-card-content grid gap-5">
+
+
+        @if(auth()->user()->two_factor_confirmed_at)
+            {{-- CASO 1: YA ESTÁ ACTIVADO --}}
+            <div class="alert bg-green-50 border border-green-200 text-green-800 p-4 rounded mb-4 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
+                <span>Tu cuenta está protegida con 2FA.</span>
+            </div>
+
+            @php
+                $mandatory = \App\Models\ConfiguracionSistema::getValor('security_2fa_required', false);
+            @endphp
+
+            @if(!$mandatory)
+                <form action="{{ route('2fa.disable') }}" method="POST" onsubmit="return confirm('¿Estás seguro? Esto reducirá la seguridad de tu cuenta.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="kt-btn kt-btn-destructive">Desactivar 2FA</button>
+                </form>
+
+            @else
+                <p class="text-sm text-gray-500 italic">La autenticación de dos factores es obligatoria por políticas del sistema y no puede desactivarse.</p>
+            @endif
+
+            <div class="mt-4 pt-4 border-t" style="border-color: #e0e0e0;">
+                <h4 class="font-bold text-sm text-gray-800 mb-2">Códigos de Recuperación</h4>
+                <p class="text-xs text-gray-500 mb-3">
+                    Si te quedan pocos códigos o crees que fueron comprometidos, puedes generar nuevos. 
+                    <span class="text-red-500">Esto invalidará los códigos anteriores.</span>
+                </p>
+
+                <form action="{{ route('2fa.regenerate') }}" method="POST" onsubmit="return confirm('¿Generar nuevos códigos? Los anteriores dejarán de funcionar.');">
+                    @csrf
+                    <button type="submit" class="kt-btn kt-btn-mono">
+                        <i class="ki-outline ki-refresh fs-4 me-1"></i> Regenerar Códigos
+                    </button>
+                </form>
+            </div>
+
+        @else
+            {{-- CASO 2: NO ESTÁ ACTIVADO --}}
+            <div class="alert bg-yellow-50 border border-yellow-200 text-yellow-800 p-4 rounded mb-4">
+                Protege tu cuenta añadiendo una capa extra de seguridad.
+            </div>
+            
+            <a href="{{ route('2fa.setup') }}" class="kt-btn kt-btn-primary">
+                Configurar 2FA
+            </a>
+        @endif
+
+
+          <div class="flex justify-end pt-2.5"></div>
+         </div>
+        </div>
+
         <div class="kt-card"> <!-- Otros datos -->
          <div class="kt-card-header" id="advanced_settings_other">
           <h3 class="kt-card-title">

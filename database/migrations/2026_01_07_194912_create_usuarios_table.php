@@ -29,6 +29,12 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             // password: varchar(255)
             $table->string('password');
+            //2fa
+            $table->text('two_factor_secret')->nullable();
+            //2fa
+            $table->timestamp('two_factor_confirmed_at')->nullable();
+            //2fa
+            $table->text('two_factor_recovery_codes')->nullable();
             // Obliga a un usuario a cambiar su contraseña
             $table->boolean('must_change_password')->default(false);
             // remember token

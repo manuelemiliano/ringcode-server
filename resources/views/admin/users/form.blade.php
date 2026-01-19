@@ -198,6 +198,65 @@
             </div>
         </div>
     </form>
+    <div style="height: 30px;"></div>
+
+
+
+
+
+
+
+
+
+
+@if($user->exists)
+ @if($user->two_factor_confirmed_at)
+
+        <div class="kt-container-fixed">
+            <div class="grid gap-5 lg:gap-7.5">
+                <div class="kt-card">
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Zona de Peligro 2FA
+                        </h3>
+                    </div>
+                    <div class="kt-card-content grid gap-5 py-5 lg:py-7.5">
+                        <div class="flex flex-wrap md:flex-nowrap items-center gap-6 md:gap-10">
+                            <div class="flex flex-col gap-3">
+                                <h2 class="text-xl font-semibold text-mono">
+                                Eliminar 2FA del Usuario
+                                </h2>
+                                <p class="text-sm text-secondary-foreground leading-5.5">
+                                Si el usuario perdió su dispositivo, puedes resetear su 2FA para que pueda configurarlo de nuevo.
+                                </p>
+                            </div>
+
+                            {{-- Como estamos DENTRO del @if($user->exists), aquí $user->id SÍ tiene valor --}}
+                            <form action="{{ route('admin.users.reset2fa', $user->id) }}" method="POST" onsubmit="return confirm('¿Resetear 2FA de este usuario?');">
+                                @csrf
+                                <button type="submit" class="kt-btn kt-btn-destructive">
+                                    Resetear 2FA del Usuario
+                                </button>
+                            </form>             
+                        </div>
+                    </div>
+                </div>         
+            </div>
+        </div>
+
+ @endif
+@endif
+
+
+
+
+
+
+
+
+
+
+
     <!-- End of Container -->
     <!-- Script para "Seleccionar todo" por módulo -->
 <script>

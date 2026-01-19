@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.force' => \App\Http\Middleware\CheckForcedPasswordChange::class,
             'password.expired' => \App\Http\Middleware\CheckPasswordExpiration::class,
             'legal.check' => \App\Http\Middleware\CheckPendingDocuments::class,
+            '2fa.check' => \App\Http\Middleware\CheckTwoFactor::class
         ]);
 
         // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)

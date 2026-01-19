@@ -14,6 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 use App\Services\PasswordSecurity;
 use App\Events\UserConfigUpdated;
+use App\Events\UserSessionTerminated;
+use App\Events\ActiveSessionsChanged;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -208,6 +211,31 @@ class UserController extends Controller
         // -----------------------------------------------
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado correctamente.');
+    }
+
+    /**
+     * @param Usuario $user
+     * @return RedirectResponse
+     */
+    public function reset2FA(Usuario $user): RedirectResponse
+    {
+        $user->update([
+            'two_factor_secret' => null,
+            'two_factor_confirmed_at' => null,
+            'two_factor_recovery_codes' => null
+        ]);
+    
+        // 2. Cerrar sesiones en Base de Datos (SQL)
+        DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
+
+        // 3. KILL SWITCH (WebSockets - Reverb)
+        // Esto sacará al usuario inmediatamente de cualquier navegador
+        UserSessionTerminated::dispatch($user->id);
+
+        // 4. Avisar al Dashboard de Sesiones (Opcional, para mantener consistencia)
+        ActiveSessionsChanged::dispatch('kill', "2FA Reseteado: {$user->usuario} (Expulsado)");
+    
+        return back()->with('success', 'Autenticación 2FA reseteada para este usuario.');
     }
 
     /**

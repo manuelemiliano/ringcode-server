@@ -76,6 +76,13 @@ class SystemConfigSeeder extends Seeder
                 'tipo_dato' => 'number',
                 'descripcion' => 'Segundos de advertencia previa al bloqueo.',
             ],
+            [
+                'clave' => 'security_2fa_required',
+                'valor' => 'false',
+                'categoria' => 'Seguridad y Sesiones',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Obligar a todos los usuarios a usar Autenticación de Dos Factores (2FA).'
+            ],
 
             // --- GRUPO: POLÍTICAS DE CONTRASEÑA ---
             [
