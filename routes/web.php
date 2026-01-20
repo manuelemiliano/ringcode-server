@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Profile\DataExportController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Profile\ApiTokenController;
+use App\Http\Controllers\Api\WebhookController;
+use App\Http\Middleware\Api\VerifyWebhookSignature;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
@@ -334,6 +336,18 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::delete('/perfil/api-tokens/{id}', [ApiTokenController::class, 'destroy'])
         ->middleware('can:api.tokens.manage')
         ->name('profile.api_tokens.destroy');
+});
+
+Route::prefix('v1')->group(function () {
+    
+    // Endpoint para recibir notificaciones externas
+    Route::post('/webhooks/receiver', [WebhookController::class, 'handle'])
+        ->middleware([
+            VerifyWebhookSignature::class, // 1. Verificar firma HMCA
+            'auditar:webhook_received'     // 2. Guardar payload crudo en Mongo
+        ])
+        ->name('api.webhooks.receiver');
+
 });
 
 Route::fallback(function () {
