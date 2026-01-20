@@ -1,53 +1,83 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso de Recuperación</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="bg-gray-100 h-screen flex items-center justify-center font-inter">
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+@include('layouts.backend.partials.head')
+ <body class="antialiased flex h-full text-base text-foreground bg-background">
+@include('layouts.backend.partials.thememode')
+  <!-- Page -->
+  <style>
+        .branded-bg {
+                background-image:url({{ asset('assets/media/images/2600x1600/1.png') }});
+        }
+        .dark .branded-bg {
+                background-image: url({{ asset('assets/media/images/2600x1600/1-dark.png') }});
+        }
+  </style>
+  <div class="grid lg:grid-cols-2 grow">
+   <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
+    <div class="kt-card max-w-[380px] w-full">
 
-    <div class="bg-white p-8 rounded-xl shadow-lg max-w-md w-full">
+      
         
-        <div class="text-center mb-6">
-            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-50 mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-            </div>
-            <h1 class="text-2xl font-bold text-gray-900">Modo de Recuperación</h1>
-            <p class="text-sm text-gray-500 mt-2">
-                Ingresa uno de tus códigos de emergencia. <br>
-                <span class="text-xs text-red-500 font-bold">Nota: El código dejará de ser válido después de usarlo.</span>
-            </p>
-        </div>
-
-        <form action="{{ route('2fa.recovery.post') }}" method="POST">
-            @csrf
-            
-            <div class="mb-6">
-                <label class="block text-sm font-medium text-gray-700 mb-1">Código de Recuperación</label>
-                <input type="text" name="recovery_code" 
-                       class="form-input block w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring focus:ring-red-200 text-center font-mono text-lg" 
+  <div class="flex items-center justify-center grow bg-center bg-no-repeat page-bg">
+   <div class="kt-card max-w-[380px] w-full" id="2fa_form">
+    <form action="{{ route('2fa.recovery.post') }}" class="kt-card-content flex flex-col gap-5 p-10" method="post">
+        @csrf
+     <img alt="image" style="width: 150px; display: block; margin: 0 auto; opacity: 0.4;" class="mb-2" src="{{ asset('assets/media/frame/codigo.svg') }}"/>
+     <div class="text-center mb-2">
+      <h3 class="text-lg font-medium text-mono mb-5">
+       Modo de Recuperación
+      </h3>
+      <div class="flex flex-col">
+       <span class="text-sm text-secondary-foreground mb-1.5">
+        Ingresa un código de emergencia para verificar tu identidad.
+       </span>
+      </div>
+     </div>
+     <div class="flex flex-wrap justify-center gap-2.5">
+        <div class="flex items-center justify-center gap-2 sm:gap-4" id="otp_container">
+            <input type="text" name="recovery_code" 
+                       class="auth-code-input kt-input focus:border-primary/50 focus:ring-4 focus:ring-primary/10 text-lg font-bold border rounded-md shadow-sm outline-none transition-all"
                        placeholder="xxxxx-xxxxx" required autofocus>
-                
+        </div>
                 @error('recovery_code')
                     <p class="text-red-500 text-xs mt-2 text-center">{{ $message }}</p>
                 @enderror
-            </div>
+     </div>
+     <div class="flex items-center justify-center mb-2">
+      <span class="text-2sm text-secondary-foreground me-1.5">
+       Si cuentas con tu dispositivo puedes usar un: <a href="{{ route('2fa.verify') }}" class="kt-link kt-link-underlined kt-link-dashed">código generado</a>
+      </span>
+     </div>
+     <button type="submit" class="kt-btn kt-btn-primary">
+       Verificar
+     </button>
+    </form>
 
-            <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg transition shadow-md mb-4">
-                Desbloquear Cuenta
-            </button>
+
+    <div class="mt-6 text-center" style="position: relative; top: -40px !important;">
+        <form action="{{ route('logout') }}" method="POST">
+            @csrf
+            <button type="submit" class="kt-btn kt-btn-outline">Cerrar Sesión</button>
         </form>
-
-        <div class="text-center border-t pt-4">
-             <a href="{{ route('2fa.challenge') }}" class="text-sm text-blue-600 hover:underline">
-                Volver a autenticación normal (TOTP)
-            </a>
-        </div>
     </div>
 
-</body>
+   </div>
+  </div>
+
+
+
+    </div>
+   </div>
+   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>
+  </div>
+  <!-- End of Page -->
+  <!-- Scripts -->
+  <!-- Core JS -->
+  <script src="{{ asset('assets/js/core.bundle.js') }}"></script>
+
+  <!-- Vendors JS -->
+  <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
+  <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <!-- End of Scripts -->
+ </body>
 </html>
