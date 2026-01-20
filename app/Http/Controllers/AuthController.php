@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use App\Events\UserSessionTerminated;
 
 class AuthController extends Controller
 {
@@ -98,6 +99,13 @@ class AuthController extends Controller
                 } catch (\Exception $e) {
                     // Ignorado por diseño
                 }
+                    // C. WEBSOCKET KILL SWITCH (NUEVO)
+                    // Esto envía la señal "Recárgate" a todos los dispositivos del usuario.
+                    // El dispositivo viejo se recargará, el middleware verá open=0 y lo sacará.
+                    // El dispositivo nuevo (este que está entrando) aún no tiene el listener cargado o
+                    // si lo tuviera, al recargar vería open=1 y seguiría dentro.
+                    UserSessionTerminated::dispatch($user->id);
+
                 $huboSesionCerrada = true;
             }
 
