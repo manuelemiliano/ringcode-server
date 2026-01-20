@@ -37,8 +37,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/2fa/reconfigure', [TwoFactorController::class, 'reconfigure'])->name('2fa.reconfigure');
     Route::get('/2fa/verify', [TwoFactorController::class, 'showChallenge'])->name('2fa.challenge');
     Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])->name('2fa.verify');
-    
-    // Disable (Perfil)
     Route::delete('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
 
     // Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)

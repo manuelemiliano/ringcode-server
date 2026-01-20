@@ -48,7 +48,7 @@ class TwoFactorController extends Controller
     // --- PARTE 4: RECUPERACIÓN (LOST DEVICE) ---
     public function showRecoveryForm()
     {
-        return view('auth.2fa.recovery-login');
+        return view('auth.2fa.recovery-login', ['pageTitle' => 'Ingreso con Código de Recuperación']);
     }
 
     public function loginWithRecovery(Request $request)
@@ -124,7 +124,8 @@ class TwoFactorController extends Controller
 
         return view('auth.2fa.setup', [
             'qr_image' => $qrImage,
-            'secret' => $user->two_factor_secret
+            'secret' => $user->two_factor_secret,
+            'pageTitle' => 'Configuración 2FA'
         ]);
     }
 
@@ -177,8 +178,7 @@ class TwoFactorController extends Controller
         if (!session('codes')) {
             return redirect()->route('administracion.index');
         }
-
-        return view('auth.2fa.recovery', ['codes' => session('codes')]);
+        return view('auth.2fa.recovery', ['codes' => session('codes'), 'pageTitle' => 'Usuarios']);
     }
 
     // Helper Privado
@@ -199,7 +199,7 @@ class TwoFactorController extends Controller
 
     public function showChallenge()
     {
-        return view('auth.2fa.challenge');
+        return view('auth.2fa.challenge', ['pageTitle' => 'Verificación de Doble Factor']);
     }
 
     public function verify(Request $request)
