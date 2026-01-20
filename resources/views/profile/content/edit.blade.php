@@ -77,6 +77,15 @@
              Privacidad y portabilidad
             </a>
            </div>
+           @can('api.tokens.manage')
+           <div class="flex flex-col">
+            <a class="flex items-center rounded-lg pl-2.5 pr-2.5 py-2.5 gap-3.5 border border-transparent text-sm text-foreground hover:text-primary hover:font-medium kt-scrollspy-active:bg-secondary-active kt-scrollspy-active:text-primary kt-scrollspy-active:font-medium hover:rounded-lg" data-kt-scrollspy-anchor="true" href="#api_keys">
+             <span class="flex w-1.5 relative before:absolute before:top-0 before:size-1.5 before:rounded-full before:-translate-x-2/4 before:-translate-y-2/4 kt-scrollspy-active:before:bg-primary">
+             </span>
+             Llaves de Acceso (API Keys)
+            </a>
+           </div>
+           @endcan
           </div>
          </div>
         </div>
@@ -486,6 +495,109 @@
           </div>
          </div>
         </div>
+
+        @can('api.tokens.manage')
+        <div class="kt-card"> <!-- Llaves de Acceso (API Keys) -->
+         <div class="kt-card-header" id="api_keys">
+          <h3 class="kt-card-title">
+           Llaves de Acceso (API Keys)
+          </h3>
+         </div>
+         <div class="kt-card-content grid gap-5 lg:py-7.5">
+            <div class="grid gap-5">
+              <div class="flex items-center justify-between flex-wrap border border-border rounded-xl gap-2 p-3.5">
+               <div class="flex items-center flex-wrap gap-3.5">
+                <img alt="" style="width: 64px;" class="shrink-0" src="{{asset('assets/media/frame/api.svg')}}"/>
+                <div class="flex flex-col">
+                 <div class="flex items-center gap-1.5">
+                    Descargar mis llaves de acceso (API Keys)
+                 </div>
+                 <span class="text-sm font-medium text-secondary-foreground">
+                    <p>Estas llaves permiten conectar sistemas externos (REST y SOAP) a tu cuenta. 
+                Si sospechas que una llave ha sido comprometida, elimínala inmediatamente.</p><br>
+                 </span>
+                </div>
+               </div>
+              </div>
+             </div>   
+
+
+            <!-- 1. ALERTA DE NUEVO TOKEN (Solo se muestra una vez) -->
+            @if (session('flash_token'))
+
+             <div class="grid gap-5">
+              <div class="flex items-center justify-between flex-wrap border border-border rounded-xl gap-2 p-3.5">
+               <div class="flex items-center flex-wrap gap-3.5">
+                <img alt="" class="shrink-0" style="width: 100px;" src="{{asset('assets/media/frame/acces-token.svg')}}"/>
+                <div class="flex flex-col">
+                 <div class="flex items-center gap-1.5">
+                  Token Generado Exitosamente
+                 </div>
+                 <span class="text-sm font-medium text-secondary-foreground">
+                    <p>Copia este token ahora. Por seguridad no se volverá a mostrar.</p><br>
+                 </span>
+                    <div class="flex items-center gap-2">
+                        <code style="background-color: #f3f4f6; padding: 8px 12px; border-radius: 4px; font-size: 14px; color: #111827;">
+                            {{ session('flash_token') }}
+                        </code>
+                    </div>
+                </div>
+               </div>
+              </div>
+             </div>  
+
+
+            @endif
+
+            <!-- 2. FORMULARIO CREAR -->
+            <form action="{{ route('profile.api_tokens.store') }}" method="POST" class="flex gap-3 items-end">
+                @csrf
+                <div class="flex-grow">
+                    <label class="form-label required">Nombre del Token (Ej: App Móvil, ERP)</label>
+                    <input type="text" name="token_name" class="kt-input" required placeholder="Identificador del dispositivo o sistema">
+                </div>
+                <button type="submit" class="kt-btn btn-primary">Generar Nueva Llave</button>
+            </form>
+
+
+            <!-- 3. LISTADO DE TOKENS ACTIVOS -->
+            @if($user->tokens->count() > 0)
+                <div style="border-color: #e5e7eb;" class="border rounded-lg overflow-hidden mt-4">
+                    <table class="table w-full align-middle">
+                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase font-bold">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Nombre</th>
+                                <th class="px-4 py-3 text-left">Último Uso</th>
+                                <th class="px-4 py-3 text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach($user->tokens as $token)
+                                <tr style="border-color: #e5e7eb;" class="hover:bg-gray-50">
+                                    <td class="px-4 py-3 text-sm text-gray-500">{{ $token->name }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-500">
+                                        {{ $token->last_used_at ? $token->last_used_at->diffForHumans() : 'Nunca' }}
+                                    </td>
+                                    <td class="px-4 py-3 text-end">
+                                        <form action="{{ route('profile.api_tokens.destroy', $token->id) }}" method="POST" onsubmit="return confirm('¿Revocar este token? El sistema conectado dejará de funcionar.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-icon btn-sm btn-light-danger" title="Revocar">
+                                                <i class="ki-outline ki-trash fs-3"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+
+         </div>
+        </div>
+        @endcan
 
        </div>
        <!-- Fin Contenido -->

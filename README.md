@@ -431,6 +431,12 @@ Si te dice que el paquete no existe, asegúrate de tener el repositorio de Ondre
 sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
 ```
 
+
+## 22. Instalar extension SOAP
+
+```bash
+sudo apt-get install php8.4-soap
+```
 ---
 
 > 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.

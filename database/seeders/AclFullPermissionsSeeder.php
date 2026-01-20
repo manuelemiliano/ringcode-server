@@ -104,6 +104,7 @@ class AclFullPermissionsSeeder extends Seeder
             'audit.view' => ['name' => 'Ver Bitácora de Accesos', 'module' => 'Auditoría'],
             'audit.search' => ['name' => 'Búsqueda avanzada en Auditoría', 'module' => 'Auditoría'],
             'audit.export' => ['name' => 'Exportar Logs', 'module' => 'Auditoría'],
+            'api.tokens.manage' => ['name' => 'Gestionar API Keys', 'module' => 'Seguridad'],
         ];
 
         foreach ($securityPermissions as $slug => $data) {

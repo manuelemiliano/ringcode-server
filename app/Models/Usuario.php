@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use App\Models\ConfiguracionSistema;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property int $id
@@ -35,7 +36,7 @@ use App\Models\ConfiguracionSistema;
 class Usuario extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UsuarioFactory> */
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     protected $table = 'usuarios';
 

@@ -24,6 +24,7 @@ use App\Http\Controllers\System\LockScreenController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Profile\DataExportController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
+use App\Http\Controllers\Profile\ApiTokenController;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
@@ -325,7 +326,14 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     // 2. Descarga (Ruta firmada, no requiere password.confirm de nuevo, pero sí auth)
     Route::get('/perfil/descargar/{filename}', [DataExportController::class, 'downloadFile'])
         ->name('profile.export_download')
-        ->middleware('signed'); // Vital: Middleware de firmas
+        ->middleware('signed');
+    // Gestión de API Keys
+    Route::post('/perfil/api-tokens', [ApiTokenController::class, 'store'])
+        ->middleware('can:api.tokens.manage')
+        ->name('profile.api_tokens.store');
+    Route::delete('/perfil/api-tokens/{id}', [ApiTokenController::class, 'destroy'])
+        ->middleware('can:api.tokens.manage')
+        ->name('profile.api_tokens.destroy');
 });
 
 Route::fallback(function () {
