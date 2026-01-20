@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
+use App\Models\ConfiguracionSistema;
 
 /**
  * @property int $id
@@ -58,6 +60,22 @@ class Usuario extends Authenticatable
         'password', 'remember_token', 'two_factor_secret',
         'two_factor_recovery_codes',
     ];
+
+    // 2. NUEVO: MÉTODO DINÁMICO DE CASTS
+    public function getCasts(): array
+    {
+        // Obtenemos los casts base
+        $casts = parent::getCasts();
+
+        // Si la seguridad PII está activada en el .env, agregamos el cifrado
+        if (config('app.encrypt_pii')) {
+            $casts['celular'] = 'encrypted';
+            $casts['direccion'] = 'encrypted';
+            // Agrega aquí cualquier otro campo sensible
+        }
+
+        return $casts;
+    }
 
     /** @return HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */
     public function aceptaciones(): HasMany
@@ -124,37 +142,88 @@ class Usuario extends Authenticatable
         return $this->roles->contains('name', $roleName);
     }
 
-    public function getConfig(string $clave, mixed $default = null): mixed
+
+    /**
+     * Helper Privado: Determina si una clave debe ser cifrada.
+     */
+    private function isEncryptedKey($key)
+    {
+        // CORRECCIÓN:
+        // Como ConfiguracionSistema::getValor ya devuelve un array (gracias a tu última actualización),
+        // no necesitamos json_decode aquí. Lo usamos directo.
+        
+        $encryptedKeys = ConfiguracionSistema::getValor('security_pii_fields', []);
+
+        // Aseguramos que sea array por si acaso regresa null
+        if (!is_array($encryptedKeys)) {
+            $encryptedKeys = [];
+        }
+
+        return in_array($key, $encryptedKeys);
+    }
+    /**
+     * Recupera una configuración (Desencriptando si es necesario)
+     */
+    public function getConfig($clave, $default = null)
     {
         $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
-        $config = $this->configuraciones()
-            ->where('clave', $clave)
-            ->where('cat_status', $idActivo)
-            ->first();
 
-        return $config ? $config->valor : $default;
+        $config = $this->configuraciones()
+                       ->where('clave', $clave)
+                       ->where('cat_status', $idActivo)
+                       ->first();
+
+        if (!$config) return $default;
+
+        // Lógica de Desencriptación
+        if ($this->isEncryptedKey($clave)) {
+            try {
+                return Crypt::decryptString($config->valor);
+            } catch (\Exception $e) {
+                return $default; // O retornar string vacío si falla
+            }
+        }
+
+        return $config->valor;
     }
 
-    public function setConfig(string $clave, mixed $valor): void
+    /**
+     * Guarda una configuración (Encriptando si es necesario)
+     */
+    public function setConfig($clave, $valor)
     {
         $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
         $idHistorico = \App\Models\Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
 
-        $actual = $this->configuraciones()
-            ->where('clave', $clave)
-            ->where('cat_status', $idActivo)
-            ->first();
-
-        if ($actual) {
-            if ($actual->valor == $valor) return;
-            $actual->cat_status = $idHistorico;
-            $actual->save();
+        // Lógica de Encriptación
+        $valorFinal = $valor;
+        if ($this->isEncryptedKey($clave) && !empty($valor)) {
+            $valorFinal = Crypt::encryptString($valor);
         }
 
+        // 1. Buscar activo
+        $actual = $this->configuraciones()
+                       ->where('clave', $clave)
+                       ->where('cat_status', $idActivo)
+                       ->first();
+
+        // 2. Versionado
+        if ($actual) {
+            // Comparar (Si es encriptado, siempre será diferente, así que generará historial siempre. 
+            // Es el costo de la seguridad, o podríamos desencriptar para comparar, pero es más lento).
+            if ($actual->valor !== $valorFinal) {
+                $actual->cat_status = $idHistorico;
+                $actual->save();
+            } else {
+                return; // Sin cambios
+            }
+        }
+
+        // 3. Crear Nuevo
         $this->configuraciones()->create([
             'clave' => $clave,
-            'valor' => $valor,
-            'cat_status' => $idActivo,
+            'valor' => $valorFinal, // Guardamos el hash o el texto plano
+            'cat_status' => $idActivo
         ]);
     }
 }

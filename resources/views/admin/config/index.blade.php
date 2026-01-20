@@ -80,7 +80,16 @@
                             @elseif($config->tipo_dato === 'number')
                                 <input type="number" name="{{ $config->clave }}" class="kt-input"  id="{{ $config->clave }}" value="{{ $config->valor }}"/>
 
-                            {{-- CASO 3: TEXTO (Default) --}}
+                            {{-- CASO 3: ARRAY --}}
+                            @elseif($config->tipo_dato === 'array')
+
+                                        <input type="text" name="{{ $config->clave }}" id="{{ $config->clave }}" 
+                                               class="kt-input"
+                                               {{-- Convertimos Array JSON -> Texto separado por comas --}}
+                                               value="{{ implode(', ', json_decode($config->valor, true) ?? []) }}"
+                                               placeholder="valor1, valor2, valor3"/>
+
+                            {{-- CASO 4: TEXTO (Default) --}}
                             @else
                                 <input type="text" name="{{ $config->clave }}" id="{{ $config->clave }}" 
                                        class="kt-input" 

@@ -150,6 +150,14 @@ class SystemConfigSeeder extends Seeder
                 'tipo_dato' => 'boolean',
                 'descripcion' => 'Pone el sitio en modo mantenimiento (Error 503).',
             ],
+            // --- GRUPO: PROTECCIÓN DE DATOS SENSIBLES ---
+            [
+                'clave' => 'security_pii_fields',
+                'valor' => json_encode(['celular', 'correo_alternativo', 'fecha_nacimiento']),
+                'categoria' => 'Cumplimiento Normativo', // O Seguridad
+                'tipo_dato' => 'array', // Un nuevo tipo para nuestro renderizador
+                'descripcion' => 'Lista de campos del perfil que serán cifrados en la base de datos.'
+            ],
         ];
 
         foreach ($settings as $s) {

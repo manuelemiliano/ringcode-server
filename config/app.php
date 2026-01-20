@@ -123,4 +123,11 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Protección de Datos Personales (PII)
+    |--------------------------------------------------------------------------
+    */
+    'encrypt_pii' => env('APP_ENCRYPT_PII', false),
+
 ];

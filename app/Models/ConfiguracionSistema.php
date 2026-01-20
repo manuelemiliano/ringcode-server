@@ -28,24 +28,22 @@ class ConfiguracionSistema extends Model
      * @param mixed $default
      * @return mixed
      */
-    public static function getValor(string $clave, $default = null): mixed
+    public static function getValor($clave, $default = null)
     {
-        return Cache::remember("sys_config_{$clave}", 3600, function () use ($clave, $default) {
-            /** @var self|null $config */
+        return Cache::remember("sys_config_{$clave}", 3600, function() use ($clave, $default) {
             $config = self::where('clave', $clave)->first();
+            
+            if (!$config) return $default;
 
-            if (! $config) {
-                return $default;
+            // Tipos de dato
+            if ($config->tipo_dato === 'boolean') return $config->valor === 'true' || $config->valor === '1';
+            if ($config->tipo_dato === 'number') return (int) $config->valor;
+            
+            // --- NUEVO: SOPORTE PARA ARRAY ---
+            if ($config->tipo_dato === 'array') {
+                return json_decode($config->valor, true) ?? [];
             }
-
-            // Retornamos el tipo correcto basado en el metadato
-            if ($config->tipo_dato === 'boolean') {
-                return $config->valor === 'true' || $config->valor === '1';
-            }
-            if ($config->tipo_dato === 'number') {
-                return (int) $config->valor;
-            }
-
+            
             return $config->valor;
         });
     }

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use App\Models\ConfiguracionUsuario;
 
 class SystemConfigController extends Controller
 {
@@ -62,6 +63,34 @@ class SystemConfigController extends Controller
             if ($config->tipo_dato === 'boolean') {
                 // Checkbox/Switch: Si no viene es false, si viene es true
                 $newValue = $request->has($config->clave) ? 'true' : 'false';
+            }elseif ($config->tipo_dato === 'array') {
+                // 1. Obtener texto
+                $rawText = $request->input($config->clave);
+                // 2. Explotar por comas y limpiar espacios
+                if ($rawText) {
+                    $arrayVal = array_map('trim', explode(',', $rawText));
+                    // ------- GUARDIA DE INTEGRIDAD CRIPTOGRÁFICA ------
+                    if ($config->clave === 'security_pii_fields') {
+                        // 1. Obtener estado actual (Desde BD)
+                        $currentEncryptedFields = json_decode($config->valor, true) ?? [];
+                        
+                        // 2. Ejecutar validación estricta
+                        $error = $this->validateEncryptionIntegrity($currentEncryptedFields, $arrayVal);
+                        
+                        if ($error) {
+                            return back()->with('error', $error)->withInput();
+                        }
+                    }
+                    // ---------------------------------------------------
+                    $newValue = json_encode($arrayVal);
+                } else {
+                    // Si intenta vaciar, también validamos
+                     if ($config->clave === 'security_pii_fields') {
+                        $error = $this->validateEncryptionIntegrity(json_decode($config->valor, true) ?? [], []);
+                        if ($error) return back()->with('error', $error);
+                     }
+                    $newValue = json_encode([]);
+                }
             } else {
                 // Texto/Numero: Tomamos el valor directo
                 $newValue = (string) $request->input($config->clave);
@@ -79,4 +108,38 @@ class SystemConfigController extends Controller
 
         return back()->with('success', 'Parámetros del sistema actualizados correctamente.');
     }
+
+        private function validateEncryptionIntegrity(array $current, array $new)
+    {
+        // CASO 1: INTENTO DE DESENCRIPTAR (Quitar una clave)
+        // Buscamos claves que estaban antes y ya no están en la nueva lista
+        $removedKeys = array_diff($current, $new);
+
+        foreach ($removedKeys as $key) {
+            // Verificamos si existe AL MENOS UN dato guardado con esta clave
+            // Si existe, está encriptado en la BD. Si quitamos la regla, se leerá como basura.
+            $existsData = ConfiguracionUsuario::where('clave', $key)->exists();
+
+            if ($existsData) {
+                return "Error Crítico: No puedes desactivar el cifrado para el campo '$key' porque existen registros en la base de datos. Debes desencriptarlos manualmente primero o mantener la configuración.";
+            }
+        }
+
+        // CASO 2: INTENTO DE ENCRIPTAR NUEVO (Agregar una clave)
+        // Buscamos claves que no estaban antes y ahora sí están
+        $addedKeys = array_diff($new, $current);
+
+        foreach ($addedKeys as $key) {
+            // Verificamos si ya existen datos en texto plano
+            // Si existen, al activar la regla, el sistema intentará desencriptarlos y fallará (Payload invalid).
+            $existsData = ConfiguracionUsuario::where('clave', $key)->exists();
+
+            if ($existsData) {
+                return "Error de Integridad: No puedes activar el cifrado para el campo '$key' porque ya existen datos en texto plano. Debes ejecutar una migración de datos para encriptarlos primero.";
+            }
+        }
+
+        return null; // Todo correcto
+    }
+    
 }
