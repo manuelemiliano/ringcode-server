@@ -150,13 +150,63 @@ class SystemConfigSeeder extends Seeder
                 'tipo_dato' => 'boolean',
                 'descripcion' => 'Pone el sitio en modo mantenimiento (Error 503).',
             ],
-            // --- GRUPO: PROTECCIÓN DE DATOS SENSIBLES ---
+            // --- GRUPO: CUMPLIMIENTO NORMATIVO ---
             [
                 'clave' => 'security_pii_fields',
                 'valor' => json_encode(['celular', 'correo_alternativo', 'fecha_nacimiento']),
                 'categoria' => 'Cumplimiento Normativo', // O Seguridad
                 'tipo_dato' => 'array', // Un nuevo tipo para nuestro renderizador
                 'descripcion' => 'Lista de campos del perfil que serán cifrados en la base de datos.'
+            ],
+            [
+                'clave' => 'security_log_retention_days',
+                'valor' => '1825', // 5 Años (365 * 5) - Estándar fiscal/legal común
+                'categoria' => 'Cumplimiento Normativo',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Días de retención de logs. Los registros más antiguos serán eliminados permanentemente.'
+            ],
+            // --- GRUPO: RESPALDOS Y RECUPERACIÓN ---
+            [
+                'clave' => 'backup_enabled',
+                'valor' => 'true',
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Activar o desactivar respaldos automáticos.'
+            ],
+            [
+                'clave' => 'backup_frequency_days',
+                'valor' => '1',
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Frecuencia en días (1 = Diario).'
+            ],
+            [
+                'clave' => 'backup_remote_host',
+                'valor' => '192.168.1.XX',
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'string',
+                'descripcion' => 'IP del servidor remoto para guardar respaldos (SFTP).'
+            ],
+            [
+                'clave' => 'backup_remote_username',
+                'valor' => 'backup_user',
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Usuario SSH/SFTP remoto.'
+            ],
+            [
+                'clave' => 'backup_remote_password',
+                'valor' => '', // Dejar vacío si se usa llave, o poner password
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Contraseña SFTP (Opcional si hay llave SSH configurada).'
+            ],
+            [
+                'clave' => 'backup_remote_path',
+                'valor' => '/backups/framedev',
+                'categoria' => 'Respaldos y Recuperación',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Ruta absoluta en el servidor remoto.'
             ],
         ];
 

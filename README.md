@@ -47,6 +47,16 @@ sudo apt-get install php8.4-mongodb
 sudo phpenmod -v 8.4 mongodb
 ```
 
+#### Instalar mongodump para poder exportar la base de datos NoSQL. para el sistema de respaldos
+
+```bash
+sudo apt-get install mongo-tools
+# O si instalaste mongodb-org, ya debería venir, verifica con:
+mongodump --version
+```
+lo mas seguro es que se instale con mongo-org.
+
+
 ## 2. Instalar Composer
 
 ```bash

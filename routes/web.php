@@ -22,9 +22,21 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ResetPasswordController;
 use App\Http\Controllers\System\LockScreenController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Profile\DataExportController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
 
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
+
+
+    // Ruta GET: Muestra el formulario
+    // IMPORTANTE: El nombre DEBE ser 'password.confirm' porque así lo busca el middleware
+    Route::get('/confirmar-password', [ConfirmPasswordController::class, 'show'])
+        ->name('password.confirm');
+
+    // Ruta POST: Procesa el formulario
+    Route::post('/confirmar-password', [ConfirmPasswordController::class, 'store'])
+        ->name('password.confirm.store');
 
     // 2FA Setup y Gestión
     // Setup (Perfil)
@@ -302,6 +314,10 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])
         ->middleware('can:edicion.perfil')
         ->name('profile.update.preferences');
+    // Ruta de Exportación (Protegida con confirmación de contraseña)
+    Route::post('/perfil/exportar-datos', [DataExportController::class, 'download'])
+        ->middleware('password.confirm') 
+        ->name('profile.export_data');
 });
 
 Route::fallback(function () {

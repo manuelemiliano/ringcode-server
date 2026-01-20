@@ -45,6 +45,11 @@
              </span>
              Contraseña
             </a>
+            <a class="flex items-center rounded-lg pl-2.5 pr-2.5 py-2.5 gap-3.5 border border-transparent text-sm text-foreground hover:text-primary hover:font-medium kt-scrollspy-active:bg-secondary-active kt-scrollspy-active:text-primary kt-scrollspy-active:font-medium hover:rounded-lg" data-kt-scrollspy-anchor="true" href="#auth_2fa">
+             <span class="flex w-1.5 relative before:absolute before:top-0 before:size-1.5 before:rounded-full before:-translate-x-2/4 before:-translate-y-2/4 kt-scrollspy-active:before:bg-primary">
+             </span>
+             2FA
+            </a>
            </div>
           </div>
           <div class="flex flex-col">
@@ -63,6 +68,13 @@
              <span class="flex w-1.5 relative before:absolute before:top-0 before:size-1.5 before:rounded-full before:-translate-x-2/4 before:-translate-y-2/4 kt-scrollspy-active:before:bg-primary">
              </span>
              Preferencias
+            </a>
+           </div>
+           <div class="flex flex-col">
+            <a class="flex items-center rounded-lg pl-2.5 pr-2.5 py-2.5 gap-3.5 border border-transparent text-sm text-foreground hover:text-primary hover:font-medium kt-scrollspy-active:bg-secondary-active kt-scrollspy-active:text-primary kt-scrollspy-active:font-medium hover:rounded-lg" data-kt-scrollspy-anchor="true" href="#advanced_settings_privacy">
+             <span class="flex w-1.5 relative before:absolute before:top-0 before:size-1.5 before:rounded-full before:-translate-x-2/4 before:-translate-y-2/4 kt-scrollspy-active:before:bg-primary">
+             </span>
+             Privacidad y portabilidad
             </a>
            </div>
           </div>
@@ -245,7 +257,7 @@
         </div>
 
         <div class="kt-card"> <!-- 2fa -->
-         <div class="kt-card-header" id="auth_password">
+         <div class="kt-card-header" id="auth_2fa">
           <h3 class="kt-card-title">
            Autenticación de Dos Factores (2FA)
           </h3>
@@ -440,11 +452,59 @@
          </div>
         </form>
         </div>
+
+        <div class="kt-card"> <!-- Privacidad -->
+         <div class="kt-card-header" id="advanced_settings_privacy">
+          <h3 class="kt-card-title">
+           Privacidad y portabilidad
+          </h3>
+         </div>
+         <div class="kt-card-content grid gap-5 lg:py-7.5">
+            <div class="grid gap-5">
+              <div class="flex items-center justify-between flex-wrap border border-border rounded-xl gap-2 p-3.5">
+               <div class="flex items-center flex-wrap gap-3.5">
+                <img alt="" style="width: 64px;" class="shrink-0" src="{{asset('assets/media/frame/datos_personales.svg')}}"/>
+                <div class="flex flex-col">
+                 <div class="flex items-center gap-1.5">
+                  Descargar mis datos personales
+                 </div>
+                 <span class="text-sm font-medium text-secondary-foreground">
+                    <p>Solicita una copia de toda la información personal, configuraciones y registros de actividad 
+                        que almacenamos sobre tu cuenta en formato JSON (Portabilidad ISO 27701).</p><br>
+                 </span>
+                </div>
+               </div>
+              </div>
+             </div>   
+          <div class="flex justify-end">
+            <form action="{{ route('profile.export_data') }}" method="POST">
+            @csrf
+           <button type="submit" class="kt-btn kt-btn-primary">
+            <i class="ki-filled ki-file-down"></i>
+            Descargar Archivo
+           </button>
+           </form>
+          </div>
+         </div>
+        </div>
+
        </div>
        <!-- Fin Contenido -->
       </div>
      </div>
      <!-- End of Container -->
+
+
+
+
+
+
+
+
+
+
+
+
 
     <!-- FORMULARIO OCULTO GENÉRICO REGENERAR CODES -->
     <form id="regenerate_codes" action="{{ route('2fa.regenerate') }}" method="POST" style="display: none;">
