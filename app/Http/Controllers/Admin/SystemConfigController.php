@@ -5,12 +5,35 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSistema;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class SystemConfigController extends Controller
 {
+    /**
+     * Limpieza Quirúrgica de Caché (No mata sesiones)
+     */
+    public function clearSystemCache()
+    {
+        // 1. Limpiar datos de configuración en Redis (Lo más importante)
+        Cache::forget('global_site_config');
+
+        // 2. Limpiar caché de Vistas (Blade compilado)
+        // Esto hace que los cambios en HTML/CSS se reflejen
+        Artisan::call('view:clear');
+
+        // 3. Limpiar caché de Eventos (Opcional, seguro)
+        Artisan::call('event:clear');
+
+        // IMPORTANTE: NO ejecutamos 'config:clear' ni 'optimize:clear' aquí.
+        // Hacerlo rompe el guardado de la sesión del usuario actual.
+        
+        // NO EJECUTAMOS 'cache:clear' PORQUE ESO BORRARÍA SESIONES EN REDIS
+        return back()->with('success', 'Caché del sistema y archivos temporales eliminados correctamente. Las sesiones de usuario no fueron afectadas.');
+    }
+
     /**
      * Muestra el listado de configuraciones agrupadas.
      * * @return View

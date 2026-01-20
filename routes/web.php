@@ -147,6 +147,9 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::put('/configuracion', [SystemConfigController::class, 'update'])
         ->middleware('can:system.config')
         ->name('admin.config.update'); // Nota: Auditoría registrará "admin.config.update"
+    Route::post('/configuracion/cache', [SystemConfigController::class, 'clearSystemCache'])
+    ->middleware('can:system.config') // Mismo permiso que editar config
+    ->name('admin.config.cache');    
 
     // Auditorías en MongoDB
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {

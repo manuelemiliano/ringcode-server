@@ -2,6 +2,8 @@
 
 @section('content')
 
+
+
 <form action="{{ route('admin.config.update') }}" method="POST">
     @csrf
     @method('PUT')     
@@ -28,7 +30,7 @@
        <div class="flex flex-col justify-center gap-2">
        </div>
        <div class="flex items-center gap-2.5">
-        <button type="submit" class="kt-btn kt-btn-primary">
+       <button type="submit" class="kt-btn kt-btn-primary">
          Guardar Cambios
        </button>
        </div>
@@ -117,4 +119,34 @@
 @endforeach 
 
 </form>
+
+<br>
+     <div class="kt-container-fixed">
+      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+        
+       <div class="flex flex-col justify-center gap-2">
+        <h1 class="text-2xl font-semibold leading-none text-mono mb1.5">
+         Limpiar cache
+        </h1>
+        <div class="flex items-center gap-2 text-sm font-medium">
+         <span class="text-foreground font-medium">
+            Si limpias solo las llaves específicas y los archivos del framework el sistema se actualiza, 
+            pero las sesiones permanecen intactas protegiendo las llaves de sesión en Redis.
+         </span>
+        </div>
+       </div>
+
+       <div class="flex flex-col justify-center gap-2">
+       </div>
+       <div class="flex items-center gap-2.5">
+        <form action="{{ route('admin.config.cache') }}" method="POST">
+        @csrf
+            <button type="submit" class="kt-btn kt-btn-destructive">
+                Purgar Caché
+            </button>
+       </form>
+       </div>
+      </div>
+     </div>
+
 @endsection
