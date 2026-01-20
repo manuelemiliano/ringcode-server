@@ -10,17 +10,17 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Storage; // <--- Importamos la Fachada aquí
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
-use App\Mail\UserDataExportReady; // Crearemos esto
+use App\Mail\UserDataExportReady;
 
 class ExportUserDataJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $user;
-    public $timeout = 1200; // 20 minutos de tiempo máximo para evitar timeouts de PHP
+    public $timeout = 1200;
 
     public function __construct(Usuario $user)
     {
@@ -33,7 +33,7 @@ class ExportUserDataJob implements ShouldQueue
         $filename = "data_export_{$this->user->id}_{$timestamp}.json";
         $path = "private/exports/{$filename}";
 
-        // 1. Recopilar Datos Relacionales (Ligeros)
+        // 1. Recopilar Datos Relacionales
         $coreData = [
             'meta' => [
                 'generated_at' => now()->toDateTimeString(),
@@ -42,50 +42,41 @@ class ExportUserDataJob implements ShouldQueue
             'cuenta' => $this->user->toArray(),
             'perfil' => $this->getProfileData(),
             'legal'  => $this->getLegalData(),
-            'auditoria' => [] // Se llenará aparte o se estructura diferente
+            'auditoria' => []
         ];
 
-        // 2. Iniciar Escritura en Disco (Streaming)
-        // Guardamos primero la parte estática
-        Storage::disk('local')->put($path, json_encode($coreData, JSON_PRETTY_PRINT)->disk('local')); 
+        // 2. Guardar estructura inicial (Usando disco LOCAL explícitamente)
+        Storage::disk('local')->put($path, json_encode($coreData, JSON_PRETTY_PRINT)); 
         
-        // NOTA TÉCNICA:
-        // Si el historial de Mongo es GIGANTE (GBs), json_encode fallará.
-        // Lo ideal es escribir un JSON manual línea por línea.
-        // Por simplicidad y robustez, adjuntaremos los logs en un archivo separado dentro de un ZIP
-        // o limitaremos la consulta. Asumiremos aquí un límite generoso pero seguro (ej. 5000 registros recientes).
-        // Si necesitas exportar MILLONES, debemos usar 'league/csv' o streams puros.
-        
-        // ESTRATEGIA SEGURA: Reemplazar el archivo JSON con uno completo incluyendo logs
-        // Usando un cursor de Mongo para no saturar RAM
-        
+        // 3. Recopilar Logs de Auditoría (Mongo)
         $logs = [];
+        // Traemos los últimos 2000 registros para no saturar memoria
         AuditLog::where('usuario_id', (int)$this->user->id)
                 ->orderBy('created_at', 'desc')
-                ->chunk(1000, function ($chunk) use (&$logs) {
-                    foreach ($chunk as $log) {
-                        $logs[] = [
-                            'fecha' => $log->created_at->toDateTimeString(),
-                            'accion' => $log->permiso,
-                            'ip' => $log->ip,
-                            'detalles' => $log->payload
-                        ];
-                    }
+                ->limit(2000)
+                ->get() // Usamos get() simple para evitar problemas de cursores en Jobs serializados
+                ->each(function ($log) use (&$logs) {
+                    $logs[] = [
+                        'fecha' => $log->created_at->toDateTimeString(),
+                        'accion' => $log->permiso,
+                        'ip' => $log->ip,
+                        'detalles' => $log->payload
+                    ];
                 });
 
         $coreData['auditoria'] = $logs;
         
-        // Sobrescribir con datos completos
+        // 4. Sobrescribir con datos completos (Disco LOCAL)
         Storage::disk('local')->put($path, json_encode($coreData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
-        // 3. Generar URL Firmada (Válida por 24 horas)
+        // 5. Generar URL Firmada
         $downloadUrl = URL::temporarySignedRoute(
             'profile.export_download',
             now()->addHours(24),
             ['filename' => $filename]
         );
 
-        // 4. Enviar Correo
+        // 6. Enviar Correo
         Mail::to($this->user->correo)->send(new UserDataExportReady($this->user, $downloadUrl));
     }
 
@@ -93,11 +84,14 @@ class ExportUserDataJob implements ShouldQueue
     {
         $data = [];
         $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
-        $configs = $this->user->configuraciones()->where('cat_status', $idActivo)->get();
         
-        foreach ($configs as $cfg) {
-            $data[$cfg->clave] = $this->user->getConfig($cfg->clave);
+        if ($idActivo) {
+            $configs = $this->user->configuraciones()->where('cat_status', $idActivo)->get();
+            foreach ($configs as $cfg) {
+                $data[$cfg->clave] = $this->user->getConfig($cfg->clave);
+            }
         }
+        
         return $data;
     }
 
