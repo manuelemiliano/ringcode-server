@@ -477,13 +477,12 @@
               </div>
              </div>   
           <div class="flex justify-end">
-            <form action="{{ route('profile.export_data') }}" method="POST">
-            @csrf
-           <button type="submit" class="kt-btn kt-btn-primary">
+
+            <a href="{{ route('profile.export_request') }}" type="submit" class="kt-btn kt-btn-primary">
             <i class="ki-filled ki-file-down"></i>
             Descargar Archivo
-           </button>
-           </form>
+            </a>
+
           </div>
          </div>
         </div>

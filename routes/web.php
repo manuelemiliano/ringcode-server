@@ -315,9 +315,17 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
         ->middleware('can:edicion.perfil')
         ->name('profile.update.preferences');
     // Ruta de Exportación (Protegida con confirmación de contraseña)
-    Route::post('/perfil/exportar-datos', [DataExportController::class, 'download'])
+    Route::get('/perfil/exportar-datos', [DataExportController::class, 'download'])
         ->middleware('password.confirm') 
         ->name('profile.export_data');
+    // 1. Solicitud (Requiere confirmación de password)
+    Route::get('/perfil/solicitar-datos', [DataExportController::class, 'requestExport'])
+        ->middleware('password.confirm')
+        ->name('profile.export_request');
+    // 2. Descarga (Ruta firmada, no requiere password.confirm de nuevo, pero sí auth)
+    Route::get('/perfil/descargar/{filename}', [DataExportController::class, 'downloadFile'])
+        ->name('profile.export_download')
+        ->middleware('signed'); // Vital: Middleware de firmas
 });
 
 Route::fallback(function () {

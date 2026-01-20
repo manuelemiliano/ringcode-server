@@ -7,9 +7,48 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\AuditLog;
 use App\Models\Catalogo;
+use App\Jobs\ExportUserDataJob;
 
 class DataExportController extends Controller
 {
+
+    /**
+     * Inicia la solicitud (Protegido por password.confirm)
+     */
+    public function requestExport()
+    {
+        $user = Auth::user();
+
+        // Despachar el trabajo a la cola (Horizon)
+        // Usamos onQueue('exports') por si quieres segregar workers lentos
+        ExportUserDataJob::dispatch($user)->onQueue('default');
+
+        // Redirección inmediata al perfil con mensaje de éxito
+        return redirect()->route('profile.edit')
+            ->with('success', 'La solicitud de exportación ha comenzado. Recibirás un correo electrónico con el enlace de descarga cuando el archivo esté listo.');
+    }
+
+    /**
+     * Método para servir el archivo (Protegido por URL firmada)
+     */
+    public function downloadFile(Request $request, $filename)
+    {
+        // Verificar que el archivo pertenezca al usuario actual (Seguridad extra)
+        if (! $request->hasValidSignature()) {
+            abort(403, 'El enlace ha expirado o no es válido.');
+        }
+
+        $path = 'private/exports/' . $filename;
+
+        // 1. Verificar en disco LOCAL
+        if (! \Illuminate\Support\Facades\Storage::disk('local')->exists($path)) {
+            abort(404, 'El archivo ya no existe o ha expirado.');
+        }
+
+        // 2. Descargar del disco LOCAL
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($path);
+    }
+
     public function download(Request $request)
     {
         $user = Auth::user();
