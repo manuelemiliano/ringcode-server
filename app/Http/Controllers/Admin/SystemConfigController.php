@@ -15,33 +15,28 @@ class SystemConfigController extends Controller
 {
     /**
      * Limpieza Quirúrgica de Caché (No mata sesiones)
+     * @return RedirectResponse
      */
-    public function clearSystemCache()
+    public function clearSystemCache(): RedirectResponse
     {
         // 1. Limpiar datos de configuración en Redis (Lo más importante)
         Cache::forget('global_site_config');
 
         // 2. Limpiar caché de Vistas (Blade compilado)
-        // Esto hace que los cambios en HTML/CSS se reflejen
         Artisan::call('view:clear');
 
         // 3. Limpiar caché de Eventos (Opcional, seguro)
         Artisan::call('event:clear');
 
-        // IMPORTANTE: NO ejecutamos 'config:clear' ni 'optimize:clear' aquí.
-        // Hacerlo rompe el guardado de la sesión del usuario actual.
-        
-        // NO EJECUTAMOS 'cache:clear' PORQUE ESO BORRARÍA SESIONES EN REDIS
         return back()->with('success', 'Caché del sistema y archivos temporales eliminados correctamente. Las sesiones de usuario no fueron afectadas.');
     }
 
     /**
      * Muestra el listado de configuraciones agrupadas.
-     * * @return View
+     * @return View
      */
     public function index(): View
     {
-        // Agrupamos por categoría para iterar fácil en la vista
         $groupedConfigs = ConfiguracionSistema::all()->groupBy('categoria');
         $pageTitle = 'Variables del sistema';
 
@@ -50,7 +45,7 @@ class SystemConfigController extends Controller
 
     /**
      * Actualiza masivamente las variables del sistema.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function update(Request $request): RedirectResponse
@@ -61,18 +56,21 @@ class SystemConfigController extends Controller
         foreach ($configs as $config) {
             // El nombre del input en el HTML será la 'clave' (ej: login_max_attempts)
             if ($config->tipo_dato === 'boolean') {
-                // Checkbox/Switch: Si no viene es false, si viene es true
                 $newValue = $request->has($config->clave) ? 'true' : 'false';
-            }elseif ($config->tipo_dato === 'array') {
-                // 1. Obtener texto
-                $rawText = $request->input($config->clave);
+            } elseif ($config->tipo_dato === 'array') {
+                // 1. Obtener texto y asegurar string
+                $rawText = (string) $request->input($config->clave);
+                
                 // 2. Explotar por comas y limpiar espacios
-                if ($rawText) {
+                if ($rawText !== '') {
                     $arrayVal = array_map('trim', explode(',', $rawText));
+                    
                     // ------- GUARDIA DE INTEGRIDAD CRIPTOGRÁFICA ------
                     if ($config->clave === 'security_pii_fields') {
-                        // 1. Obtener estado actual (Desde BD)
-                        $currentEncryptedFields = json_decode($config->valor, true) ?? [];
+                        // 1. Obtener estado actual (Cast forzado a string para Nivel 8)
+                        /** @var array<int, string> $currentEncryptedFields */
+                        // CORRECCIÓN: (string) para evitar pasar null
+                        $currentEncryptedFields = json_decode((string) $config->valor, true) ?? [];
                         
                         // 2. Ejecutar validación estricta
                         $error = $this->validateEncryptionIntegrity($currentEncryptedFields, $arrayVal);
@@ -82,14 +80,22 @@ class SystemConfigController extends Controller
                         }
                     }
                     // ---------------------------------------------------
-                    $newValue = json_encode($arrayVal);
+                    
+                    // CORRECCIÓN NIVEL 8: Usamos JSON_THROW_ON_ERROR para garantizar retorno string
+                    $newValue = json_encode($arrayVal, JSON_THROW_ON_ERROR);
+                    
                 } else {
                     // Si intenta vaciar, también validamos
                      if ($config->clave === 'security_pii_fields') {
-                        $error = $this->validateEncryptionIntegrity(json_decode($config->valor, true) ?? [], []);
+                        /** @var array<int, string> $currentEncryptedFields */
+                        $currentEncryptedFields =  json_decode((string) $config->valor, true) ?? [];
+
+                        $error = $this->validateEncryptionIntegrity($currentEncryptedFields, []);
                         if ($error) return back()->with('error', $error);
                      }
-                    $newValue = json_encode([]);
+                    
+                    // CORRECCIÓN NIVEL 8: Garantizamos string aquí también
+                    $newValue = json_encode([], JSON_THROW_ON_ERROR);
                 }
             } else {
                 // Texto/Numero: Tomamos el valor directo
@@ -101,7 +107,6 @@ class SystemConfigController extends Controller
                 $config->valor = $newValue;
                 $config->save();
 
-                // IMPORTANTE: Limpiar caché de esta clave específica
                 Cache::forget("sys_config_{$config->clave}");
             }
         }
@@ -109,15 +114,18 @@ class SystemConfigController extends Controller
         return back()->with('success', 'Parámetros del sistema actualizados correctamente.');
     }
 
-        private function validateEncryptionIntegrity(array $current, array $new)
+    /**
+     * Valida que no se rompa la integridad de datos cifrados.
+     * @param array<int, string> $current Claves actualmente cifradas
+     * @param array<int, string> $new Nuevas claves a cifrar
+     * @return string|null Retorna error o null si es válido
+     */
+    private function validateEncryptionIntegrity(array $current, array $new): ?string
     {
         // CASO 1: INTENTO DE DESENCRIPTAR (Quitar una clave)
-        // Buscamos claves que estaban antes y ya no están en la nueva lista
         $removedKeys = array_diff($current, $new);
 
         foreach ($removedKeys as $key) {
-            // Verificamos si existe AL MENOS UN dato guardado con esta clave
-            // Si existe, está encriptado en la BD. Si quitamos la regla, se leerá como basura.
             $existsData = ConfiguracionUsuario::where('clave', $key)->exists();
 
             if ($existsData) {
@@ -126,12 +134,9 @@ class SystemConfigController extends Controller
         }
 
         // CASO 2: INTENTO DE ENCRIPTAR NUEVO (Agregar una clave)
-        // Buscamos claves que no estaban antes y ahora sí están
         $addedKeys = array_diff($new, $current);
 
         foreach ($addedKeys as $key) {
-            // Verificamos si ya existen datos en texto plano
-            // Si existen, al activar la regla, el sistema intentará desencriptarlos y fallará (Payload invalid).
             $existsData = ConfiguracionUsuario::where('clave', $key)->exists();
 
             if ($existsData) {
@@ -141,5 +146,4 @@ class SystemConfigController extends Controller
 
         return null; // Todo correcto
     }
-    
 }

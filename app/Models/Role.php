@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
-
-
+// Aseguramos que el modelo Permission sea visible (aunque esté en el mismo namespace)
+use App\Models\Permission; 
 
 /**
  * @property int $id
@@ -31,7 +31,7 @@ class Role extends Model
     protected $fillable = ['name', 'description'];
 
     /**
-     * @return BelongsToMany<Usuario, $this, Pivot, 'pivot'>
+     * @return BelongsToMany<Usuario, $this>
      */
     public function usuarios(): BelongsToMany
     {
@@ -40,15 +40,23 @@ class Role extends Model
     }
 
     /**
-     * @return BelongsToMany<Permission, $this, Pivot, 'pivot'>
+     * Relación con Permisos.
+     * Corregimos 'Permiso' por 'Permission' para coincidir con la clase real.
+     * @return BelongsToMany<Permission, $this>
      */
     public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(Permission::class, 'permission_role', 'role_id', 'permission_id');
     }
 
+    /**
+     * Valida si el rol tiene un permiso específico.
+     * @param string $permissionSlug
+     * @return bool
+     */
     public function hasPermission(string $permissionSlug): bool
     {
+        // Validamos sobre la colección cargada
         return $this->permissions->contains('slug', $permissionSlug);
     }
 }

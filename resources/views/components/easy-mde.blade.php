@@ -16,6 +16,13 @@
 
 {{-- Estilos específicos solo para ajustar bordes (Opcional, si quieres mantener el look Metronic) --}}
 @push('styles')
+
+    {{-- 1. Cargar Font Awesome Localmente --}}
+    {{-- Usamos @once para que si usas este componente 3 veces, solo cargue el CSS 1 vez --}}
+    @once
+        <link rel="stylesheet" href="{{ asset('assets/css/font-awesome.min.css') }}">
+    @endonce
+
     <style>
         .easy-mde-wrapper {
             border-radius: 0.5rem 0.5rem 0 0;
@@ -42,7 +49,7 @@
             border-top-right-radius: 0.5em;
             border-top-left-radius: 0.5em;
             overflow: hidden;
-            color: #777777;
+            color: #949494ff;
             font-size: .8em;
         }
     </style>
@@ -63,6 +70,7 @@
                 autosave: { enabled: false },
                 toolbar: ["bold", "italic", "heading", "|", "quote", "unordered-list", "ordered-list", "|", "link", "table", "|", "preview", "|"],
                 minHeight: "350px",
+                autoDownloadFontAwesome: false,
             });
 
             setTimeout(() => {

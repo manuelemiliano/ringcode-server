@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Profile;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\AuditLog;
 use App\Models\Catalogo;
+use App\Models\ConfiguracionUsuario;
 use App\Jobs\ExportUserDataJob;
 
 class DataExportController extends Controller
@@ -14,67 +17,84 @@ class DataExportController extends Controller
 
     /**
      * Inicia la solicitud (Protegido por password.confirm)
+     * @return RedirectResponse
      */
-    public function requestExport()
+    public function requestExport(): RedirectResponse
     {
+        /** @var \App\Models\Usuario $user */
         $user = Auth::user();
 
         // Despachar el trabajo a la cola (Horizon)
-        // Usamos onQueue('exports') por si quieres segregar workers lentos
         ExportUserDataJob::dispatch($user)->onQueue('default');
 
-        // Redirección inmediata al perfil con mensaje de éxito
+        // Redirección inmediata al perfil
         return redirect()->route('profile.edit')
             ->with('success', 'La solicitud de exportación ha comenzado. Recibirás un correo electrónico con el enlace de descarga cuando el archivo esté listo.');
     }
 
     /**
      * Método para servir el archivo (Protegido por URL firmada)
+     * @param Request $request
+     * @param string $filename
+     * @return StreamedResponse
      */
-    public function downloadFile(Request $request, $filename)
+    public function downloadFile(Request $request, string $filename): StreamedResponse
     {
-        // Verificar que el archivo pertenezca al usuario actual (Seguridad extra)
+        // Verificar firma (Seguridad extra)
         if (! $request->hasValidSignature()) {
             abort(403, 'El enlace ha expirado o no es válido.');
         }
 
-        $path = 'private/exports/' . $filename;
+        // Sanitización básica aunque Laravel protege el routing
+        $path = 'private/exports/' . basename($filename);
 
         // 1. Verificar en disco LOCAL
         if (! \Illuminate\Support\Facades\Storage::disk('local')->exists($path)) {
             abort(404, 'El archivo ya no existe o ha expirado.');
         }
 
-        // 2. Descargar del disco LOCAL
+        // 2. Descargar del disco LOCAL (Retorna StreamedResponse)
         return \Illuminate\Support\Facades\Storage::disk('local')->download($path);
     }
 
-    public function download(Request $request)
+    /**
+     * Descarga directa síncrona (Método alternativo)
+     * @param Request $request
+     * @return StreamedResponse
+     */
+    public function download(Request $request): StreamedResponse
     {
+        /** @var \App\Models\Usuario $user */
         $user = Auth::user();
+        
         $timestamp = now()->format('Y-m-d_H-i-s');
         $filename = "my_data_{$user->usuario}_{$timestamp}.json";
 
         // 1. Datos de Cuenta (Core)
         $accountData = $user->only(['nombres', 'apellido_paterno', 'apellido_materno', 'usuario', 'correo', 'created_at']);
-        $accountData['estatus'] = $user->estatus?->etiqueta ?? 'Desconocido';
+        
+        // Null safe operator para evitar errores si la relación no está cargada
+        $accountData['estatus'] = $user->estatus->etiqueta ?? 'Desconocido';
 
-        // 2. Datos de Perfil Extendido (EAV - Desencriptado)
-        // Usamos el helper getConfig() para asegurar que si hay datos cifrados (celular), se exporten legibles.
+        // 2. Datos de Perfil Extendido
         $profileData = [];
-        $configs = $user->configuraciones()
-                        ->where('cat_status', Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id'))
-                        ->get();
+        $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+        
+        if ($idActivo !== null) {
+            $configs = $user->configuraciones()
+                            ->where('cat_status', $idActivo)
+                            ->get();
 
-        foreach ($configs as $config) {
-            // Reutilizamos el método getConfig del modelo Usuario que ya maneja la desencriptación automática
-            $profileData[$config->clave] = $user->getConfig($config->clave);
+            foreach ($configs as $config) {
+                /** @var ConfiguracionUsuario $config */
+                $profileData[$config->clave] = $user->getConfig($config->clave);
+            }
         }
 
-        // 3. Historial Legal (Consentimiento)
+        // 3. Historial Legal
         $legalData = $user->aceptaciones()->with('version.documento')->get()->map(function ($aceptacion) {
             return [
-                'documento' => $aceptacion->version->documento->nombre,
+                'documento' => $aceptacion->version->documento->nombre ?? 'Desconocido',
                 'version_aceptada' => $aceptacion->version->version,
                 'fecha_aceptacion' => $aceptacion->aceptado_en,
                 'ip' => $aceptacion->ip_address,
@@ -82,8 +102,7 @@ class DataExportController extends Controller
             ];
         });
 
-        // 4. Logs de Actividad (MongoDB - Últimos 1000 eventos)
-        // Limitamos para no saturar la memoria PHP en una descarga sincrónica.
+        // 4. Logs de Actividad
         $auditData = AuditLog::where('usuario_id', (int)$user->id)
                              ->orderBy('created_at', 'desc')
                              ->limit(1000)
@@ -112,7 +131,7 @@ class DataExportController extends Controller
             'historial_actividad_reciente' => $auditData
         ];
 
-        // Retornar descarga stream (para no cargar todo el string en memoria)
+        // Retornar descarga stream
         return response()->streamDownload(function () use ($exportData) {
             echo json_encode($exportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         }, $filename);

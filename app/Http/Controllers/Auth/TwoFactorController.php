@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use PragmaRX\Google2FA\Google2FA;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -12,60 +14,63 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use App\Models\Usuario;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Crypt;
 
 class TwoFactorController extends Controller
 {
-
     /**
-     * Permite al usuario configurar un nuevo dispositivo
-     * sobrescribiendo el anterior.
+     * Permite al usuario configurar un nuevo dispositivo.
+     * @return RedirectResponse
      */
-    public function reconfigure()
+    public function reconfigure(): RedirectResponse
     {
+        /** @var Usuario $user */
         $user = Auth::user();
 
         // 1. Invalidamos la confirmación actual
-        // Esto pone al usuario en estado "En proceso de configuración"
         $user->two_factor_confirmed_at = null;
         
-        // 2. Opcional: Generamos un nuevo secreto inmediatamente
-        // O dejamos que el método showSetup() lo haga.
-        // Lo dejamos null para forzar uno nuevo en showSetup
+        // 2. Forzamos uno nuevo en showSetup
         $user->two_factor_secret = null; 
         
         $user->save();
 
-        // 3. Forzamos la bandera de sesión para que no lo saque el middleware
-        // (Asumimos que como acaba de poner su password, es seguro)
+        // 3. Forzamos la bandera de sesión
         session(['2fa_verified' => true]);
 
-        // 4. Redirigimos al asistente de configuración (El del QR)
+        // 4. Redirigimos al asistente
         return redirect()->route('2fa.setup')
             ->with('status', 'Se ha iniciado la configuración de un nuevo dispositivo. El anterior dejará de funcionar.');
     }
     
     // --- PARTE 4: RECUPERACIÓN (LOST DEVICE) ---
-    public function showRecoveryForm()
+
+    /**
+     * @return View
+     */
+    public function showRecoveryForm(): View
     {
         return view('auth.2fa.recovery-login', ['pageTitle' => 'Ingreso con Código de Recuperación']);
     }
 
-    public function loginWithRecovery(Request $request)
+    /**
+     * @param Request $request
+     * @return RedirectResponse
+     */
+    public function loginWithRecovery(Request $request): RedirectResponse
     {
         $request->validate(['recovery_code' => 'required|string']);
 
+        /** @var Usuario $user */
         $user = Auth::user();
-        $input = trim($request->recovery_code); // Quitamos espacios accidentales
+        $input = trim((string) $request->recovery_code); 
         
-        // Desencriptamos automáticamente gracias al cast 'encrypted:array'
+        /** @var array<int, string> $codes */
         $codes = $user->two_factor_recovery_codes ?? [];
 
         // Buscamos si el código existe en el array
         if (in_array($input, $codes)) {
             
-            // ELIMINAR EL CÓDIGO USADO (Quemar el cartucho)
-            // array_diff crea un nuevo array sin el valor encontrado
+            // ELIMINAR EL CÓDIGO USADO
             $remainingCodes = array_values(array_diff($codes, [$input]));
 
             $user->two_factor_recovery_codes = $remainingCodes;
@@ -83,8 +88,12 @@ class TwoFactorController extends Controller
 
     // --- PARTE 5: REGENERACIÓN (PERFIL) ---
 
-    public function regenerateCodes()
+    /**
+     * @return RedirectResponse
+     */
+    public function regenerateCodes(): RedirectResponse
     {
+        /** @var Usuario $user */
         $user = Auth::user();
         
         // Generar nuevos
@@ -93,28 +102,34 @@ class TwoFactorController extends Controller
         $user->two_factor_recovery_codes = $newCodes;
         $user->save();
 
-        // Redirigir a la vista de "Guardar Códigos" para que los vea
         return redirect()->route('2fa.show_codes')->with('codes', $newCodes)
                          ->with('success', 'Nuevos códigos de recuperación generados. Los anteriores han sido invalidados.');
     }
+
     // --- PARTE 1: CONFIGURACIÓN INICIAL (SETUP) ---
     
-    public function showSetup()
+    /**
+     * @return View
+     */
+    public function showSetup(): View
     {
+        /** @var Usuario $user */
         $user = Auth::user();
         $google2fa = new Google2FA();
 
-        // Si ya tiene secreto pero no confirmado, lo reusamos. Si no, generamos uno nuevo.
         if (!$user->two_factor_secret) {
-            $user->two_factor_secret = $google2fa->generateSecretKey();
+            $user->two_factor_secret = (string) $google2fa->generateSecretKey();
             $user->save();
         }
 
-        // Generar QR
         $appName = config('app.name');
-        $qrCodeUrl = $google2fa->getQRCodeUrl($appName, $user->correo, $user->two_factor_secret);
+        // Aseguramos que los parámetros sean string para el generador QR
+        $qrCodeUrl = $google2fa->getQRCodeUrl(
+            (string) $appName, 
+            (string) $user->correo, 
+            (string) $user->two_factor_secret
+        );
 
-        // Renderizar QR como SVG
         $renderer = new ImageRenderer(
             new RendererStyle(200),
             new SvgImageBackEnd()
@@ -129,34 +144,33 @@ class TwoFactorController extends Controller
         ]);
     }
 
-    public function enable(Request $request)
+    /**
+     * @param Request $request
+     * @return RedirectResponse
+     */
+    public function enable(Request $request): RedirectResponse
     {
-        // 1. UNIFICAR LOS 6 INPUTS
         $codeString = '';
         for ($i = 0; $i < 6; $i++) {
             $codeString .= $request->input('code_' . $i);
         }
 
-        // 2. FUSIONAR EN EL REQUEST
-        // Creamos artificialmente el campo 'code' para que la validación lo encuentre
         $request->merge(['code' => $codeString]);
 
-        // 3. VALIDACIÓN
         $request->validate([
             'code' => 'required|digits:6'
         ]);
         
+        /** @var Usuario $user */
         $user = Auth::user();
         $google2fa = new Google2FA();
 
-        $valid = $google2fa->verifyKey($user->two_factor_secret, $request->code);
+        // Casting a string para asegurar tipo en verifyKey
+        $valid = $google2fa->verifyKey((string) $user->two_factor_secret, (string) $request->code);
 
        if ($valid) {
-            // 1. Generar Códigos de Recuperación (8 códigos de 10 caracteres)
             $codes = $this->generateRecoveryCodes();
 
-            // 2. Guardar en BD
-            // Como en el modelo pusimos 'encrypted', pasamos el array directo
             $user->update([
                 'two_factor_confirmed_at' => now(),
                 'two_factor_recovery_codes' => $codes 
@@ -164,25 +178,30 @@ class TwoFactorController extends Controller
             
             $request->session()->put('2fa_verified', true);
 
-            // 3. Redirigir a la vista de códigos (Pasándolos en sesión flash)
             return redirect()->route('2fa.show_codes')->with('codes', $codes);
         }
 
         return back()->withErrors(['code' => 'El código es incorrecto. Intenta de nuevo.']);
     }
 
-        // Método para mostrar la pantalla final
-    public function showCodes()
+    /**
+     * Método para mostrar la pantalla final.
+     * Retorna View si todo bien, RedirectResponse si no hay códigos en sesión.
+     * @return View|RedirectResponse
+     */
+    public function showCodes(): View|RedirectResponse
     {
-        // Solo mostramos si vienen en la sesión (seguridad)
         if (!session('codes')) {
             return redirect()->route('administracion.index');
         }
         return view('auth.2fa.recovery', ['codes' => session('codes'), 'pageTitle' => 'Usuarios']);
     }
 
-    // Helper Privado
-    private function generateRecoveryCodes()
+    /**
+     * Helper Privado.
+     * @return array<int, string>
+     */
+    private function generateRecoveryCodes(): array
     {
         $count = (int) \App\Models\ConfiguracionSistema::getValor('security_2fa_codes_count', 10);
         if ($count < 3) $count = 3;
@@ -197,48 +216,51 @@ class TwoFactorController extends Controller
 
     // --- PARTE 2: DESAFÍO DE LOGIN (CHALLENGE) ---
 
-    public function showChallenge()
+    /**
+     * @return View
+     */
+    public function showChallenge(): View
     {
         return view('auth.2fa.challenge', ['pageTitle' => 'Verificación de Doble Factor']);
     }
 
-    public function verify(Request $request)
+    /**
+     * @param Request $request
+     * @return RedirectResponse
+     */
+    public function verify(Request $request): RedirectResponse
     {
-        // 1. UNIFICAR LOS INPUTS
-        // Concatenamos code_0 + code_1 ... code_5
         $codeString = '';
         for ($i = 0; $i < 6; $i++) {
             $codeString .= $request->input('code_' . $i);
         }
 
-        // 2. FUSIONAR EN EL REQUEST
-        // Creamos el campo 'code' artificialmente para que la validación funcione
         $request->merge(['code' => $codeString]);
 
-        // 3. VALIDACIÓN ESTÁNDAR (Igual que antes)
         $request->validate([
-            'code' => 'required|digits:6' // Ahora sí pasa esta regla
+            'code' => 'required|digits:6'
         ]);
 
+        /** @var Usuario $user */
         $user = Auth::user();
-        $input = $request->code;
+        $input = (string) $request->code;
 
-        // A. Intento con Google 2FA (6 dígitos numéricos)
+        // A. Intento con Google 2FA
         if (is_numeric($input) && strlen($input) === 6) {
             $google2fa = new Google2FA();
-            if ($google2fa->verifyKey($user->two_factor_secret, $input)) {
+            // Validamos que secret no sea null antes de verificar
+            if ($user->two_factor_secret && $google2fa->verifyKey((string) $user->two_factor_secret, $input)) {
                 $request->session()->put('2fa_verified', true);
                 return redirect()->intended('administracion');
             }
         }
 
-        // B. Intento con Código de Recuperación (Cadena larga)
-        // Recuperamos el array (Eloquent lo desencripta solo)
-        $recoveryCodes = $user->two_factor_recovery_codes; 
+        // B. Intento con Código de Recuperación
+        /** @var array<int, string> $recoveryCodes */
+        $recoveryCodes = $user->two_factor_recovery_codes ?? []; 
 
-        if (is_array($recoveryCodes) && in_array($input, $recoveryCodes)) {
+        if (in_array($input, $recoveryCodes)) {
             
-            // ELIMINAR el código usado (Son de un solo uso)
             $remainingCodes = array_values(array_diff($recoveryCodes, [$input]));
             
             $user->two_factor_recovery_codes = $remainingCodes;
@@ -252,10 +274,12 @@ class TwoFactorController extends Controller
         return back()->withErrors(['code' => 'Código inválido o de recuperación incorrecto.']);
     }
     
-    // --- PARTE 3: DESACTIVAR (Solo si no es obligatorio globalmente) ---
-    public function disable()
+    /**
+     * @return RedirectResponse
+     */
+    public function disable(): RedirectResponse
     {
-        // ... lógica de validación de config global ...
+        /** @var Usuario $user */
         $user = Auth::user();
         $user->two_factor_secret = null;
         $user->two_factor_confirmed_at = null;

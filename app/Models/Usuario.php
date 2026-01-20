@@ -12,6 +12,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use App\Models\ConfiguracionSistema;
+use App\Models\ConfiguracionUsuario; // Importante para instanceof
+use App\Models\Catalogo;
+use App\Models\Role;
+use App\Models\DocumentoAceptacion;
+use App\Models\LostPassword;
+use App\Models\PasswordHistory;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -22,13 +28,14 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $apellido_materno
  * @property string $correo
  * @property string $password
+ * @property string|null $remember_token
  * @property int $cat_status
  * @property \Carbon\Carbon|null $password_changed_at
  * @property \Carbon\Carbon|null $email_verified_at
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property \Carbon\Carbon|null $deleted_at
- * * @property-read Collection<int, \App\Models\Role> $roles
+ * @property-read Collection<int, \App\Models\Role> $roles
  * @property-read Collection<int, \App\Models\DocumentoAceptacion> $aceptaciones
  * @property-read Collection<int, \App\Models\ConfiguracionUsuario> $configuraciones
  * @property-read \App\Models\Catalogo|null $estatus
@@ -63,6 +70,9 @@ class Usuario extends Authenticatable
     ];
 
     // 2. NUEVO: MÉTODO DINÁMICO DE CASTS
+    /**
+     * @return array<string, string>
+     */
     public function getCasts(): array
     {
         // Obtenemos los casts base
@@ -78,46 +88,40 @@ class Usuario extends Authenticatable
         return $casts;
     }
 
-    /** @return HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */
+    /** @return HasMany<DocumentoAceptacion, $this> */
     public function aceptaciones(): HasMany
     {
-        /** @var HasMany<\App\Models\DocumentoAceptacion, \App\Models\Usuario> */
         return $this->hasMany(DocumentoAceptacion::class, 'usuario_id');
     }
 
-    /** @return BelongsToMany<\App\Models\Role, \App\Models\Usuario> */
+    /** @return BelongsToMany<Role, $this> */
     public function roles(): BelongsToMany
     {
-        /** @var BelongsToMany<\App\Models\Role, \App\Models\Usuario> */
         return $this->belongsToMany(Role::class, 'role_user', 'usuario_id', 'role_id')
             ->withTimestamps();
     }
 
-    /** @return BelongsTo<\App\Models\Catalogo, \App\Models\Usuario> */
+    /** @return BelongsTo<Catalogo, $this> */
     public function estatus(): BelongsTo
     {
-        /** @var BelongsTo<\App\Models\Catalogo, \App\Models\Usuario> */
         return $this->belongsTo(Catalogo::class, 'cat_status', 'id');
     }
 
-    /** @return HasMany<\App\Models\LostPassword, \App\Models\Usuario> */
+    /** @return HasMany<LostPassword, $this> */
     public function tokensRecuperacion(): HasMany
     {
-        /** @var HasMany<\App\Models\LostPassword, \App\Models\Usuario> */
         return $this->hasMany(LostPassword::class, 'usuario_id');
     }
 
-    /** @return HasMany<\App\Models\ConfiguracionUsuario, \App\Models\Usuario> */
+    /** @return HasMany<ConfiguracionUsuario, $this> */
     public function configuraciones(): HasMany
     {
-        /** @var HasMany<\App\Models\ConfiguracionUsuario, \App\Models\Usuario> */
         return $this->hasMany(ConfiguracionUsuario::class, 'usuario_id');
     }
 
-    /** @return HasMany<\App\Models\PasswordHistory, \App\Models\Usuario> */
+    /** @return HasMany<PasswordHistory, $this> */
     public function historialPasswords(): HasMany
     {
-        /** @var HasMany<\App\Models\PasswordHistory, \App\Models\Usuario> */
         return $this->hasMany(PasswordHistory::class, 'usuario_id')->orderBy('created_at', 'desc');
     }
 
@@ -143,16 +147,14 @@ class Usuario extends Authenticatable
         return $this->roles->contains('name', $roleName);
     }
 
-
     /**
      * Helper Privado: Determina si una clave debe ser cifrada.
+     * @param string $key
+     * @return bool
      */
-    private function isEncryptedKey($key)
+    private function isEncryptedKey(string $key): bool
     {
-        // CORRECCIÓN:
-        // Como ConfiguracionSistema::getValor ya devuelve un array (gracias a tu última actualización),
-        // no necesitamos json_decode aquí. Lo usamos directo.
-        
+        /** @var array<int, string>|mixed $encryptedKeys */
         $encryptedKeys = ConfiguracionSistema::getValor('security_pii_fields', []);
 
         // Aseguramos que sea array por si acaso regresa null
@@ -162,12 +164,16 @@ class Usuario extends Authenticatable
 
         return in_array($key, $encryptedKeys);
     }
+
     /**
      * Recupera una configuración (Desencriptando si es necesario)
+     * @param string $clave
+     * @param mixed $default
+     * @return mixed
      */
-    public function getConfig($clave, $default = null)
+    public function getConfig(string $clave, mixed $default = null): mixed
     {
-        $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+        $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
 
         $config = $this->configuraciones()
                        ->where('clave', $clave)
@@ -190,11 +196,14 @@ class Usuario extends Authenticatable
 
     /**
      * Guarda una configuración (Encriptando si es necesario)
+     * @param string $clave
+     * @param string|null $valor
+     * @return void
      */
-    public function setConfig($clave, $valor)
+    public function setConfig(string $clave, ?string $valor): void
     {
-        $idActivo = \App\Models\Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
-        $idHistorico = \App\Models\Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
+        $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+        $idHistorico = Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
 
         // Lógica de Encriptación
         $valorFinal = $valor;
@@ -203,15 +212,15 @@ class Usuario extends Authenticatable
         }
 
         // 1. Buscar activo
+        /** @var ConfiguracionUsuario|null $actual */
         $actual = $this->configuraciones()
                        ->where('clave', $clave)
                        ->where('cat_status', $idActivo)
                        ->first();
 
         // 2. Versionado
-        if ($actual) {
-            // Comparar (Si es encriptado, siempre será diferente, así que generará historial siempre. 
-            // Es el costo de la seguridad, o podríamos desencriptar para comparar, pero es más lento).
+        if ($actual instanceof ConfiguracionUsuario) {
+            // Comparar
             if ($actual->valor !== $valorFinal) {
                 $actual->cat_status = $idHistorico;
                 $actual->save();

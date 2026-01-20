@@ -29,9 +29,11 @@ class AppServiceProvider extends ServiceProvider
         // 1. UI Composer (Menú lateral)
         try {
             View::composer('*', function ($view) {
+                /** @var \Illuminate\View\View $view */
                 $view->with('currentRoute', Route::currentRouteName());
             });
         } catch (\Throwable $e) {
+            // Silencio intencional durante migraciones/setup
         }
 
         // 2. CONFIGURACIÓN GLOBAL
@@ -39,7 +41,9 @@ class AppServiceProvider extends ServiceProvider
             if (Schema::hasTable('configuracion_sistema')) {
                 /** @var array<string, mixed> $globalConfig */
                 $globalConfig = Cache::remember('global_site_config', 3600, function () {
-                    return ConfiguracionSistema::all()->pluck('valor', 'clave')->toArray();
+                    /** @var \Illuminate\Database\Eloquent\Collection<int, ConfiguracionSistema> $allConfig */
+                    $allConfig = ConfiguracionSistema::all();
+                    return $allConfig->pluck('valor', 'clave')->toArray();
                 });
                 View::share('config', $globalConfig);
             } else {
@@ -49,15 +53,16 @@ class AppServiceProvider extends ServiceProvider
             View::share('config', []);
         }
 
-        // 3. SEGURIDAD (Gates)
-        try {
-            Gate::before(function (mixed $user, string $ability) {
-                if ($user instanceof Usuario) {
-                    return $user->hasPermission($ability) ?: null;
-                }
-                return null;
-            });
-        } catch (\Throwable $e) {
-        }
+        // 3. SEGURIDAD (Gates) - Código Limpio Nivel 8
+        Gate::before(function (mixed $user, string $ability) {
+            
+            // Al verificar la instancia, Larastan sabe automáticamente que $user es App\Models\Usuario
+            // y, gracias a tus correcciones anteriores, sabe que tiene el método hasPermission.
+            if ($user instanceof \App\Models\Usuario) {
+                return $user->hasPermission($ability) ?: null;
+            }
+            
+            return null;
+        });
     }
 }

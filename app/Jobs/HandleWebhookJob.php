@@ -13,9 +13,20 @@ class HandleWebhookJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $payload;
-    public $eventType;
+    /**
+     * @var array<string, mixed>
+     */
+    public array $payload;
 
+    public string $eventType;
+
+    /**
+     * Create a new job instance.
+     *
+     * ESTE BLOQUE ES EL QUE SOLUCIONA EL ERROR DE LA LÍNEA 29:
+     * @param array<string, mixed> $payload
+     * @param string $eventType
+     */
     public function __construct(array $payload, string $eventType)
     {
         $this->payload = $payload;
@@ -24,11 +35,9 @@ class HandleWebhookJob implements ShouldQueue
 
     public function handle(): void
     {
-        // AQUÍ VA LA LÓGICA DE NEGOCIO PESADA
-        
+        // Lógica de negocio
         Log::info("Procesando Webhook Evento: {$this->eventType}");
         
-        // Ejemplo: Switch para manejar eventos
         switch ($this->eventType) {
             case 'payment.success':
                 // LogicPayment::process($this->payload);
@@ -39,7 +48,5 @@ class HandleWebhookJob implements ShouldQueue
             default:
                 Log::info("Evento de webhook no manejado: {$this->eventType}");
         }
-
-        // Como ya tenemos Auditoría en Mongo, aquí podrías agregar lógica extra si se requiere
     }
 }

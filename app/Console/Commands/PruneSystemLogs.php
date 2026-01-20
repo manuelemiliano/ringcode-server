@@ -20,6 +20,10 @@ class PruneSystemLogs extends Command
      */
     protected $description = 'Elimina logs de auditoría y acceso antiguos para cumplir con políticas de retención.';
 
+    /**
+     * Ejecuta la consola.
+     * @return int
+     */
     public function handle()
     {
         $this->info('Iniciando proceso de depuración de logs...');

@@ -10,9 +10,10 @@ use Illuminate\Http\Request;
 
 class CatalogoSoapController extends Controller
 {
-    /**
+/**
      * Genera el archivo WSDL dinámicamente.
      * URL: GET /api/soap/catalogos?wsdl
+     * @return void
      */
     public function wsdl()
     {
@@ -27,8 +28,9 @@ class CatalogoSoapController extends Controller
         exit;
     }
 
-    /**
+/**
      * Procesa las peticiones SOAP reales (POST).
+     * @return void
      */
     public function handle()
     {

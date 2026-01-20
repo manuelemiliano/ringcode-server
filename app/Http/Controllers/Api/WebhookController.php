@@ -5,9 +5,15 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Jobs\HandleWebhookJob;
+use Illuminate\Http\JsonResponse;
 
 class WebhookController extends Controller
 {
+    /**
+     * Procesa el webhook entrante.
+     * @param Request $request
+     * @return JsonResponse 
+     */
     public function handle(Request $request)
     {
         // 1. Identificar el tipo de evento (Suele venir en el body o en un header)

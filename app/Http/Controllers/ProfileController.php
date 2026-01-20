@@ -60,9 +60,11 @@ class ProfileController extends Controller
             $file = $request->file('photo');
             if ($file instanceof \Illuminate\Http\UploadedFile) {
                 $path = $file->store('avatars', 'public');
-                $user->setConfig('avatar', $path);
+                if ($path !== false) {
+                    $user->setConfig('avatar', $path);
+                }
             }
-        }
+        }   
 
         return back()->with('status', 'Información básica actualizada.');
     }

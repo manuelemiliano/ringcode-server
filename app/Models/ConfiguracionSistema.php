@@ -40,8 +40,9 @@ class ConfiguracionSistema extends Model
             if ($config->tipo_dato === 'number') return (int) $config->valor;
             
             // --- NUEVO: SOPORTE PARA ARRAY ---
-            if ($config->tipo_dato === 'array') {
-                return json_decode($config->valor, true) ?? [];
+if ($config->tipo_dato === 'array') {
+                // CORRECCIÓN NIVEL 8: Casting (string) para evitar pasar null a json_decode
+                return json_decode((string) $config->valor, true) ?? [];
             }
             
             return $config->valor;

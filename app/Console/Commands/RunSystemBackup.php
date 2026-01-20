@@ -9,43 +9,59 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessFailedException;
+use RuntimeException;
 
 class RunSystemBackup extends Command
 {
+    /** @var string */
     protected $signature = 'system:backup';
+
+    /** @var string */
     protected $description = 'Ejecuta el respaldo completo (SQL + Mongo) y lo envía al servidor remoto configurado.';
 
-    public function handle()
+    /**
+     * Ejecuta el comando.
+     * @return int
+     */
+    public function handle(): int
     {
         $this->info('Iniciando protocolo de respaldo...');
 
-        // 1. Validar si está activo
-        if (ConfiguracionSistema::getValor('backup_enabled') !== true) {
+        // 1. Validar si está activo (Type Narrowing explícito)
+        $isEnabled = (bool) ConfiguracionSistema::getValor('backup_enabled', false);
+        
+        if (!$isEnabled) {
             $this->warn('Respaldos desactivados en configuración. Abortando.');
-            return 0;
+            return Command::SUCCESS;
         }
 
-        // 2. Configurar el Disco SFTP Dinámicamente
+        // 2. Configurar el Disco SFTP (Valida tipos antes de configurar)
         $this->configureRemoteDisk();
 
-        // 3. Dump de MongoDB (NoSQL)
-        $mongoDumpPath = $this->dumpMongoDB();
-
-        // 4. Configurar Spatie para incluir el dump de Mongo
-        // Spatie por defecto respalda la BD Relacional (MariaDB) definida en .env
-        // Le decimos que incluya el archivo de Mongo como si fuera un archivo más del sistema.
-        Config::set('backup.backup.source.files.include', [
-            $mongoDumpPath, // El archivo .gz de Mongo
-            // base_path('storage/app/public'), // Descomentar si quieres respaldar imágenes subidas
-        ]);
-
-        // Decirle a Spatie que use nuestro disco dinámico
-        Config::set('backup.backup.destination.disks', ['sftp_dynamic']);
+        $mongoDumpPath = null;
 
         try {
+            // 3. Dump de MongoDB (NoSQL)
+            // Asignamos a variable externa para poder limpiarla en finally
+            $mongoDumpPath = $this->dumpMongoDB();
+
+            // 4. Configurar Spatie para incluir el dump de Mongo
+            Config::set('backup.backup.source.files.include', [
+                $mongoDumpPath,
+            ]);
+
+            // Decirle a Spatie que use nuestro disco dinámico
+            Config::set('backup.backup.destination.disks', ['sftp_dynamic']);
+
             // 5. Ejecutar Spatie Backup
             $this->info('Ejecutando Spatie Backup...');
-            $this->call('backup:run', ['--only-db' => false]); // --only-db false para que incluya archivos (el dump de mongo)
+            
+            // run() devuelve int, validamos éxito
+            $exitCode = $this->call('backup:run', ['--only-db' => false]);
+
+            if ($exitCode !== Command::SUCCESS) {
+                throw new RuntimeException("El comando backup:run falló con código $exitCode");
+            }
 
             $this->info('Respaldo enviado exitosamente al servidor remoto.');
             
@@ -62,63 +78,92 @@ class RunSystemBackup extends Command
                 'created_at' => now(),
             ]);
 
+            return Command::SUCCESS;
+
         } catch (\Exception $e) {
             $this->error('Error en respaldo: ' . $e->getMessage());
+            
+            // Log seguro: No loguear trazas completas si contienen credenciales
             Log::error('Backup Failed: ' . $e->getMessage());
+            
+            return Command::FAILURE;
+
         } finally {
-            // 6. Limpieza
-            if (file_exists($mongoDumpPath)) {
+            // 6. Limpieza segura (Nivel 8: Verificar nulidad y existencia)
+            if (is_string($mongoDumpPath) && file_exists($mongoDumpPath)) {
                 unlink($mongoDumpPath);
                 $this->info('Archivos temporales eliminados.');
             }
         }
     }
 
-    private function configureRemoteDisk()
+    /**
+     * Configura el disco remoto en tiempo de ejecución.
+     * @return void
+     */
+    private function configureRemoteDisk(): void
     {
+        // Casting explícito para evitar 'mixed' o 'null' en la configuración del driver
+        // Esto satisface Larastan Nivel 8 y evita errores de conexión silenciosos
         $config = [
             'driver' => 'sftp',
-            'host' => ConfiguracionSistema::getValor('backup_remote_host'),
-            'username' => ConfiguracionSistema::getValor('backup_remote_username'),
-            'password' => ConfiguracionSistema::getValor('backup_remote_password'),
-            'root' => ConfiguracionSistema::getValor('backup_remote_path'),
-            // 'privateKey' => '/path/to/key', // Opcional si usas llaves en vez de password
+            'host' => (string) ConfiguracionSistema::getValor('backup_remote_host', ''),
+            'username' => (string) ConfiguracionSistema::getValor('backup_remote_username', ''),
+            'password' => (string) ConfiguracionSistema::getValor('backup_remote_password', ''),
+            'root' => (string) ConfiguracionSistema::getValor('backup_remote_path', '/'),
             'visibility' => 'private',
             'directory_visibility' => 'private',
             'timeout' => 30,
         ];
 
-        // Inyectamos la configuración en tiempo de ejecución
         Config::set('filesystems.disks.sftp_dynamic', $config);
     }
 
-    private function dumpMongoDB()
+    /**
+     * Genera el dump de MongoDB usando procesos seguros.
+     * @return string Ruta del archivo generado
+     * @throws ProcessFailedException
+     */
+    private function dumpMongoDB(): string
     {
         $this->info('Generando Dump de MongoDB...');
         
-        $dbName = env('DB_MONGO_DATABASE', 'auditoria_db');
-        $host = env('DB_MONGO_HOST', '127.0.0.1');
-        $port = env('DB_MONGO_PORT', 27017);
-        $filename = storage_path('app/backup-temp/mongo-dump-' . date('Y-m-d-His') . '.gz');
+        // Uso de config() en lugar de env() para estabilidad en producción
+        $dbName = (string) config('database.connections.mongodb.database', 'auditoria_db');
+        $host = (string) config('database.connections.mongodb.host', '127.0.0.1');
+        $port = (string) config('database.connections.mongodb.port', '27017');
+        
+        $fileName = 'mongo-dump-' . date('Y-m-d-His') . '.gz';
+        $fullPath = storage_path('app/backup-temp/' . $fileName);
+        $directory = dirname($fullPath);
 
-        // Asegurar directorio
-        if (!file_exists(dirname($filename))) {
-            mkdir(dirname($filename), 0755, true);
+        // Validación de directorio (Nivel 8)
+        if (!is_dir($directory)) {
+            if (!mkdir($directory, 0755, true) && !is_dir($directory)) {
+                throw new RuntimeException(sprintf('Directory "%s" was not created', $directory));
+            }
         }
 
-        // Comando mongodump (requiere mongo-tools instalado en el servidor)
-        // --archive comprime todo en un solo archivo
-        $command = "mongodump --host=\"$host\" --port=\"$port\" --db=\"$dbName\" --archive=\"$filename\" --gzip";
+        // SEGURIDAD ISO 27001: Usar array para evitar inyección de comandos
+        // Process escapará automáticamente los argumentos
+        $process = new Process([
+            'mongodump',
+            '--host', $host,
+            '--port', $port,
+            '--db', $dbName,
+            '--archive=' . $fullPath,
+            '--gzip'
+        ]);
 
-        // Ejecutar proceso
-        $process = Process::fromShellCommandline($command);
+        $process->setTimeout(300); // 5 minutos máximo
         $process->run();
 
         if (!$process->isSuccessful()) {
             throw new ProcessFailedException($process);
         }
 
-        $this->info("MongoDB exportado a: $filename");
-        return $filename;
+        $this->info("MongoDB exportado a: $fullPath");
+        
+        return $fullPath;
     }
 }

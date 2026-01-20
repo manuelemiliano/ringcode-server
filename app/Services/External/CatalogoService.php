@@ -8,20 +8,20 @@ class CatalogoService
 {
     /**
      * Obtiene las opciones de un catálogo específico.
-     * 
-     * @param string $slug La clave interna del catálogo (Ej: SYS_ESTATUS_USUARIO)
-     * @return array Lista de opciones con id, etiqueta y valor
+     * * @param string $slug La clave interna del catálogo (Ej: SYS_ESTATUS_USUARIO)
+     * @return array<int, array{id: int|string, etiqueta: string, valor: mixed}> Lista de opciones formateada
      */
     public function getOptions(string $slug): array
     {
-        // 1. Buscar al Padre
+        // 1. Buscar al Padre (Type Narrowing para Nivel 8)
         $padre = Catalogo::where('catalogo', $slug)->first();
 
-        if (!$padre) {
-            return []; // O lanzar excepción controlada
+        if (!$padre instanceof Catalogo) {
+            return []; 
         }
 
         // 2. Retornar Hijos formateados
+        // Larastan ahora entiende que get() devuelve una colección de modelos Catalogo
         return $padre->hijos()
             ->where('activo', 'true')
             ->orderBy('orden', 'asc')
@@ -35,6 +35,6 @@ class CatalogoService
      */
     public function ping(): string
     {
-        return "Pong! El sistema está en línea: " . now();
+        return "Pong! El sistema está en línea: " . (string) now();
     }
 }
