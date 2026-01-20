@@ -302,12 +302,9 @@
                     <span class="text-red-500">Esto invalidará los códigos anteriores.</span>
                 </p>
 
-                <form action="{{ route('2fa.regenerate') }}" method="POST" onsubmit="return confirm('¿Generar nuevos códigos? Los anteriores dejarán de funcionar.');">
-                    @csrf
-                    <button type="submit" class="kt-btn kt-btn-mono">
-                        <i class="ki-outline ki-refresh fs-4 me-1"></i> Regenerar Códigos
-                    </button>
-                </form>
+                <button onclick="window.confirmRegenerated()" type="submit" class="kt-btn kt-btn-mono">
+                    <i class="ki-outline ki-refresh fs-4 me-1"></i> Regenerar Códigos
+                </button>
             </div>
 
         @else
@@ -449,7 +446,67 @@
      </div>
      <!-- End of Container -->
 
-    <!-- FORMULARIO OCULTO GENÉRICO PARA ELIMINAR -->
+    <!-- FORMULARIO OCULTO GENÉRICO REGENERAR CODES -->
+    <form id="regenerate_codes" action="{{ route('2fa.regenerate') }}" method="POST" style="display: none;">
+        @csrf
+    </form>
+
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_regenerated">
+        <div class="kt-modal-content" style="max-width: 400px !important;">
+        <div class="kt-modal-header">
+            <h3 class="kt-modal-title">Regeneracion de códigos</h3>
+            <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
+                <i class="ki-filled ki-cross"></i>
+            </button>
+        </div>
+        <div class="kt-modal-body">
+            <div class="rounded-lg bg-muted w-full grow h-[200px]">
+
+
+                <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex flex-col gap-3">
+                        <a class="text-base font-medium leading-none text-mono hover:text-primary" href="javascript:void(0)">
+                        ¿Regenerar nuevos códigos?
+                        </a>
+                        <span class="text-sm text-secondary-foreground leading-5">
+                        ¿Estas seguro de que deseas regenerar nuevos códigos? Los anteriores dejarán de funcionar.
+                        </span>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+        <div class="kt-modal-footer">
+            <div></div>
+            <div class="flex gap-4">
+            <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_deactivated">
+                Cancel
+            </button>
+            <button class="kt-btn" onclick="submitRegenerated()">
+                Regenerar
+            </button>
+            </div>
+        </div>
+        </div>
+    </div>
+    <script>
+        window.confirmRegenerated = function(url) {
+            const deleteModal = document.getElementById('modal_regenerated');
+            if (typeof KTModal !== 'undefined') {
+                const modal = KTModal.getInstance(deleteModal);
+                modal?.show();
+            }
+        }
+        window.submitRegenerated = function() {
+            document.getElementById('regenerate_codes').submit();
+        }
+    </script>
+
+
+    <!-- FORMULARIO OCULTO GENÉRICO PARA DESACTIVAR -->
     <form id="deactivated_form_generic" action="{{ route('2fa.disable') }}" method="POST" style="display: none;">
         @csrf
         @method('DELETE')
@@ -465,8 +522,6 @@
         </div>
         <div class="kt-modal-body">
             <div class="rounded-lg bg-muted w-full grow h-[200px]">
-
-
                 <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
                     <div class="flex flex-col gap-4">
                         <div class="flex items-center justify-between gap-2">
@@ -486,8 +541,6 @@
                         </div>
                     </div>
                 </div>
-
-
             </div>
         </div>
         <div class="kt-modal-footer">
