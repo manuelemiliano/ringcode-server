@@ -579,13 +579,9 @@
                                         {{ $token->last_used_at ? $token->last_used_at->diffForHumans() : 'Nunca' }}
                                     </td>
                                     <td class="px-4 py-3 text-end">
-                                        <form action="{{ route('profile.api_tokens.destroy', $token->id) }}" method="POST" onsubmit="return confirm('¿Revocar este token? El sistema conectado dejará de funcionar.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-icon btn-sm btn-light-danger" title="Revocar">
-                                                <i class="ki-outline ki-trash fs-3"></i>
-                                            </button>
-                                        </form>
+                                        <button onclick="window.revokeConfirm('{{$token->id}}')" class="btn btn-icon btn-sm btn-light-danger" title="Revocar">
+                                            <i class="ki-outline ki-trash fs-3"></i>
+                                        </button>
                                     </td>
                                 </tr>
                             @endforeach
@@ -615,7 +611,60 @@
 
 
 
+    <!-- FORMULARIO OCULTO GENÉRICO PARA REVOCAR API -->
+    <form id="revoke_form" action="" method="POST" style="display: none;">
+        @csrf
+        @method('DELETE')
+    </form>
 
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="revoke_confirm_modal">
+        <div class="kt-modal-content" style="max-width: 400px !important;">
+        <div class="kt-modal-header">
+            <h3 class="kt-modal-title">Confirmar eliminación</h3>
+            <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal">
+                <i class="ki-filled ki-cross"></i>
+            </button>
+        </div>
+        <div class="kt-modal-body">
+            <div class="rounded-lg bg-muted w-full grow h-[200px]">
+
+
+                <div class="kt-card p-5 lg:p-7.5 lg:pt-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between gap-2">
+                        <svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <div class="kt-menu" data-kt-menu="true">
+                        </div>
+                        </div>
+                        <div class="flex flex-col gap-3">
+                        <a class="text-base font-medium leading-none text-mono hover:text-primary" href="#">
+                        ¿Eliminar registro?
+                        </a>
+                        <span class="text-sm text-secondary-foreground leading-5">
+                        ¿Estás seguro de que deseas eliminar este registro? Esta acción no se puede deshacer y podría afectar datos relacionados.
+                        </span>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+        <div class="kt-modal-footer">
+            <div></div>
+            <div class="flex gap-4">
+            <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#revoke_confirm_modal">
+                Cancel
+            </button>
+            <button class="kt-btn" onclick="submitRevoke()">
+                Eliminar
+            </button>
+            </div>
+        </div>
+        </div>
+    </div>
 
     <!-- FORMULARIO OCULTO GENÉRICO REGENERAR CODES -->
     <form id="regenerate_codes" action="{{ route('2fa.regenerate') }}" method="POST" style="display: none;">
@@ -663,18 +712,6 @@
         </div>
         </div>
     </div>
-    <script>
-        window.confirmRegenerated = function(url) {
-            const deleteModal = document.getElementById('modal_regenerated');
-            if (typeof KTModal !== 'undefined') {
-                const modal = KTModal.getInstance(deleteModal);
-                modal?.show();
-            }
-        }
-        window.submitRegenerated = function() {
-            document.getElementById('regenerate_codes').submit();
-        }
-    </script>
 
 
     <!-- FORMULARIO OCULTO GENÉRICO PARA DESACTIVAR -->
@@ -728,7 +765,44 @@
         </div>
     </div>
 
+
+
     <script>
+        window.revokeConfirm = function(token) {
+            const deleteFormRevoke = document.getElementById('revoke_form');
+            
+            if (deleteFormRevoke) {
+                // Generamos la URL base con Blade y concatenamos el token con JS
+                // Usamos comillas simples para que JS lo entienda como string
+                const urlBase = "{{ route('profile.api_tokens.destroy', 'AGZ') }}";
+                
+                // Concatenamos la URL base con el token recibido
+                deleteFormRevoke.action = urlBase.replace('AGZ', token);
+
+            }
+        
+            const deleteModal = document.getElementById('revoke_confirm_modal');
+            if (typeof KTModal !== 'undefined') {
+                const modal = KTModal.getInstance(deleteModal);
+                modal?.show();
+            }
+        }
+
+        window.submitRevoke = function() {
+            document.getElementById('revoke_form').submit();
+        }
+
+        window.confirmRegenerated = function(url) {
+            const deleteModal = document.getElementById('modal_regenerated');
+            if (typeof KTModal !== 'undefined') {
+                const modal = KTModal.getInstance(deleteModal);
+                modal?.show();
+            }
+        }
+        window.submitRegenerated = function() {
+            document.getElementById('regenerate_codes').submit();
+        }
+
         window.confirmDeactivated = function(url) {
             const deleteModal = document.getElementById('modal_deactivated');
             if (typeof KTModal !== 'undefined') {
