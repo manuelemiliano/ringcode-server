@@ -17,7 +17,7 @@
     <div action="#" class="kt-card-content p-10" id="check_email_form" method="post">
      <div class="flex flex-col items-center gap-2 lg:gap-3.5 py-4 lg:pt-5 lg:pb-10">
             @if($user->getConfig('avatar'))
-                <img alt="image" class="rounded-full border-3 border-green-500 size-[140px] shrink-0" src="{{ asset('storage/'.$user->getConfig('avatar')) }}"/>
+                <img alt="image" class="rounded-full border-3 border-green-500 size-[140px] shrink-0" src="{{ Storage::url($user->getConfig('avatar')) }}"/>
             @else
                 <div class="flex items-center justify-center h-full text-3xl font-bold text-gray-500">
                     {{ substr($user->nombres, 0, 1) }}
