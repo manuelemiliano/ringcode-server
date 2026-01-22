@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Illuminate\Http\UploadedFile;
 
 class ProfileController extends Controller
 {
@@ -45,7 +46,8 @@ class ProfileController extends Controller
             /** @var string|null $oldAvatar */
             $oldAvatar = $user->getConfig('avatar');
             if ($oldAvatar) {
-                Storage::disk('public')->delete($oldAvatar);
+                //Storage::disk('public')->delete($oldAvatar); // Almacenamiento Local
+                Storage::delete($oldAvatar);
                 $user->setConfig('avatar', null);
             }
         }
@@ -53,13 +55,14 @@ class ProfileController extends Controller
         if ($request->hasFile('photo')) {
             /** @var string|null $oldAvatar */
             $oldAvatar = $user->getConfig('avatar');
-            if ($oldAvatar && Storage::disk('public')->exists($oldAvatar)) {
-                Storage::disk('public')->delete($oldAvatar);
+            if ($oldAvatar && Storage::exists($oldAvatar)) { // Storage::disk('public')->exists($oldAvatar)
+                //Storage::disk('public')->delete($oldAvatar); // Almacenamiento Local
+                Storage::delete($oldAvatar);
             }
 
             $file = $request->file('photo');
-            if ($file instanceof \Illuminate\Http\UploadedFile) {
-                $path = $file->store('avatars', 'public');
+            if ($file instanceof UploadedFile) {
+                $path = $file->storePublicly('avatars'); // $path = $file->store('avatars', 'public');
                 if ($path !== false) {
                     $user->setConfig('avatar', $path);
                 }
