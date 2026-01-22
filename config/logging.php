@@ -52,6 +52,11 @@ return [
 
     'channels' => [
 
+        'mongo_fallback' => [
+            'driver' => 'custom',
+            'via' => \App\Logging\CreateMongoLogger::class,
+            'level' => 'debug', // Capturar todo desde debug hacia arriba
+        ],
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
