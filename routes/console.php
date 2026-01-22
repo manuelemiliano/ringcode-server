@@ -3,25 +3,62 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Log;
 use App\Models\ConfiguracionSistema;
 
+// Definición de comandos de consola (No afecta al scheduler directamente, pero está bien mantenerlo aquí)
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Ejecutar limpieza diariamente a las 03:00 AM
-Schedule::command('privacy:prune-logs')->dailyAt('03:00');
+/**
+ * --------------------------------------------------------------------------
+ * TAREAS PROGRAMADAS (SCHEDULER)
+ * --------------------------------------------------------------------------
+ * Nota de Arquitectura: Todas las tareas recurrentes deben llevar ->onOneServer()
+ * para evitar ejecución duplicada en el entorno de Cluster/Load Balancer.
+ */
 
+// 1. Limpieza de Logs (Comando directo)
+Schedule::command('privacy:prune-logs')
+    ->dailyAt('03:00')
+    ->onOneServer(); // Bloqueo atómico activo
+
+// 2. Sistema de Backup (Lógica dinámica)
 Schedule::call(function () {
-    // Leemos la frecuencia dinámicamente
-    // Nota: Esto se ejecuta cada minuto, pero dentro decidimos si correr el comando
+    // 1. Leemos configuración
+    // Nota: Como estamos dentro de dailyAt('02:00'), este código solo se ejecuta a esa hora.
     $frecuenciaDias = (int) ConfiguracionSistema::getValor('backup_frequency_days', 1);
     
-    // Si la frecuencia es 1 (diario), corremos a las 02:00
-    // Lógica simplificada: Usamos daily() de Laravel
-    // Para lógica compleja de días variables, requeriría guardar "last_backup_at"
+    // Aquí podrías agregar lógica adicional. 
+    // Por ejemplo: verificar en BD cuándo fue el último backup exitoso 
+    // para respetar "$frecuenciaDias" si es mayor a 1.
     
-})->dailyAt('02:00')->after(function () {
-    // Ejecutamos el comando real
-    \Illuminate\Support\Facades\Artisan::call('system:backup');
-});
+    Log::info('Iniciando proceso de Backup distribuido (Atomic Lock adquirido).');
+
+    // 2. Ejecutamos el comando real
+    // Usamos call() directo para capturar excepciones si fuera necesario
+    Artisan::call('system:backup');
+    
+    Log::info('Proceso de Backup finalizado correctamente.');
+
+})
+->dailyAt('02:00') // Define el disparador temporal
+->name('system-backup-dynamic') // IMPORTANTE: Nombre único para el mutex en Redis cuando usamos Closures
+->onOneServer(); // EL REQUERIMIENTO: Garantiza ejecución única en el cluster
+
+
+/*
+ * TAREA DE DIAGNÓSTICO (ELIMINAR TRAS VERIFICACIÓN)
+ * Verifica que el Cron corre con el usuario correcto y que el bloqueo atómico funciona.
+ 
+Schedule::call(function () {
+    $user = exec('whoami');
+    $server = gethostname();
+    \Illuminate\Support\Facades\Log::info("CRON AUDIT: Ejecutado en [$server] por [$user]");
+})
+->everyMinute()
+->name('cron-audit-task') // <--- LÍNEA OBLIGATORIA AGREGADA
+->onOneServer();
+
+*/
