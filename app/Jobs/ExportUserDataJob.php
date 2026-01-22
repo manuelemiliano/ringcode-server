@@ -72,9 +72,8 @@ class ExportUserDataJob implements ShouldQueue
 
         $coreData['auditoria'] = $logs;
         
-        // 4. Sobrescribir con datos completos
-        // CORRECCIÓN: Agregamos JSON_THROW_ON_ERROR aquí también
-        Storage::disk('local')->put(
+        // CARGA LOCAL PARA ARQUITECTURA MONOLITICA
+        /*Storage::disk('local')->put(
             $path, 
             json_encode($coreData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
         );
@@ -84,6 +83,24 @@ class ExportUserDataJob implements ShouldQueue
             'profile.export_download',
             now()->addHours(24),
             ['filename' => $filename]
+        );
+        Si se activa esta opcion el sistema esta preparado para la descarga local
+        */
+
+        // CARGA S3 PARA ARQUITECTURA DISTRIBUIDA
+        Storage::disk('s3')->put(
+            $path, 
+            json_encode($coreData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ['mimetype' => 'application/json']
+        );
+
+        // Generar URL directa de MinIO (NO usa el controlador de Laravel)
+        $downloadUrl = Storage::disk('s3')->temporaryUrl(
+            $path,
+            now()->addHours(24),
+            [
+                'ResponseContentDisposition' => 'attachment; filename="' . $filename . '"'
+            ]
         );
 
         // 6. Enviar Correo
