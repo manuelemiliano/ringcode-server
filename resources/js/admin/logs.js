@@ -45,7 +45,7 @@ var KTLogsTable = (function () {
                 },
                 ip_info: {
                     title: 'IP Info',
-                    render: function(value, row) {
+                    render: function (value, row) {
                         return `<div class="flex flex-col"><span class="text-gray-800 font-medium text-sm">${row.ip_info.ip}</span><span class="text-gray-400 text-xs" title="${row.user_agent}">${row.ip_info.agent}</span></div>`;
                     }
                 },
@@ -62,7 +62,7 @@ var KTLogsTable = (function () {
                 },
                 date: {
                     title: 'Fecha',
-                    render: function(value, row) {
+                    render: function (value, row) {
                         return `<div class="flex flex-col"><span class="text-gray-800 text-sm">${row.date}</span><span class="text-gray-400 text-xs">${row.date_human}</span></div>`;
                     }
                 },
@@ -86,7 +86,7 @@ var KTLogsTable = (function () {
 
 // Inicialización segura
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() { KTLogsTable.init(); });
+    document.addEventListener('DOMContentLoaded', function () { KTLogsTable.init(); });
 } else {
     KTLogsTable.init();
 }

@@ -28,7 +28,7 @@
                 <div class="cursor-pointer shrink-0" data-kt-dropdown-toggle="true">
                     @php
                     $user = auth()->user(); 
-                    $avatarUrl = $user->getConfig('avatar') ? asset('storage/'.$user->getConfig('avatar')) : asset('assets/media/avatars/blank.png'); 
+                    $avatarUrl = $user->getConfig('avatar') ? Storage::url($user->getConfig('avatar')) : asset('assets/media/avatars/blank.png'); 
                     @endphp
                     <img alt="" class="size-9 rounded-full border-2 border-green-500 shrink-0"
                         src="{{ $avatarUrl }}" />

@@ -30,7 +30,3 @@
         // Page-specific JavaScript
     </script>
 @endpush
-
-@push('scripts')
-    @vite('resources/js/admin/sessions.js')
-@endpush

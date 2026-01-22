@@ -104,7 +104,7 @@
              <tr class="{{ request('highlight') == $s->usuario_id ? 'row-highlight' : '' }}">
               <td>
                <div class="flex items-center gap-2.5">
-                <img alt="" class="rounded-full size-7 shrink-0" src="{{ asset('assets/media/avatars/300-3.png') }}">
+                <img alt="" class="rounded-full size-7 shrink-0" src="{{ Storage::url($s->usuario->getConfig('avatar')) }}">
                  <div class="flex flex-col">
                   {{ substr($s->usuario->nombres, 0, 1) }}
                  </div>
@@ -230,3 +230,7 @@
      </div>
      <!-- End of Container -->
 {{-- CARGAR SCRIPT MODULAR --}}
+
+@push('scripts')
+    @vite('resources/js/admin/sessions.js')
+@endpush
