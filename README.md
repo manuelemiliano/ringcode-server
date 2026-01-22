@@ -439,4 +439,16 @@ sudo apt-get install php8.4-soap
 ```
 ---
 
+## 23. Configuración del Entorno de Ejecución (Linux Crontab)
+
+```bash
+sudo crontab -u www-data -e
+```
+
+Agregar la siguiente línea:
+
+```bash
+* * * * * cd /var/www/framedev12 && php artisan schedule:run >> /dev/null 2>&1
+```
+
 > 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.
