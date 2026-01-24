@@ -30,17 +30,22 @@ return Application::configure(basePath: dirname(__DIR__))
         }
 
         // Configurar headers de confianza
-        $trustHeaders = match(env('TRUST_PROXY_HEADERS', 'HEADER_X_FORWARDED_ALL')) {
-            'HEADER_X_FORWARDED_ALL' => Request::HEADER_X_FORWARDED_ALL,
-            'HEADER_X_FORWARDED_AWS_ELB' => Request::HEADER_X_FORWARDED_AWS_ELB,
-            'custom' => Request::HEADER_X_FORWARDED_FOR |
-                        Request::HEADER_X_FORWARDED_HOST |
-                        Request::HEADER_X_FORWARDED_PORT |
-                        Request::HEADER_X_FORWARDED_PROTO,
-            default => Request::HEADER_X_FORWARDED_ALL,
+        $trustHeaders = match(env('TRUST_PROXY_HEADERS', 'all')) {
+            'all' => Request::HEADER_X_FORWARDED_FOR |
+                     Request::HEADER_X_FORWARDED_HOST |
+                     Request::HEADER_X_FORWARDED_PORT |
+                     Request::HEADER_X_FORWARDED_PROTO |
+                     Request::HEADER_X_FORWARDED_PREFIX,
+            'aws_elb' => Request::HEADER_X_FORWARDED_AWS_ELB,
+            'for_only' => Request::HEADER_X_FORWARDED_FOR,
+            default => Request::HEADER_X_FORWARDED_FOR |
+                       Request::HEADER_X_FORWARDED_HOST |
+                       Request::HEADER_X_FORWARDED_PORT |
+                       Request::HEADER_X_FORWARDED_PROTO |
+                       Request::HEADER_X_FORWARDED_PREFIX,
         };
 
-        $middleware->trustProxies(headers: $trustHeaders);  
+        $middleware->trustProxies(headers: $trustHeaders); 
 
         $middleware->alias([
             'no-cache' => \App\Http\Middleware\PreventBackHistory::class,
