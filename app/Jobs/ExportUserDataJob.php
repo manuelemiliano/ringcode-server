@@ -95,7 +95,7 @@ class ExportUserDataJob implements ShouldQueue
         );
 
         // Generar URL directa de MinIO (NO usa el controlador de Laravel)
-        $downloadUrl = public_storage_temporary_url(
+        $downloadUrl = Storage::disk('s3_public')->temporaryUrl(
             $path,
             now()->addHours(24),
             [
