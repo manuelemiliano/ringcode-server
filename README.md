@@ -86,6 +86,25 @@ cp .env.example .env
 sudo chmod 775 .env
 ```
 
+## 4.5 Opcional pero recomendado (ACLs) - Para respetar permisos
+
+Si usas chmod, cada vez que crees un archivo nuevo manualmente, podrías romper los permisos de nuevo. La forma profesional en Linux es usar ACLs (Access Control Lists).
+Ejecuta esto una sola vez en WEB-01, WEB-02, WORKER, y Reverb:
+
+```
+# 1. Instalar herramienta ACL (si no la tienes)
+sudo apt install acl -y
+
+# 2. Forzar permisos heredados para manuelaguado Y www-data
+# Esto significa: "Cualquier archivo nuevo que se cree aquí, dale permisos rwx a ambos usuarios automáticamente"
+sudo setfacl -R -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -m u:manuelaguado:rwx storage bootstrap/cache
+
+# 3. Establecer como "Default" (para futuros archivos)
+sudo setfacl -R -d -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -d -m u:manuelaguado:rwx storage bootstrap/cache
+```
+
 ## 5. Configurar Nginx
 
 Crea el archivo de configuración del sitio:
@@ -231,7 +250,7 @@ Desarrollo
 npm run dev
 ```
 
-#### Aumentar el límite de "Watchers"
+
 
 ## 14. Optimizar Laravel para producción
 
