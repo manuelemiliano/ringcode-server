@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\Api\VerifyWebhookSignature;
 
 
+
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
 

@@ -44,7 +44,7 @@ class SecurityHeaders
                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com; ". // EasyMDE (unpkg)
                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; ". // Google Fonts
                "font-src 'self' https://fonts.gstatic.com data:; ". // Iconos y Fuentes
-               "img-src 'self' data: https: " . $minioOrigin . "; ". // Imágenes
+               "img-src 'self' data: http: https: " . $minioOrigin . "; ". // Imágenes
                "connect-src 'self' ws: wss: http: https:;"; // WebSockets (Reverb) y APIs
 
         // Limpiamos los saltos de línea para que sea un header válido
