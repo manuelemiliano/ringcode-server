@@ -4,14 +4,6 @@
  <body class="antialiased flex h-full text-base text-foreground bg-background">
 @include('layouts.backend.partials.thememode')
   <!-- Page -->
-  <style>
-   .page-bg {
-		background-image: url('{{ asset('assets/media/images/2600x1200/bg-10.png') }}');
-    }
-    .dark .page-bg {
-        background-image: url('{{ asset('assets/media/images/2600x1200/bg-10-dark.png') }}');
-    }
-  </style>
   <div class="flex items-center justify-center grow bg-center bg-no-repeat page-bg">
    <div class="kt-card max-w-[440px] w-full">
     <div action="#" class="kt-card-content p-10" id="check_email_form" method="post">

@@ -49,7 +49,7 @@
                     <div class="flex flex-col gap-5 lg:gap-7.5">
                         <div class="flex flex-col gap-3">
                             <!-- Header -->
-                            <div class="bg-white border-b px-8 py-6 sticky top-0 z-10">
+                            <div class="border-b px-8 py-6 sticky top-0 z-10">
                                 <div class="flex items-center gap-3">
                                     <span
                                         class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded">Importante</span>
@@ -62,7 +62,7 @@
 
                             <!-- Contenido Scrollable -->
                             <div class="flex-1 overflow-y-auto p-8 bg-gray-50">
-                                <div class="prose max-w-none text-gray-700">
+                                <div class="prose max-w-none text-gray-400">
                                     {!! $htmlContent !!}
                                 </div>
                             </div>

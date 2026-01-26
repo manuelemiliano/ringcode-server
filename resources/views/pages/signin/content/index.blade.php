@@ -9,7 +9,7 @@
         background-image: url("{{ asset('assets/media/images/2600x1600/1.png') }}");
     }
     .dark .branded-bg {
-        background-image: url("{{ asset('assets/media/images/2600x1600/1-dark.png') }}");
+        background-image: url("{{ asset('assets/media/images/2600x1600/1-dark.webp') }}");
     }
 </style>
   <div class="grid lg:grid-cols-2 grow">
