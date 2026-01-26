@@ -27,6 +27,7 @@ use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Profile\ApiTokenController;
 use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\Api\VerifyWebhookSignature;
+use App\Http\Controllers\Admin\SystemErrorController;
 
 
 
@@ -121,6 +122,11 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
 
 // Rutas Protegidas (Administración)
 Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
+
+    Route::prefix('errores-sistema')->name('admin.errors.')->controller(SystemErrorController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:system.errors')->name('index');
+        Route::get('/api', 'data')->middleware('can:system.errors')->name('data');
+    }); 
 
     Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:legal.view')->name('index');
