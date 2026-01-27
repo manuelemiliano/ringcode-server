@@ -104,15 +104,23 @@
              <tr class="{{ request('highlight') == $s->usuario_id ? 'row-highlight' : '' }}">
               <td>
                <div class="flex items-center gap-2.5">
-                <img alt="" class="rounded-full size-7 shrink-0" src="{{ Storage::url($s->usuario->getConfig('avatar')) }}">
-                 <div class="flex flex-col">
-                  {{ substr($s->usuario->nombres, 0, 1) }}
-                 </div>
+                    @if ($avatar = $s->usuario->getConfig('avatar'))
+                        {{-- CASO 1: TIENE IMAGEN --}}
+                        <img 
+                            alt="Avatar de {{ $s->usuario->nombres }}" 
+                            class="rounded-full size-7 shrink-0 object-cover" 
+                            src="{{ Storage::url($avatar) }}"
+                        >
+                    @else
+                        {{-- CASO 2: NO TIENE IMAGEN (Mostrar Iniciales) --}}
+                        <div class="flex flex-col items-center justify-center" style="font-size:2em; color:blue;">
+                            {{ substr($s->usuario->nombres, 0, 1) }}
+                        </div>
+                    @endif
                  <div>
                     <a href="#" class="text-dark fw-bold text-hover-primary fs-6">{{ $s->usuario->nombres }}</a>
                     <span class="text-muted d-block fw-semibold">{{ $s->usuario->correo }}</span>
                 </div>
-                </img>
                </div>
               </td>
               <td>
