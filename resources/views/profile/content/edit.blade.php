@@ -553,7 +553,7 @@
             <form action="{{ route('profile.api_tokens.store') }}" method="POST" class="flex gap-3 items-end">
                 @csrf
                 <div class="flex-grow">
-                    <label class="form-label required">Nombre del Token (Ej: App Móvil, ERP)</label>
+                    <label class="form-label text-sm required">Nombre del Token (Ej: App Móvil, ERP)</label>
                     <input type="text" name="token_name" class="kt-input" required placeholder="Identificador del dispositivo o sistema">
                 </div>
                 <button type="submit" class="kt-btn btn-primary">Generar Nueva Llave</button>
