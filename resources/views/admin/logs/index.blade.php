@@ -112,7 +112,9 @@
      <!-- End of Container -->
 {{-- CONFIGURACIÓN Y SCRIPTS --}}
 <div id="logs-config" 
-    data-api-url="{{ route('admin.logs.data') }}">
+    data-api-url="{{ route('admin.logs.data') }}"
+    data-minio-url="{{ config('filesystems.disks.s3.url') }}"
+>
 </div>
 
 @push('scripts')

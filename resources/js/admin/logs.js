@@ -3,6 +3,7 @@
 // 1. LEER CONFIGURACIÓN (Puente PHP -> JS)
 const configEl = document.getElementById('logs-config');
 const API_URL = configEl ? configEl.dataset.apiUrl : '';
+const MINIO_URL = configEl ? configEl.dataset.minioUrl : '/storage'; // Fallback
 
 var KTLogsTable = (function () {
     var init = function () {
@@ -28,16 +29,19 @@ var KTLogsTable = (function () {
                 user: {
                     title: 'Usuario',
                     render: function (value, row) {
-                        var stateClass = row.user.is_guest ? 'bg-gray-100 text-gray-600' : 'bg-blue-50 text-blue-600';
+                        var avatarHtml = '';
+                        if (row.user.avatar) {
+                            // Usamos STORAGE_URL pasada desde PHP
+                            avatarHtml = `<img src="${MINIO_URL}/${row.user.avatar}" class="w-10 kafuz h-10 rounded-full object-cover">`;
+                        } else {
+                            var initials = row.user.name.charAt(0).toUpperCase();
+                            avatarHtml = `<div style="font-size:2em; color:blue;" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;
+                        }
                         return `
                             <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${stateClass}">
-                                    ${row.user.avatar}
-                                </div>
+                                ${avatarHtml}
                                 <div class="flex flex-col">
-                                    <span class="text-gray-800 font-semibold text-sm cursor-pointer">
-                                        ${row.user.name}
-                                    </span>
+                                    <span class="text-gray-800 font-semibold text-sm hover:text-blue-600 cursor-pointer">${row.user.name}</span>
                                     <span class="text-gray-400 text-xs">${row.user.email}</span>
                                 </div>
                             </div>`;
