@@ -2,8 +2,6 @@
 @section('content')
     @include('pages.administracion.content.index')
 @endsection
-<x-backend.navigation-menu :active="$currentRoute">
-</x-backend.navigation-menu>
 <x-shared.theme-mode>
 </x-shared.theme-mode>
 
