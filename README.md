@@ -40,6 +40,8 @@ sudo systemctl status mongod
 sudo systemctl enable mongod
 
 #Connector php
+sudo apt update
+sudo apt install software-properties-common -y
 sudo add-apt-repository ppa:ondrej/php
 sudo apt-get update
 #sudo apt-get install php8.3-mongodb
