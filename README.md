@@ -7,7 +7,8 @@ sudo su
 apt-get update
 apt-get upgrade
 sudo apt install nginx
-sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
+sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
+sudo systemctl status php8.4-fpm
 ```
 
 ## 1.5 Instalar MongoDB:
@@ -132,7 +133,7 @@ server {
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock; # Verifica tu versión de PHP
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock; # Verifica tu versión de PHP
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     }
 
