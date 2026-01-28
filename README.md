@@ -240,6 +240,9 @@ composer install
 ```bash
 sudo apt install redis
 sudo apt install php-redis
+
+sudo apt update
+sudo apt install php8.3-redis -y
 ```
 
 ## 16.  Configurar el archivo .env
