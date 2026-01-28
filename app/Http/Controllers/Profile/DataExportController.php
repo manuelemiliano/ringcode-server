@@ -11,115 +11,152 @@ use App\Models\AuditLog;
 use App\Models\Catalogo;
 use App\Models\ConfiguracionUsuario;
 use App\Jobs\ExportUserDataJob;
+use Illuminate\Support\Facades\Storage;
+
 
 class DataExportController extends Controller
 {
-
     /**
-     * Inicia la solicitud (Protegido por password.confirm)
-     * @return RedirectResponse
+     * Solicitar exportación asíncrona (protegido por password.confirm)
      */
     public function requestExport(): RedirectResponse
     {
         /** @var \App\Models\Usuario $user */
         $user = Auth::user();
 
-        // Despachar el trabajo a la cola (Horizon)
+        // Despachar job a la cola
         ExportUserDataJob::dispatch($user)->onQueue('default');
 
-        // Redirección inmediata al perfil
         return redirect()->route('profile.edit')
             ->with('success', 'La solicitud de exportación ha comenzado. Recibirás un correo electrónico con el enlace de descarga cuando el archivo esté listo.');
     }
 
     /**
-     * Método para servir el archivo (Protegido por URL firmada)
-     * @param Request $request
-     * @param string $filename
-     * @return StreamedResponse
+     * Descargar archivo usando token (desde S3 a través de Laravel)
      */
-    public function downloadFile(Request $request, string $filename): StreamedResponse
+    public function downloadFile(Request $request, string $token): StreamedResponse
     {
-        // Verificar firma (Seguridad extra)
-        if (! $request->hasValidSignature()) {
-            abort(403, 'El enlace ha expirado o no es válido.');
+        // 1. Obtener datos del token desde cache
+        $exportData = Cache::get('export_token_' . $token);
+        
+        if (!$exportData) {
+            abort(404, 'El enlace ha expirado o no es válido.');
         }
 
-        // Sanitización básica aunque Laravel protege el routing
-        $path = 'private/exports/' . basename($filename);
+        // 2. Validar que el usuario autenticado sea el dueño del archivo
+        /** @var \App\Models\Usuario $user */
+        $user = Auth::user();
+        
+        if ($exportData['user_id'] !== $user->id) {
+            abort(403, 'No tienes permiso para descargar este archivo.');
+        }
 
-        // 1. Verificar en disco LOCAL
-        if (! \Illuminate\Support\Facades\Storage::disk('local')->exists($path)) {
+        // 3. Verificar que el archivo existe en S3
+        $path = $exportData['path'];
+        
+        if (!Storage::disk('s3')->exists($path)) {
             abort(404, 'El archivo ya no existe o ha expirado.');
         }
 
-        // 2. Descargar del disco LOCAL (Retorna StreamedResponse)
-        return \Illuminate\Support\Facades\Storage::disk('local')->download($path);
+        // 4. Opcional: Eliminar el token después de usarlo (descarga única)
+        // Cache::forget('export_token_' . $token);
+
+        // 5. Descargar desde S3 y servir al usuario
+        return Storage::disk('s3')->download(
+            $path,
+            $exportData['filename'],
+            [
+                'Content-Type' => 'application/json',
+                'Content-Disposition' => 'attachment; filename="' . $exportData['filename'] . '"'
+            ]
+        );
     }
 
     /**
-     * Descarga directa síncrona (Método alternativo)
-     * @param Request $request
-     * @return StreamedResponse
+     * Descarga directa síncrona (sin cola, sin correo)
+     * Útil para testing o necesidades inmediatas
      */
     public function download(Request $request): StreamedResponse
     {
         /** @var \App\Models\Usuario $user */
         $user = Auth::user();
         
-        $timestamp = now()->format('Y-m-d_H-i-s');
+        $timestamp = now()->format('Y-m-d_His');
         $filename = "my_data_{$user->usuario}_{$timestamp}.json";
 
-        // 1. Datos de Cuenta (Core)
-        $accountData = $user->only(['nombres', 'apellido_paterno', 'apellido_materno', 'usuario', 'correo', 'created_at']);
+        // Recolectar datos
+        $exportData = $this->collectUserData($user);
+
+        // Retornar descarga directa
+        return response()->streamDownload(function () use ($exportData) {
+            echo json_encode($exportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        }, $filename, [
+            'Content-Type' => 'application/json',
+        ]);
+    }
+
+    /**
+     * Recolectar datos del usuario (método privado para descarga síncrona)
+     */
+    private function collectUserData($user): array
+    {
+        // 1. Datos de Cuenta
+        $accountData = $user->only([
+            'nombres', 
+            'apellido_paterno', 
+            'apellido_materno', 
+            'usuario', 
+            'correo', 
+            'created_at'
+        ]);
         
-        // Null safe operator para evitar errores si la relación no está cargada
         $accountData['estatus'] = $user->estatus->etiqueta ?? 'Desconocido';
 
-        // 2. Datos de Perfil Extendido
+        // 2. Datos de Perfil
         $profileData = [];
         $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
         
         if ($idActivo !== null) {
             $configs = $user->configuraciones()
-                            ->where('cat_status', $idActivo)
-                            ->get();
+                ->where('cat_status', $idActivo)
+                ->get();
 
             foreach ($configs as $config) {
-                /** @var ConfiguracionUsuario $config */
                 $profileData[$config->clave] = $user->getConfig($config->clave);
             }
         }
 
         // 3. Historial Legal
-        $legalData = $user->aceptaciones()->with('version.documento')->get()->map(function ($aceptacion) {
-            return [
-                'documento' => $aceptacion->version->documento->nombre ?? 'Desconocido',
-                'version_aceptada' => $aceptacion->version->version,
-                'fecha_aceptacion' => $aceptacion->aceptado_en,
-                'ip' => $aceptacion->ip_address,
-                'user_agent' => $aceptacion->user_agent
-            ];
-        });
+        $legalData = $user->aceptaciones()
+            ->with('version.documento')
+            ->get()
+            ->map(function ($aceptacion) {
+                return [
+                    'documento' => $aceptacion->version->documento->nombre ?? 'Desconocido',
+                    'version_aceptada' => $aceptacion->version->version,
+                    'fecha_aceptacion' => $aceptacion->aceptado_en,
+                    'ip' => $aceptacion->ip_address,
+                    'user_agent' => $aceptacion->user_agent
+                ];
+            });
 
         // 4. Logs de Actividad
         $auditData = AuditLog::where('usuario_id', (int)$user->id)
-                             ->orderBy('created_at', 'desc')
-                             ->limit(1000)
-                             ->get()
-                             ->map(function ($log) {
-                                 return [
-                                     'fecha' => $log->created_at->toDateTimeString(),
-                                     'accion' => $log->permiso,
-                                     'metodo' => $log->metodo,
-                                     'url' => $log->url,
-                                     'ip' => $log->ip,
-                                     'detalles' => $log->payload
-                                 ];
-                             });
+            ->orderBy('created_at', 'desc')
+            ->limit(1000)
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'fecha' => $log->created_at->toDateTimeString(),
+                    'accion' => $log->permiso,
+                    'metodo' => $log->metodo ?? null,
+                    'url' => $log->url ?? null,
+                    'ip' => $log->ip,
+                    'detalles' => $log->payload
+                ];
+            });
 
-        // Estructura Final del JSON
-        $exportData = [
+        return [
             'meta' => [
                 'generated_at' => now()->toDateTimeString(),
                 'generator' => config('app.name'),
@@ -130,10 +167,5 @@ class DataExportController extends Controller
             'consentimientos_legales' => $legalData,
             'historial_actividad_reciente' => $auditData
         ];
-
-        // Retornar descarga stream
-        return response()->streamDownload(function () use ($exportData) {
-            echo json_encode($exportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-        }, $filename);
     }
 }

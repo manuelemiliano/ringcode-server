@@ -103,14 +103,6 @@
        </div>
 
        <div class="col-span-2">
-        <style>
-            .upgrade-bg {
-            background-image: url('assets/media/images/2600x1200/bg-14.png');
-            }
-            .dark .upgrade-bg {
-            background-image: url('assets/media/images/2600x1200/bg-14-dark.png');
-            }
-        </style>
         <div class="kt-card rounded-xl"  style="padding:20px;">
             <!-- 
                 Aquí inyectamos el HTML generado por Parsedown.
@@ -127,7 +119,7 @@
         <div class="kt-card grow">
          <div class="kt-card-content pt-4 pb-3">
 
-            <div class="bg-white p-4 rounded">
+            <div class="p-4 rounded">
                 <h4 class="text-base font-medium text-mono hover:text-primary mb-px">Audiencia (Roles)</h4>
                 <div class="flex flex-wrap gap-1">
                     @foreach($legal->roles as $rol)
@@ -142,7 +134,7 @@
        <div class="col-span-2 lg:col-span-1 flex">
         <div class="kt-card grow">
          <div class="kt-card-content lg:7.5">
-            <div class="bg-white p-4 rounded">
+            <div class="p-4 rounded">
                 <h4 class="text-base font-medium text-mono hover:text-primary mb-px">Detalles Técnicos</h4>
                 <p class="text-base font-smedium text-mono hover:text-primary">Slug: <code class="text-pink-600">{{ $legal->slug }}</code></p>
                 <p class="text-base font-smedium text-mono hover:text-primary">Obligatoriedad: {{ $legal->obligatorio ? 'Sí (Bloquea pantalla)' : 'No (Opcional)' }}</p>

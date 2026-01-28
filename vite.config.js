@@ -18,6 +18,7 @@ export default defineConfig({
                 'resources/js/admin/legal.js',
                 'resources/js/admin/roles.js',
                 'resources/js/admin/permissions.js',
+                'resources/js/admin/system-errors.js',
             ],
             refresh: true,
         }),
@@ -33,17 +34,17 @@ export default defineConfig({
     server: {
         // 1. Escuchar en red
         host: '0.0.0.0',
-        
+
         // 2. Forzar el puerto 5173 (Si está ocupado, fallará en lugar de cambiar a 5176)
         port: 5173,
-        strictPort: true, 
+        strictPort: true,
 
         // 3. LA SOLUCIÓN AL ERROR: Permitir CORS explícitamente
         cors: true,
-        
+
         // 4. Configuración para que el navegador sepa dónde buscar (Tu IP real)
         hmr: {
-            host: '192.168.1.64', 
+            host: '192.168.1.64',
         },
     },
 });

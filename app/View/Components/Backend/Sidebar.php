@@ -1,0 +1,96 @@
+<?php
+
+namespace App\View\Components\Backend;
+
+use Illuminate\View\Component;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+
+class Sidebar extends Component
+{
+    public array $menu;
+    public string $currentRoute;
+
+    public function __construct()
+    {
+        $this->currentRoute = Route::currentRouteName() ?? '';
+        $this->menu = $this->defineMenu();
+    }
+
+    public function render()
+    {
+        return view('components.backend.sidebar');
+    }
+
+    /**
+     * Define la estructura completa del menú.
+     */
+    private function defineMenu(): array
+    {
+        return [
+            // SECCIÓN: FRAMEWORK
+            [
+                'type' => 'heading',
+                'title' => 'Framework',
+            ],
+            
+            // SECCIÓN: PERSONAL
+            [
+                'title' => 'Personal',
+                'icon' => 'ki-profile-circle',
+                'permission' => 'edicion.perfil', // Permiso padre
+                'active_prefixes' => ['profile'], // Para mantener abierto el acordeón
+                'submenu' => [
+                    [
+                        'title' => 'Mi Perfil',
+                        'route' => 'profile.edit',
+                        'permission' => 'edicion.perfil',
+                    ]
+                ]
+            ],
+
+            // SECCIÓN: ADMINISTRACIÓN
+            [
+                'title' => 'Administración',
+                'icon' => 'ki-setting-4',
+                'active_prefixes' => ['admin', 'horizon'],
+                // Lista de permisos: Si el usuario tiene ALGUNO de estos, ve el padre
+                'any_permission' => [
+                    'roles.view', 'permissions.view', 'system.config', 'legal.view',
+                    'users.view', 'horizon.view', 'sessions.manage', 'audit.search',
+                    'audit.view', 'catalogos.view', 'system.errors'
+                ],
+                'submenu' => [
+                    // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
+                    [
+                        'title' => 'Roles & Permisos',
+                        'active_prefixes' => ['admin.roles', 'admin.permissions'],
+                        'any_permission' => ['roles.view', 'permissions.view'],
+                        'submenu' => [
+                            [
+                                'title' => 'Roles',
+                                'route' => 'admin.roles.index',
+                                'permission' => 'roles.view',
+                            ],
+                            [
+                                'title' => 'Permisos',
+                                'route' => 'admin.permissions.index',
+                                'permission' => 'permissions.view',
+                            ],
+                        ]
+                    ],
+                    // ITEMS NORMALES
+                    ['title' => 'Sistema', 'route' => 'admin.config.index', 'permission' => 'system.config'],
+                    ['title' => 'Documentos legales', 'route' => 'admin.legal.index', 'permission' => 'legal.view'],
+                    ['title' => 'Control de Usuarios', 'route' => 'admin.users.index', 'permission' => 'users.view'],
+                    ['title' => 'Laravel Horizon', 'route' => 'horizon.index', 'permission' => 'horizon.view'],
+                    ['title' => 'Control de Sesiones', 'route' => 'admin.sessions.index', 'permission' => 'sessions.manage'],
+                    ['title' => 'Auditoría', 'route' => 'admin.auditoria.index', 'permission' => 'audit.search'],
+                    ['title' => 'Errores del Sistema', 'route' => 'admin.errors.index', 'permission' => 'system.errors'],
+                    ['title' => 'Registro de accesos', 'route' => 'admin.logs.index', 'permission' => 'audit.view'],
+                    ['title' => 'Catálogos', 'route' => 'admin.catalogos.index', 'permission' => 'catalogos.view'],
+                ]
+            ]
+        ];
+    }
+}

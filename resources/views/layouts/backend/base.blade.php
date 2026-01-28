@@ -8,7 +8,16 @@
     <!-- Main -->
     <div class="flex grow">
         <!-- Sidebar -->
-        @include('layouts.backend.partials.sidebar')
+        <div class="d-flex flex-column flex-root app-root" id="kt_app_root">
+            <div class="app-page flex-column flex-column-fluid" id="kt_app_page">
+                
+                <x-backend.sidebar />
+
+                <div class="app-wrapper flex-column flex-row-fluid" id="kt_app_wrapper">
+                    ...
+                </div>
+            </div>
+        </div>
         <!-- End of Sidebar -->
         <!-- Wrapper -->
         <div class="kt-wrapper flex grow flex-col">

@@ -85,16 +85,22 @@ return [
 
         'mongodb' => [
             'driver' => 'mongodb',
-            'host' => env('DB_MONGO_HOST', '127.0.0.1'),
-            'port' => env('DB_MONGO_PORT', 27017),
-            'database' => env('DB_MONGO_DATABASE', 'auditoria_db'),
-            'username' => env('DB_MONGO_USERNAME', ''),
-            'password' => env('DB_MONGO_PASSWORD', ''),
+            
+            // Prioridad 1: DSN completo (ideal para K8s con ConfigMaps/Secrets)
+            'dsn' => env('MONGODB_DSN'),
+            
+            // Prioridad 2: Construcción manual (fallback)
+            'host' => env('DB_MONGO_HOST'),
+            'port' => env('DB_MONGO_PORT'),
+            'database' => env('DB_MONGO_DATABASE'),
+            'username' => env('DB_MONGO_USERNAME'),
+            'password' => env('DB_MONGO_PASSWORD'),
+            
             'options' => [
-                'database' => 'admin', // base de datos de autenticación si aplica
+                'database' => env('DB_MONGO_AUTH_DATABASE', 'admin'),
             ],
         ],
-
+        
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),

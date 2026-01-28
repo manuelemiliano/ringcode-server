@@ -12,6 +12,11 @@ class SecurityHeaders
     {
         $response = $next($request);
 
+        // 2. Limpieza de URL: Extraer solo el Origen (IP:Puerto) para evitar errores de ruta
+        // Esto convierte "http://192.168.1.125:9000/bucket" en "http://192.168.1.125:9000"
+        $rawUrl = config('filesystems.disks.s3.url');
+        $minioOrigin = parse_url($rawUrl, PHP_URL_SCHEME) . '://' . parse_url($rawUrl, PHP_URL_HOST) . (parse_url($rawUrl, PHP_URL_PORT) ? ':' . parse_url($rawUrl, PHP_URL_PORT) : '');
+
         // 1. ANTI-CLICKJACKING
         // Evita que tu sitio sea cargado dentro de un iframe en otro dominio.
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
@@ -34,11 +39,12 @@ class SecurityHeaders
         // 5. CONTENT SECURITY POLICY (CSP) - EL ESCUDO PRINCIPAL
         // Define desde dónde se pueden cargar scripts, estilos y fuentes.
         // Hemos incluido 'unsafe-inline' porque Metronic y Livewire/Alpine suelen requerirlo.
+
         $csp = "default-src 'self'; ".
                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com; ". // EasyMDE (unpkg)
                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; ". // Google Fonts
                "font-src 'self' https://fonts.gstatic.com data:; ". // Iconos y Fuentes
-               "img-src 'self' data: https:; ". // Imágenes
+               "img-src 'self' data: http: https: " . $minioOrigin . "; ". // Imágenes
                "connect-src 'self' ws: wss: http: https:;"; // WebSockets (Reverb) y APIs
 
         // Limpiamos los saltos de línea para que sea un header válido

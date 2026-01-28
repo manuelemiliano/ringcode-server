@@ -183,6 +183,7 @@
      data-destroy-url="{{ route('admin.users.destroy', 0) }}"
      data-audit-url="{{ route('admin.auditoria.index') }}"
      data-storage-url="{{ asset('storage') }}"
+     data-minio-url="{{ config('filesystems.disks.s3.url') }}"
 ></div>
 
 @push('scripts')

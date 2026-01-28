@@ -1,7 +1,7 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
-    
+
     // Función de inicialización con reintento
     const initSessionsListener = () => {
         // Verificar si Echo ya cargó (desde app.js)

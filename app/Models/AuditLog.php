@@ -22,8 +22,17 @@ class AuditLog extends Model
     /** @var string */
     protected $connection = 'mongodb';
 
+    // el nombre lo obtiene del nombre del archivo
+
+    /* Tu Clase: AuditLog
+    La Lógica de Laravel:
+    Separa las mayúsculas: Audit, Log.
+    Convierte a minúsculas y guiones bajos (snake_case):audit_log.
+    Pluraliza la última palabra: audit_logs.
+     */
     /** @var string */
-    protected $collection = 'auditoria';
+    protected $collection = 'audit_logs';
+    protected $table = 'audit_logs'; 
 
     /** @var list<string> */
     protected $fillable = [

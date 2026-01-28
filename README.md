@@ -7,7 +7,8 @@ sudo su
 apt-get update
 apt-get upgrade
 sudo apt install nginx
-sudo apt install php-fpm php-mysql php-cli php-curl php-mbstring php-xml php-bcmath php-zip unzip -y
+sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
+sudo systemctl status php8.4-fpm
 ```
 
 ## 1.5 Instalar MongoDB:
@@ -40,6 +41,8 @@ sudo systemctl status mongod
 sudo systemctl enable mongod
 
 #Connector php
+sudo apt update
+sudo apt install software-properties-common -y
 sudo add-apt-repository ppa:ondrej/php
 sudo apt-get update
 #sudo apt-get install php8.3-mongodb
@@ -68,6 +71,7 @@ curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin 
 ```bash
 sudo chown -R manuelaguado:manuelaguado /var/www
 cd /var/www/
+sudo apt install git
 git clone https://github.com/activemediacdmx/Framedev12.git framedev12
 ```
 
@@ -84,6 +88,25 @@ sudo chown -R manuelaguado:www-data /var/www/framedev12
 composer install
 cp .env.example .env
 sudo chmod 775 .env
+```
+
+## 4.5 Opcional pero recomendado (ACLs) - Para respetar permisos
+
+Si usas chmod, cada vez que crees un archivo nuevo manualmente, podrías romper los permisos de nuevo. La forma profesional en Linux es usar ACLs (Access Control Lists).
+Ejecuta esto una sola vez en WEB-01, WEB-02, WORKER, y Reverb:
+
+```
+# 1. Instalar herramienta ACL (si no la tienes)
+sudo apt install acl -y
+
+# 2. Forzar permisos heredados para manuelaguado Y www-data
+# Esto significa: "Cualquier archivo nuevo que se cree aquí, dale permisos rwx a ambos usuarios automáticamente"
+sudo setfacl -R -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -m u:manuelaguado:rwx storage bootstrap/cache
+
+# 3. Establecer como "Default" (para futuros archivos)
+sudo setfacl -R -d -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -d -m u:manuelaguado:rwx storage bootstrap/cache
 ```
 
 ## 5. Configurar Nginx
@@ -110,7 +133,7 @@ server {
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock; # Verifica tu versión de PHP
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock; # Verifica tu versión de PHP
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     }
 
@@ -181,35 +204,6 @@ Primero crea la base de datos en MariaDB, luego ejecuta:
 php artisan migrate
 ```
 
-## 12. Configurar Vite para Asset Building
-
-Crea o edita el archivo `vite.config.js`:
-
-```js
-import { defineConfig } from 'vite';
-import laravel from 'laravel-vite-plugin';
-
-export default defineConfig({
-    plugins: [
-        laravel({
-            input: [
-                'resources/css/app.css',
-                'resources/js/app.js'
-            ],
-            refresh: true,
-        }),
-    ],
-    build: {
-        rollupOptions: {
-            external: [
-                // Exclude Metronic assets from Vite bundling
-                /^\/assets\/.*/
-            ]
-        }
-    }
-});
-```
-
 ## 13. Construir assets para producción
 
 ```bash
@@ -231,7 +225,7 @@ Desarrollo
 npm run dev
 ```
 
-#### Aumentar el límite de "Watchers"
+
 
 ## 14. Optimizar Laravel para producción
 
@@ -247,6 +241,9 @@ composer install
 ```bash
 sudo apt install redis
 sudo apt install php-redis
+
+sudo apt update
+sudo apt install php8.3-redis -y
 ```
 
 ## 16.  Configurar el archivo .env
@@ -438,17 +435,5 @@ sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
 sudo apt-get install php8.4-soap
 ```
 ---
-
-## 23. Configuración del Entorno de Ejecución (Linux Crontab)
-
-```bash
-sudo crontab -u www-data -e
-```
-
-Agregar la siguiente línea:
-
-```bash
-* * * * * cd /var/www/framedev12 && php artisan schedule:run >> /dev/null 2>&1
-```
 
 > 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.

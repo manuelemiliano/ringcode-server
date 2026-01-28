@@ -15,6 +15,38 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // CONFIGURACIÓN DE PROXIES DE CONFIANZA
+        $trustedProxies = env('TRUST_PROXIES', null);
+        
+        if ($trustedProxies) {
+            // Si es '*', confiar en todos
+            if ($trustedProxies === '*') {
+                $middleware->trustProxies(at: '*');
+            } else {
+                // Convertir string separado por comas en array
+                $proxiesArray = array_map('trim', explode(',', $trustedProxies));
+                $middleware->trustProxies(at: $proxiesArray);
+            }
+        }
+
+        // Configurar headers de confianza
+        $trustHeaders = match(env('TRUST_PROXY_HEADERS', 'all')) {
+            'all' => Request::HEADER_X_FORWARDED_FOR |
+                     Request::HEADER_X_FORWARDED_HOST |
+                     Request::HEADER_X_FORWARDED_PORT |
+                     Request::HEADER_X_FORWARDED_PROTO |
+                     Request::HEADER_X_FORWARDED_PREFIX,
+            'aws_elb' => Request::HEADER_X_FORWARDED_AWS_ELB,
+            'for_only' => Request::HEADER_X_FORWARDED_FOR,
+            default => Request::HEADER_X_FORWARDED_FOR |
+                       Request::HEADER_X_FORWARDED_HOST |
+                       Request::HEADER_X_FORWARDED_PORT |
+                       Request::HEADER_X_FORWARDED_PROTO |
+                       Request::HEADER_X_FORWARDED_PREFIX,
+        };
+
+        $middleware->trustProxies(headers: $trustHeaders); 
+
         $middleware->alias([
             'no-cache' => \App\Http\Middleware\PreventBackHistory::class,
             'auditar' => \App\Http\Middleware\AuditMiddleware::class,

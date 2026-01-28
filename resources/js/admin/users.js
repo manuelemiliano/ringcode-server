@@ -7,6 +7,7 @@ const EDIT_URL_TEMPLATE = configEl ? configEl.dataset.editUrl : '';
 const DESTROY_URL_TEMPLATE = configEl ? configEl.dataset.destroyUrl : '';
 const AUDIT_URL_TEMPLATE = configEl ? configEl.dataset.auditUrl : '';
 const STORAGE_URL = configEl ? configEl.dataset.storageUrl : '/storage'; // Fallback
+const MINIO_URL = configEl ? configEl.dataset.minioUrl : '/storage'; // Fallback
 
 var KTUsersTable = (function () {
     var init = function () {
@@ -24,7 +25,7 @@ var KTUsersTable = (function () {
             requestMethod: 'GET',
             search: {
                 delay: 400,
-                key: 'search' 
+                key: 'search'
             },
             mapResponse: function (response) { return response; },
             columns: {
@@ -34,7 +35,7 @@ var KTUsersTable = (function () {
                         var avatarHtml = '';
                         if (row.avatar) {
                             // Usamos STORAGE_URL pasada desde PHP
-                            avatarHtml = `<img src="${STORAGE_URL}/${row.avatar}" class="w-10 h-10 rounded-full object-cover">`;
+                            avatarHtml = `<img src="${MINIO_URL}/${row.avatar}" class="w-10 kafuz h-10 rounded-full object-cover">`;
                         } else {
                             var initials = value.charAt(0).toUpperCase();
                             avatarHtml = `<div style="font-size:2em; color:blue;" class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">${initials}</div>`;
@@ -54,7 +55,7 @@ var KTUsersTable = (function () {
                     render: function (value, row) {
                         if (!row.roles || row.roles.length === 0) return '<span class="text-gray-300 text-xs">-</span>';
                         var html = '';
-                        row.roles.forEach(function(role) {
+                        row.roles.forEach(function (role) {
                             html += `<span class="mt-2 kt-badge kt-badge-primary kt-badge-outline rounded-[30px]"><span class="kt-badge-dot size-1.5"></span>${role.name}</span>`;
                         });
                         return html;
@@ -64,17 +65,17 @@ var KTUsersTable = (function () {
                     title: 'Estatus',
                     render: function (val, row) {
                         var color = 'bg-gray-100 text-gray-800';
-                        if(val.includes('Activo')) color = 'bg-green-100 text-green-800';
-                        if(val.includes('Suspendido') || val.includes('Bloqueado')) color = 'bg-red-100 text-red-800';
+                        if (val.includes('Activo')) color = 'bg-green-100 text-green-800';
+                        if (val.includes('Suspendido') || val.includes('Bloqueado')) color = 'bg-red-100 text-red-800';
                         return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${color}">${val}</span>`;
                     }
                 },
                 created_at: { title: 'Alta' },
                 actions: {
                     title: 'Acciones',
-                    render: function(value, row) {
+                    render: function (value, row) {
                         if (row.is_me) return '<span class="kt-badge kt-badge-outline kt-badge kt-badge-outline kt-badge-primary">Tu cuenta</span>';
-                        
+
                         var editUrl = EDIT_URL_TEMPLATE.replace('/0', '/' + row.id);
                         var deleteUrl = DESTROY_URL_TEMPLATE.replace('/0', '/' + row.id);
                         var auditUrl = AUDIT_URL_TEMPLATE + "?user_id=" + row.id;
@@ -115,10 +116,10 @@ var KTUsersTable = (function () {
 
 // --- LÓGICA DE ELIMINACIÓN (Global) ---
 
-window.confirmDelete = function(url) {
+window.confirmDelete = function (url) {
     const deleteForm = document.getElementById('delete_form_generic');
-    if(deleteForm) deleteForm.action = url;
-    
+    if (deleteForm) deleteForm.action = url;
+
     const deleteModal = document.getElementById('modal_delete_confirm');
     if (typeof KTModal !== 'undefined') {
         const modal = KTModal.getInstance(deleteModal);
@@ -126,13 +127,13 @@ window.confirmDelete = function(url) {
     }
 }
 
-window.submitDelete = function() {
+window.submitDelete = function () {
     document.getElementById('delete_form_generic').submit();
 }
 
 // Inicialización
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() { KTUsersTable.init(); });
+    document.addEventListener('DOMContentLoaded', function () { KTUsersTable.init(); });
 } else {
     KTUsersTable.init();
 }

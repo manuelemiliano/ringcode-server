@@ -111,7 +111,11 @@
      </div>
      <!-- End of Container -->
 {{-- CONFIGURACIÓN Y SCRIPTS --}}
-<div id="logs-config" data-api-url="{{ route('admin.logs.data') }}"></div>
+<div id="logs-config" 
+    data-api-url="{{ route('admin.logs.data') }}"
+    data-minio-url="{{ config('filesystems.disks.s3.url') }}"
+>
+</div>
 
 @push('scripts')
     @vite('resources/js/admin/logs.js')

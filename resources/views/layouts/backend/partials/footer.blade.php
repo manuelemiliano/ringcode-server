@@ -13,7 +13,7 @@
             </div>
             <nav class="flex order-1 md:order-2 gap-4 font-normal text-sm text-secondary-foreground">
                 <a class="hover:text-primary" target="_blank" href="https://github.com/activemediacdmx/Framedev12">
-                    GitHub
+                    Node: {{ gethostname() }} | IP: {{ $_SERVER['SERVER_ADDR'] ?? 'N/A' }}
                 </a>
             </nav>
         </div>
