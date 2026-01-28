@@ -70,6 +70,7 @@ curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin 
 ```bash
 sudo chown -R manuelaguado:manuelaguado /var/www
 cd /var/www/
+sudo apt install git
 git clone https://github.com/activemediacdmx/Framedev12.git framedev12
 ```
 
@@ -200,35 +201,6 @@ Primero crea la base de datos en MariaDB, luego ejecuta:
 
 ```bash
 php artisan migrate
-```
-
-## 12. Configurar Vite para Asset Building
-
-Crea o edita el archivo `vite.config.js`:
-
-```js
-import { defineConfig } from 'vite';
-import laravel from 'laravel-vite-plugin';
-
-export default defineConfig({
-    plugins: [
-        laravel({
-            input: [
-                'resources/css/app.css',
-                'resources/js/app.js'
-            ],
-            refresh: true,
-        }),
-    ],
-    build: {
-        rollupOptions: {
-            external: [
-                // Exclude Metronic assets from Vite bundling
-                /^\/assets\/.*/
-            ]
-        }
-    }
-});
 ```
 
 ## 13. Construir assets para producción
