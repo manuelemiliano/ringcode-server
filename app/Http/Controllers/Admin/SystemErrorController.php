@@ -6,15 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\SystemErrorLog;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\View\View;
+use Illuminate\Http\JsonResponse;
 
 class SystemErrorController extends Controller
 {
-    public function index()
+    public function index() : View
     {
         return view('admin.errors.index');
     }
 
-public function data(Request $request)
+public function data(Request $request) : JsonResponse
     {
         $query = SystemErrorLog::query();
 

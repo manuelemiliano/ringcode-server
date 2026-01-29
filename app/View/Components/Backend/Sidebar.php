@@ -8,6 +8,9 @@ use Illuminate\Support\Str;
 
 class Sidebar extends Component
 {
+    /**
+     * @var array<int, array<string, mixed>>
+     */
     public array $menu;
     public string $currentRoute;
 
@@ -24,6 +27,8 @@ class Sidebar extends Component
 
     /**
      * Define la estructura completa del menú.
+     *
+     * @return array<int, array<string, mixed>>
      */
     private function defineMenu(): array
     {

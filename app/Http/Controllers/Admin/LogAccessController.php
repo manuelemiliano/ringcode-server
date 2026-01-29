@@ -92,7 +92,7 @@ class LogAccessController extends Controller
                 'user' => [
                     'name' => $log->usuario ? ($log->usuario->nombres.' '.$log->usuario->apellido_paterno) : 'Invitado',
                     'email' => $log->usuario ? $log->usuario->correo : $log->usuario_input,
-                    'avatar' => $log->usuario->getConfig('avatar'),
+                    'avatar' => $log->usuario?->getConfig('avatar'),
                     'is_guest' => ! $log->usuario,
                 ],
                 'ip_info' => [

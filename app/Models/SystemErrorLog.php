@@ -3,18 +3,26 @@
 namespace App\Models;
 
 use MongoDB\Laravel\Eloquent\Model;
-
+/**
+ * @property mixed $_id
+ * @property \Carbon\Carbon|null $datetime
+ * @property string|null $message
+ * @property string|null $level_name
+ * @property int|null $level
+ * @property array<string, mixed>|null $context
+ * @property array<string, mixed>|null $extra
+ */
 class SystemErrorLog extends Model
 {
     protected $connection = 'mongodb';
 
-    // --- LA CORRECCIÓN ---
-    // Forzamos el nombre exacto para que laravel no dedesca el nombre a partir del nombre del archivo
-	// php artisan tinker.
-	// (new \App\Models\SystemErrorLog)->getTable();
+
+    /** @var string */ //
     protected $collection = 'system_errors'; 
+
+    /** @var string */ //
     protected $table = 'system_errors'; 
-    // ---------------------
+
 
     protected $fillable = [
         'message', 'context', 'level', 'level_name', 'channel', 'datetime', 'extra'

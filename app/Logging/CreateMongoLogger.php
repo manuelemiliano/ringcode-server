@@ -9,13 +9,14 @@ use Monolog\Handler\FallbackGroupHandler;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\App;
 use MongoDB\Client;
+use Monolog\LogRecord;
 
 class CreateMongoLogger
 {
     /**
      * Create a custom Monolog instance.
      *
-     * @param  array  $config
+     * @param  array<string, mixed>  $config
      * @return \Monolog\Logger
      */
     public function __invoke(array $config)
@@ -26,8 +27,14 @@ class CreateMongoLogger
         $connection = DB::connection('mongodb');
         
         // Obtenemos el cliente nativo (MongoDB\Client) y el nombre de la BD.
-        /** @var \MongoDB\Client $client */
+        /** @var \MongoDB\Laravel\Connection $connection */
         $client = $connection->getClient();
+        if (! $client) {
+            throw new \RuntimeException('No se pudo obtener la instancia del cliente MongoDB.');
+        }
+
+
+
         $databaseName = $connection->getDatabaseName();
         $collectionName = 'system_errors';
 
@@ -58,14 +65,15 @@ class CreateMongoLogger
         $logger->pushHandler($handler);
 
         // 6. Agregar Procesador para Contexto Extra (Environment)
-        $logger->pushProcessor(function ($record) {
-            // Monolog 3 (Laravel 10/11/12) usa objetos LogRecord o arrays dependiendo de la versión interna,
-            // pero el método pushProcessor suele permitir modificar el array 'extra'.
+        $logger->pushProcessor(function (LogRecord $record) {
+            // En Monolog 3, $record es un Objeto Inmutable.
+            // No podemos hacer $record['extra']['x'] = y.
+            // Debemos devolver una copia nueva usando ->with().
             
-            $record['extra']['env'] = App::environment();
-            $record['extra']['server_ip'] = request()->server('SERVER_ADDR') ?? 'cli';
-            
-            return $record;
+            return $record->with(extra: array_merge($record->extra, [
+                'env' => App::environment(),
+                'server_ip' => request()->server('SERVER_ADDR') ?? 'cli',
+            ]));
         });
 
         return $logger;

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Profile;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\AuditLog;
@@ -12,6 +13,7 @@ use App\Models\Catalogo;
 use App\Models\ConfiguracionUsuario;
 use App\Jobs\ExportUserDataJob;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Usuario;
 
 
 class DataExportController extends Controller
@@ -97,6 +99,8 @@ class DataExportController extends Controller
 
     /**
      * Recolectar datos del usuario (método privado para descarga síncrona)
+     * @param Usuario $user
+     * @return array<string, mixed>
      */
     private function collectUserData($user): array
     {

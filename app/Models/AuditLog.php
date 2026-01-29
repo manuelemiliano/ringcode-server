@@ -9,6 +9,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property int|null $usuario_id
  * @property string|null $usuario_nombre
  * @property string|null $permiso
+ * @property string|null $name
  * @property string $url
  * @property string $metodo
  * @property string $ip

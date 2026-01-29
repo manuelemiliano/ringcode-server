@@ -134,7 +134,7 @@ class AuditMiddleware
      * @param Usuario|null $user
      * @return array<string, mixed>
      */
-    private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user, string $name = null): array
+    private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user, ?string $name = null): array
     {
         /** @var array<string, mixed> $rawData */
         $rawData = $request->except(['password', 'password_confirmation', 'current_password', '_token', '_method']);
