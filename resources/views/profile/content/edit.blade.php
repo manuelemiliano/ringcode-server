@@ -550,13 +550,15 @@
             @endif
 
             <!-- 2. FORMULARIO CREAR -->
-            <form action="{{ route('profile.api_tokens.store') }}" method="POST" class="flex gap-3 items-end">
+            <form action="{{ route('profile.api_tokens.store') }}" method="POST" class="class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5"">
                 @csrf
-                <div class="flex-grow">
+                <div class="flex-grow grid">
                     <label class="form-label text-sm required">Nombre del Token (Ej: App Móvil, ERP)</label>
                     <input type="text" name="token_name" class="kt-input" required placeholder="Identificador del dispositivo o sistema">
                 </div>
-                <button type="submit" class="kt-btn btn-primary">Generar Nueva Llave</button>
+                <div class="flex justify-end" style="margin-top: 1rem;">
+                    <button type="submit" class="kt-btn btn-primary">Generar Nueva Llave</button>
+                </div>
             </form>
 
 
