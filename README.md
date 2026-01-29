@@ -1,20 +1,6 @@
-# Guía de Instalación y Configuración de Framedev12 en Servidor Ubuntu
+# 1. Mongo DB
 
-## 1. Actualizar el sistema e instalar dependencias
-
-```bash
-sudo su
-apt-get update
-apt-get upgrade
-sudo apt install nginx
-sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
-sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
-sudo systemctl status php8.4-fpm
 ```
-
-## 1.5 Instalar MongoDB:
-
-```bash
 # Instalar dependencias necesarias
 sudo apt-get install gnupg curl
 
@@ -42,85 +28,62 @@ sudo systemctl status mongod
 sudo systemctl enable mongod
 
 #Connector php
-sudo apt update
 sudo apt install software-properties-common -y
-sudo add-apt-repository ppa:ondrej/php
-sudo apt-get update
-#sudo apt-get install php8.3-mongodb
 sudo apt-get install php8.4-mongodb
 sudo phpenmod -v 8.4 mongodb
 ```
 
-#### Instalar mongodump para poder exportar la base de datos NoSQL. para el sistema de respaldos
-
-```bash
-sudo apt-get install mongo-tools
-# O si instalaste mongodb-org, ya debería venir, verifica con:
-mongodump --version
-```
-lo mas seguro es que se instale con mongo-org.
-
-
-## 2. Instalar Composer
-
-```bash
-curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin --filename=composer
-```
-
-## 3. Clonar el repositorio de Framedev
-
-```bash
-sudo chown -R manuelaguado:manuelaguado /var/www
-cd /var/www/
-sudo apt install git
-git clone https://github.com/activemediacdmx/Framedev12.git framedev12
-```
-
-## 4. Configurar permisos
-
-```bash
-sudo chown -R www-data:www-data /var/www/framedev12 
-cd /var/www/framedev12
-sudo chmod -R 755 /var/www/framedev12
-sudo chmod -R 775 /var/www/framedev12/storage
-sudo chmod -R 775 /var/www/framedev12/bootstrap/cache
-sudo usermod -aG www-data manuelaguado
-sudo chown -R manuelaguado:www-data /var/www/framedev12
-composer install
-cp .env.example .env
-sudo chmod 775 .env
-```
-
-## 4.5 Opcional pero recomendado (ACLs) - Para respetar permisos
-
-Si usas chmod, cada vez que crees un archivo nuevo manualmente, podrías romper los permisos de nuevo. La forma profesional en Linux es usar ACLs (Access Control Lists).
-Ejecuta esto una sola vez en WEB-01, WEB-02, WORKER, y Reverb:
+# 2. Instalar Maria DB
 
 ```
-# 1. Instalar herramienta ACL (si no la tienes)
-sudo apt install acl -y
-
-# 2. Forzar permisos heredados para manuelaguado Y www-data
-# Esto significa: "Cualquier archivo nuevo que se cree aquí, dale permisos rwx a ambos usuarios automáticamente"
-sudo setfacl -R -m u:www-data:rwx storage bootstrap/cache
-sudo setfacl -R -m u:manuelaguado:rwx storage bootstrap/cache
-
-# 3. Establecer como "Default" (para futuros archivos)
-sudo setfacl -R -d -m u:www-data:rwx storage bootstrap/cache
-sudo setfacl -R -d -m u:manuelaguado:rwx storage bootstrap/cache
+sudo apt install mariadb-server mariadb-client
+sudo mysql_secure_installation
 ```
 
-## 5. Configurar Nginx
+### Opciones durante la ejecución de mysql_secure_installation:
 
-Crea el archivo de configuración del sitio:
+```
+Enter current password for root (enter for none): (presiona Enter si no hay contraseña)
+Switch to unix_socket authentication [Y/n]: n
+Change the root password? [Y/n]: Y
+Remove anonymous users? [Y/n]: Y
+Disallow root login remotely? [Y/n]: n 
+Remove test database and access to it? [Y/n]: Y
+Reload privilege tables now? [Y/n]: Y
+```
 
-```bash
+# 3. Instalar Redis
+
+```
+sudo apt install redis
+```
+
+# 4. PHP
+```
+sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
+sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-sqlite3 php8.4-soap php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
+sudo systemctl restart php8.4-fpm.service
+sudo systemctl status php8.4-fpm
+```
+
+# 5. Nginx
+
+```
+sudo apt-get update
+sudo apt-get upgrade
+sudo apt install nginx
+```
+
+### Configurar Nginx
+
+#### Crea el archivo de configuración del sitio:
+
+```
 sudo nano /etc/nginx/sites-available/framedev
 ```
+#### Y agrega el siguiente contenido:
 
-Y agrega el siguiente contenido:
-
-```nginx
+```
 server {
     listen 80;
     server_name tu_dominio.com www.tu_dominio.com; # O la IP de tu servidor
@@ -144,191 +107,379 @@ server {
 }
 ```
 
-Habilita el sitio y recarga Nginx:
+#### Habilita el sitio y recarga Nginx:
 
-```bash
+```
 sudo ln -s /etc/nginx/sites-available/framedev /etc/nginx/sites-enabled/
+
+# elimina la configuracion por default
+sudo rm /etc/nginx/sites-enabled/default
+# verifica la validez de la configuración
 sudo nginx -t
+# reinicia el servicio
 sudo systemctl restart nginx
+# se paciente aun no existen las rutas
 ```
 
-## 6. Instalar MariaDB
-
-```bash
-sudo apt install mariadb-server mariadb-client
-sudo mysql_secure_installation
-```
-
-Durante la ejecución de `mysql_secure_installation`, responde así:
+# 6. Instalar NVM, Node, Node.js y NVM
 
 ```
-Enter current password for root (enter for none): (presiona Enter si no hay contraseña)
-Switch to unix_socket authentication [Y/n]: n
-Change the root password? [Y/n]: Y
-Remove anonymous users? [Y/n]: Y
-Disallow root login remotely? [Y/n]: n 
-Remove test database and access to it? [Y/n]: Y
-Reload privilege tables now? [Y/n]: Y
-```
-
-## 7. Instalar Node.js y NVM
-
-```bash
-sudo apt update && sudo apt upgrade -y
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+source ~/.bashrc
+nvm --version
+nvm install node
 sudo apt install nodejs
 sudo apt install npm
 node -v
 npm -v
-wget -q -O- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
-. ~/.bashrc
-nvm --version
-nvm install node
 ```
 
-## 8. Instalar dependencias de Node
+# 7. Instalar Composer
 
-```bash
-npm install
+```
+curl -sS https://getcomposer.org/installer | sudo php -- --install-dir=/usr/bin --filename=composer
 ```
 
-## 10. Configuración del entorno de Laravel
+## Clonar repositorio
 
-```bash
-php artisan key:generate
+```
+# preparar permisos para clonar
+sudo chown -R manuelaguado:manuelaguado /var/www
+
+# movernos a la carpeta www
+cd /var/www
+
+# seguro ya esta instalado pero si no instala git
+sudo apt install git
+
+# en caso de desarrollo para no ingresar credenciales en cada actividad de git
+git config --global credential.helper store
+
+# clonar el proyecto
+git clone https://github.com/activemediacdmx/Framedev12.git framedev12
 ```
 
-## 11. Crear base de datos y ejecutar migraciones
+# 8. Permisos
 
-Primero crea la base de datos en MariaDB, luego ejecuta:
+```
+# 1. Asegurar que TU usuario pertenece al grupo del servidor web
+# (Si ya lo hiciste, no pasa nada por repetirlo)
+sudo usermod -aG www-data $USER
 
-```bash
-php artisan migrate
+# 2. Asignar Dueño y Grupo (El paso definitivo)
+# Tú eres el dueño (para editar sin sudo) y www-data es el grupo (para que Nginx lea)
+sudo chown -R $USER:www-data /var/www/framedev12
+
+# 3. Permisos Inteligentes (Directorios vs Archivos)
+# Directorios a 775 (Dueño y Grupo pueden hacer todo, Otros solo leer)
+sudo find /var/www/framedev12 -type d -exec chmod 775 {} \;
+
+# Archivos a 664 (Dueño y Grupo leen/escriben, Nadie ejecuta)
+sudo find /var/www/framedev12 -type f -exec chmod 664 {} \;
+
+# 4. Permisos Críticos de Laravel (Donde la app escribe logs y caché)
+# Estos necesitan permiso total para el grupo
+sudo chmod -R 775 /var/www/framedev12/storage
+sudo chmod -R 775 /var/www/framedev12/bootstrap/cache
+
+# 5. Configuración del Entorno y Seguridad
+cd /var/www/framedev12
+cp .env.example .env
+
+# 6. Seguridad del .env
+# 640: Tú lees/escribes, Nginx lee. NADIE MÁS tiene acceso.
+sudo chmod 640 .env
 ```
 
-## 13. Construir assets para producción
+## Opcional pero recomendado (ACLs) - Para respetar permisos
 
-```bash
-npm run build
+```
+# 1. Instalar herramienta ACL (si no la tienes)
+sudo apt install acl -y
+
+# 2. Forzar permisos heredados para $USER Y www-data
+# Esto significa: "Cualquier archivo nuevo que se cree aquí, dale permisos rwx a ambos usuarios automáticamente"
+sudo setfacl -R -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -m u:$USER:rwx storage bootstrap/cache
+
+# 3. Establecer como "Default" (para futuros archivos)
+sudo setfacl -R -d -m u:www-data:rwx storage bootstrap/cache
+sudo setfacl -R -d -m u:$USER:rwx storage bootstrap/cache
 ```
 
-#### Aumentar el límite de "Watchers"
+# 9. Instalacion de componentes y dependencias
 
-Escribe la configuración fs.inotify.max_user_watches=524288 en el archivo de sistema /etc/sysctl.conf (para que sea permanente aunque reinicies).
-Ejecuta sudo sysctl -p para aplicar los cambios inmediatamente sin reiniciar.
-
-```bash
-echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p
 ```
-
-Desarrollo
-
-```bash
-npm run dev
-```
-
-
-
-## 14. Optimizar Laravel para producción
-
-```bash
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
 composer install
+npm install
+npm install
+php artisan key:generate
+
 ```
 
-## 15. Instalar Redis
+# 10. Instalacion y configuracion de min.io
+
+### FASE 1: Instalación y Configuración del Servidor MinIO (Ubuntu 24.04)
+
+MinIO es un binario estático escrito en Go. Aunque se puede ejecutar directamente, en Ubuntu 24.04 la forma más limpia y mantenible es mediante el paquete `.deb` oficial, que configura automáticamente `systemd`.
+
+#### 1. Actualización del Sistema y Prerrequisitos
+Accede a tu servidor Ubuntu donde alojarás MinIO (el servidor 192.168.1.XX).
 
 ```bash
-sudo apt install redis
-sudo apt install php-redis
+sudo apt update && sudo apt upgrade -y
+sudo apt install wget -y
+```
+#### 2. Descarga e Instalación del Paquete Oficial
+MinIO no está en los repositorios predeterminados de Ubuntu (o las versiones suelen ser obsoletas). Descargaremos la última versión estable oficial.
 
-sudo apt update
-sudo apt install php8.3-redis -y
+```bash
+# Descargar el paquete .deb más reciente para arquitectura AMD64
+wget https://dl.min.io/server/minio/release/linux-amd64/minio_20250907161309.0.0_amd64.deb -O minio.deb
+
+# Instalar el paquete
+sudo dpkg -i minio.deb
 ```
 
-## 16.  Configurar el archivo .env
-Abre tu archivo .env y edita/agrega estas líneas:
+MinIO necesita una carpeta física (o un disco montado) para guardar los objetos, asumiremos que la carpeta /mnt/data es en realidad un disco montado, verificar documentacion referente a montajes para este punto.
+
+```
+Si es tu server de desarrollo crea la carpeta
+
+sudo mkdir /mnt/data/
+```
+
+Primero necesitamos que exista el grupo con el ID 988 para poder asignárselo al usuario. Le llamaremos `minio-group` (o `minio-user` si prefieres que el grupo se llame igual que el usuario).
+
+```
+sudo groupadd -g 988 minio-user
+```
+Crear el Usuario (UID 999)
+
+```
+sudo useradd -u 999 -g 988 -d /home/minio-user -m -s /bin/sh minio-user
+```
+
+#### Solo si existe el usuario
+
+
+MinIO necesita poder escribir en ese disco. Si estás corriendo MinIO con un usuario específico (ej. `minio-user`) o mediante Docker, necesitas ajustar los permisos.
+
+**Caso A: Si vas a usar Docker:**
+Simplemente dale permisos a tu usuario actual o al ID que usará el contenedor:
 
 ```bash
-# 1. Cambiar el almacén de caché
-CACHE_STORE=redis
+# Permite lectura/escritura total (útil para empezar)
+sudo chmod 777 /mnt/data 
 
-# 2. (Opcional) Si quieres que las sesiones también vuelen en RAM
-SESSION_DRIVER=redis 
+```
 
-# 3. Configuración de conexión (Si usas Sail, cambia host a 'redis')
+**Caso B: Si instalaste MinIO como servicio (Systemd):**
+
+```bash
+sudo chown -R minio-user:minio-user /mnt/data
+sudo chmod 750 /mnt/data
+```
+#### Configuración del Entorno (`/etc/default/minio`)
+
+El paquete `.deb` crea un archivo de configuración en `/etc/default/minio`. Vamos a editarlo para definir las credenciales y el puerto de escucha.
+
+```
+sudo nano /etc/default/minio
+```
+Reemplaza el contenido (o edita) con lo siguiente:
+```
+# Volumen de almacenamiento
+MINIO_VOLUMES="/mnt/data"
+
+# Opciones de inicio
+# --address : Puerto para la API (S3) -> Usaremos 9000
+# --console-address : Puerto para el Panel Web -> Usaremos 9001
+MINIO_OPTS="--address :9000 --console-address :9001"
+
+# Credenciales de Administrador (Root)
+# ¡CAMBIA ESTO POR CONTRASEÑAS SEGURAS!
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=tCT8H83o7U7Gm2
+
+# URL del servidor (Importante para que los enlaces de compartir funcionen)
+# Usa la IP de tu servidor LAN
+MINIO_SERVER_URL="http://192.168.1.125:9000"
+```
+*Nota: Reemplaza `192.168.1.XX` con la IP real de tu servidor MinIO.*
+
+#### Aplicar Cambios y Levantar el Servicio
+
+Ubuntu 24.04 usa `systemd`. El servicio se llama `minio`.
+
+```
+# Recargar demonio de sistema
+sudo systemctl daemon-reload
+
+# Iniciar MinIO
+sudo systemctl start minio
+
+# Habilitar para que inicie automáticamente al arrancar el servidor
+sudo systemctl enable minio
+
+# Verificar estado (debe decir "active (running)")
+sudo systemctl status minio
+```
+#### Creación del Bucket (Contenedor de Archivos)
+
+Antes de conectar Laravel, necesitamos crear el "Bucket" donde se guardarán los archivos.
+
+1.  Abre tu navegador web e ingresa a: `http://192.168.1.XX:9001`
+2.  Inicia sesión con `minioadmin` / `minioadmin_password_segura`.
+3.  Ve al menú **Administrator** -> **Buckets**.
+4.  Haz clic en **Create Bucket**.
+5.  Nombre del Bucket: `framedev-bucket` (debe ser minúsculas, sin espacios).
+6.  Haz clic en **Create Bucket**.
+7.  **(Opcional pero recomendado para pruebas)**: Entra al bucket creado, busca la configuración de **Access Policy** y cámbiala a `Public` si quieres que los avatares sean visibles sin firmar URLs (o mantenla `Private` para mayor seguridad y usar URLs temporales). Para este ejemplo, asumiremos un bucket **Privado** (Private).
+
+#### Instalar Cliente MinIO
+
+Utilería para administrar el servicio de min.io
+
+##### Descarga del Binario
+
+Descarga del ejecutable oficial para arquitectura Linux AMD64 utilizando la herramienta `wget`.
+
+```bash
+wget https://dl.min.io/client/mc/release/linux-amd64/mc
+
+```
+##### Configuración de Permisos y Ruta (Path)
+
+Para integrar el comando `mc` al sistema globalmente, se realizaron dos acciones críticas:
+
+1. Asignación de permisos de ejecución.
+2. Despliegue del binario en la ruta de binarios locales (`/usr/local/bin`), lo cual permite su ejecución desde cualquier directorio sin necesidad de variables de entorno adicionales.
+
+```bash
+# Asignar permisos de ejecución
+chmod +x mc
+
+# Mover a la ruta de sistema
+sudo mv mc /usr/local/bin/mc
+
+# Validación de la instalación
+mc --version
+
+```
+##### Configuración de Conectividad (Alias)
+
+Para permitir la comunicación entre el cliente y el servidor MinIO local, se estableció un "Alias". Este paso guarda las credenciales y la dirección IP para evitar su ingreso repetitivo.
+
+**Comando ejecutado:**
+
+```
+mc alias set local http://localhost:9000 minioadmin tCT8H83o7U7Gm2
+```
+
+Hacer publica la carpeta de avatares
+
+```
+mc anonymous set download local/framedev-bucket/avatars
+```
+# 11. Modificar el archivo .env
+
+```
+APP_NAME='Mañutí v12'		<== Nombre de la Aplicacion
+APP_ENV=production			<== Si estas en production o local
+APP_KEY=base64:XOaVIhC6pv8UGLNo3ABnac7VMmcj4BKdBRQ8yrX7tM8=		<== la acabas de generar
+APP_DEBUG=false		<== Si es tas en produccion regularmente va en false si es local true
+APP_URL=http://192.168.1.122  <== la ip, dominio, subdominio, url de tu app
+
+
+# Modifica esta seccion para tu conexopn a la base de datos
+
+DB_CONNECTION=mysql
+DB_HOST=192.168.1.123
+DB_PORT=3306
+DB_DATABASE=framedev_db
+DB_USERNAME=framedev_user
+DB_PASSWORD=iE0ZMWsShEK3737ugY
+
+
+# Modifica tus credenciales Redis
 REDIS_CLIENT=phpredis
-REDIS_HOST=127.0.0.1
-REDIS_PASSWORD=null
+REDIS_HOST=localhost
+REDIS_PASSWORD=
 REDIS_PORT=6379
+
+# Modifica tus credenciales para el correo electronico
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=f8f28842738a4cdab
+MAIL_PASSWORD=654asas77sc34
+MAIL_FROM_ADDRESS="no-reply@framedev.com"
+MAIL_FROM_NAME="${APP_NAME}"
+
+
+# tu conexion con Mongo dependiendo si tienes o no autentificación
+# Conexión por defecto de MongoDB
+DB_MONGO_CONNECTION=mongodb
+# MongoDB Connection
+# MONGODB_DSN="mongodb://127.0.0.1:27017/framedev_logs"
+MONGODB_DSN="mongodb://framedev_mongo:wve8bwUNgh22c2UyYYczoifNiT4@192.168.1.120:27017/framedev_logs?authSource=admin"
+
+# Fallback individual variables (solo si DSN falla)
+DB_MONGO_HOST=192.168.1.120
+DB_MONGO_PORT=27017
+DB_MONGO_DATABASE=framedev_logs
+DB_MONGO_USERNAME=framedev_mongo
+DB_MONGO_PASSWORD=wve8bwUNgh22c2UyYYczoifNiT4
+DB_MONGO_AUTH_DATABASE=admin
+
+#Configuracion Vite depende, si esta balanceado, cambia a la IP del LB y pto 80
+VITE_REVERB_HOST="192.168.1.153"
+VITE_REVERB_PORT=8080
+VITE_REVERB_SCHEME="http"
+
+#Credenciales de min.io para persistencia de Archivos
+FILESYSTEM_DISK=s3
+
+# Credenciales que definiste en /etc/default/minio
+AWS_ACCESS_KEY_ID=minioadmin
+AWS_SECRET_ACCESS_KEY=tCT8H83o7U7Gm2
+AWS_DEFAULT_REGION=us-east-1
+AWS_BUCKET=framedev-bucket
+AWS_ENDPOINT=http://192.168.1.153:9000
+AWS_URL=http://192.168.1.153:9000/framedev-bucket
+AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
-## 17.  Configurar encolamiento  Redis + Laravel Horizon
-Abre tu archivo .env y edita/agrega estas líneas:
+**Siempre después de cambios en .env**
 
-```bash
-# 1. Cambiar el QUEUE_CONNECTION
-QUEUE_CONNECTION=redis
-php artisan horizon:install
+```
+php artisan config:clear
+sudo supervisorctl restart all
 ```
 
-## 18.  Publicar assets Laravel Horizon
-Ejecuta la migración (Horizon usa tablas internas de caché/redis, no crea tablas SQL nuevas, pero el comando migrate refresca el estado):
+# 12. Supervisor
 
-```bash
-php artisan horizon:install
-php artisan migrate
-# para crear usuario y datos base
-php artisan migrate:fresh --seed
+### Paso 1: Instalar Supervisor
+
 ```
-
-## 19.  En desarrollo, en lugar de usar php artisan queue:work:
-
-```bash
-php artisan horizon
-```
-
-Para ejecutar Horizon en segundo plano ("background") y que no se cierre al cerrar la terminal, tienes dos opciones principales dependiendo del entorno (Desarrollo vs. Producción).
-
-### Opción A: La forma rápida (Para Desarrollo/Pruebas)
-
-Si solo quieres liberarte de la terminal momentáneamente pero no es un servidor crítico, usa nohup. Esto evita que el proceso muera cuando cierras la sesión SSH.
-
-Ejecuta este comando:
-
-```bash
-nohup php artisan horizon > /dev/null 2>&1 &
-```
-* nohup: "No Hang Up". Ignora la señal de cierre de terminal.
-* > /dev/null 2>&1: Envía toda la salida (logs) al vacío para no llenar tu disco de texto o crear un archivo nohup.out.
-* &: Ejecuta el proceso en segundo plano.
-
-```bash
-ps aux | grep horizon
-kill -9 [NUMERO_PID]
-```
-### Opción B: La forma Profesional (Para Producción - Recomendada)
-
-Laravel recomienda oficialmente usar Supervisor. Es un gestor de procesos que se asegura de que Horizon esté siempre corriendo. Si Horizon falla o se cierra por error, Supervisor lo reinicia automáticamente.
-
-#### Paso 1: Instalar Supervisor
-
-```bash
 sudo apt-get install supervisor
 ```
-
-#### Paso 2: Crear el archivo de configuración
+### Paso 2: Crear el archivo de configuración
 
 Crea un archivo para tu proyecto:
-
-```bash
-sudo nano /etc/supervisor/conf.d/horizon.conf
+```
+sudo touch /etc/supervisor/conf.d/horizon.conf
+sudo touch /etc/supervisor/conf.d/reverb.conf
 ```
 
 Pega el siguiente contenido (Ajusta user y /path/to/your/project con tus rutas reales):
 
-```bash
+**Horizon:**
+```
+sudo nano /etc/supervisor/conf.d/horizon.conf
+
 [program:horizon]
 process_name=%(program_name)s
 # CAMBIA LA RUTA AL ARTISAN DE TU PROYECTO:
@@ -342,43 +493,10 @@ redirect_stderr=true
 stdout_logfile=/var/www/framedev12/storage/logs/horizon.log
 stopwaitsecs=3600
 ```
-
-#### Paso 3: Iniciar Supervisor
-
-Una vez guardado el archivo, ejecuta estos comandos para leer la configuración y arrancar el proceso:
-
-```bash
-sudo supervisorctl reread
-sudo supervisorctl update
-sudo supervisorctl start horizon
+**Reverb:**
 ```
-
-#### ¿Cómo verificar si está corriendo?
-
-En cualquier momento puedes ejecutar:
-
-```bash
-sudo supervisorctl status
-```
-
-
-## 20.  websockets con Laravel Reverb
-
-el sistema ya cuanta con los archivos necesarios para trabajar con Reverb pero se puede reinstalar mediante php artisan install:broadcasting
-
-```bash
-php artisan reverb:start
-```
-
-#### Configurar reverb
-
-```bash
 sudo nano /etc/supervisor/conf.d/reverb.conf
-```
 
-editar archivo:
-
-```bash
 [program:reverb]
 process_name=%(program_name)s
 # Ruta a tu artisan
@@ -389,52 +507,39 @@ user=manuelaguado
 redirect_stderr=true
 stdout_logfile=/var/www/framedev12/storage/logs/reverb.log
 ```
-
-activar en supervisor:
-
-```bash
+**Activar en supervisor:**
+```
 sudo supervisorctl reread
 sudo supervisorctl update
 sudo supervisorctl start reverb
 ```
 
+# 13. Ejecutar las migraciones
 
-## 21.  Para pruebas unitarias es imprescindible instalar el driver SQLite
-
-```bash
-# 1. Instalar sqlite3 para la versión de PHP actual
-sudo apt-get update
-sudo apt-get install php8.4-sqlite3
-
-# 2. (Opcional) A veces se requiere php-xml si no lo tienes
-sudo apt-get install php-xml
+```
+php artisan migrate:fresh --seed
 ```
 
-Importante: Después de instalar, a veces es necesario reiniciar PHP-FPM o simplemente volver a correr el comando, ya que CLI lo detecta al instante.
+# 14. Aseguramiento de permisos
 
-```bash
+```
+sudo chown $USER:www-data /var/www/framedev12/.env
+sudo chmod 640 /var/www/framedev12/.env
+sudo chown :www-data /var/www/framedev12
+sudo chmod g+s /var/www/framedev12
+sudo chmod +x node_modules/.bin/*
+sudo chown -R $USER:www-data storage
+sudo chmod -R 775 storage
+sudo chown -R $USER:www-data bootstrap/cache
+sudo chmod -R 775 bootstrap/cache
+php artisan view:clear
+```
+
+# 15. Reiniciar servicios
+
+```
+php artisan config:clear
 sudo systemctl restart php8.4-fpm.service
+sudo systemctl restart nginx
+sudo supervisorctl restart all
 ```
-
-Redis
-Instalar la extensión específica para PHP 8.4
-Ejecuta este comando para instalar el módulo exacto que le falta a tu versión de PHP:
-
-```bash
-sudo apt-get install php8.4-redis
-```
-Si te dice que el paquete no existe, asegúrate de tener el repositorio de Ondrej actualizado (común en servidores Ubuntu/Laravel):
-
-```bash
-sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
-```
-
-
-## 22. Instalar extension SOAP
-
-```bash
-sudo apt-get install php8.4-soap
-```
----
-
-> 💡 **Nota:** Asegúrate de reemplazar `tu_dominio.com` por tu dominio real o la IP del servidor, y verifica la versión exacta de PHP-FPM que estás usando en la configuración de Nginx.
