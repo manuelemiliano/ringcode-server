@@ -87,6 +87,7 @@ class AuditController extends Controller
                 'id' => (string) $log->_id,
                 'usuario' => $log->usuario_nombre ?? 'Invitado',
                 'permiso' => $log->permiso,
+                'nombre' => $log->name,
                 'metodo' => $log->metodo,
                 'url' => \Illuminate\Support\Str::limit((string) $log->url, 40),
                 'full_url' => $log->url,

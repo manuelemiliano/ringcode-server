@@ -41,7 +41,7 @@ class AuditMiddleware
         $logData = null;
 
         if ($accionManual) {
-            $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog);
+            $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog, $name='noname');
         }
         else {
             $route = Route::current();
@@ -57,14 +57,27 @@ class AuditMiddleware
                 }
 
                 if ($permisoSlug) {
+                    // Inicializamos en false y null
+                    $esAuditable = false;
+                    $name = null;
+
                     if (app()->environment('testing')) {
                         $perm = Permission::where('slug', $permisoSlug)->first();
                         $esAuditable = $perm ? (bool) $perm->auditable : false;
+                        $name = $perm ? $perm->name : null;
                     } else {
-                        $esAuditable = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
+                        // CORRECCIÓN: Cacheamos un array con AMBOS valores
+                        $cachedData = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
                             $perm = Permission::where('slug', $permisoSlug)->first();
-                            return $perm ? (bool) $perm->auditable : false;
+                            
+                            return [
+                                'auditable' => $perm ? (bool) $perm->auditable : false,
+                                'name'      => $perm ? $perm->name : null,
+                            ];
                         });
+                        // Extraemos los valores del array cacheado a tus variables
+                        $esAuditable = $cachedData['auditable'];
+                        $name = $cachedData['name'];    
                     }
 
                     if ($esAuditable) {
@@ -73,7 +86,7 @@ class AuditMiddleware
                                       (str_ends_with($routeName, '.create') || str_ends_with($routeName, '.edit'));
 
                         if (! $isFormView) {
-                            $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog);
+                            $logData = $this->prepararDatos($request, $permisoSlug, $response, $userToLog, $name);
                         }
                     }
                 }
@@ -121,7 +134,7 @@ class AuditMiddleware
      * @param Usuario|null $user
      * @return array<string, mixed>
      */
-    private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user): array
+    private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user, string $name = null): array
     {
         /** @var array<string, mixed> $rawData */
         $rawData = $request->except(['password', 'password_confirmation', 'current_password', '_token', '_method']);
@@ -132,6 +145,7 @@ class AuditMiddleware
             'usuario_id' => $user ? $user->id : null,
             'usuario_nombre' => $user ? $user->usuario : 'Invitado',
             'permiso' => $accion,
+            'name' => $name,
             'url' => $request->fullUrl(),
             'metodo' => $request->method(),
             'ip' => $request->ip(),

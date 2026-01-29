@@ -77,7 +77,16 @@
               <th class="p-4" data-kt-datatable-column="permiso">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
-                 Acción/Permiso
+                 Permiso
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
+              <th class="p-4" data-kt-datatable-column="nombre">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Acción
                 </span>
                 <span class="kt-table-col-sort">
                 </span>

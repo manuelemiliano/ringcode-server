@@ -39,6 +39,7 @@ class AuditLog extends Model
         'usuario_id',
         'usuario_nombre',
         'permiso',
+        'name',
         'url',
         'metodo',
         'ip',
