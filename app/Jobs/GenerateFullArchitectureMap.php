@@ -34,11 +34,24 @@ class GenerateFullArchitectureMap implements ShouldQueue
         if (file_exists($localPath)) {
             \Log::info("Archivo encontrado. Intentando subir a MinIO...");
             
+
+            $stream = fopen($localPath, 'r+');
+
+            // FIX NIVEL 9: Validar que el archivo se abrió correctamente
+            if ($stream === false) {
+                throw new \RuntimeException("Error crítico: No se pudo abrir el archivo de arquitectura en $localPath");
+            }
+
             $uploaded = Storage::disk('s3')->put(
                 'architecture/full_flow_map.svg', 
-                fopen($localPath, 'r+'), 
+                $stream, // Ahora PHPStan sabe que esto es un resource 100% real
                 'public'
             );
+
+            // Buena práctica: cerrar el recurso explícitamente si sigue abierto
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
 
             \Log::info($uploaded ? "¡Subida exitosa a S3!" : "Fallo en la subida a S3.");
         } else {
