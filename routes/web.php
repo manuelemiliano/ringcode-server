@@ -31,6 +31,18 @@ use App\Http\Controllers\Admin\SystemErrorController;
 
 
 
+use App\Http\Controllers\Admin\ArchitectureController;
+
+// Vista principal del panel de arquitectura
+Route::get('/admin/architecture', [ArchitectureController::class, 'index'])->name('architecture.index');
+
+// Acción para disparar el script a través de Horizon
+Route::post('/admin/architecture/generate', [ArchitectureController::class, 'generate'])->name('architecture.generate');
+
+
+
+
+
 // Protegidas por Auth
 Route::middleware(['auth'])->group(function () {
 
