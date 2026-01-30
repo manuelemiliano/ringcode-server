@@ -22,3 +22,13 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Python
+python/venv/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Grafos generados (opcional, si no quieres que se guarden los mapas viejos)
+storage/app/public/*.svg
+storage/app/public/*.png
