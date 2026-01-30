@@ -4,19 +4,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Líneas de lenguaje de restablecimiento de contraseña
+    | Password Reset Language Lines
     |--------------------------------------------------------------------------
     |
-    | Las siguientes líneas son las líneas predeterminadas que coinciden con las
-    | razones dadas por el agente de contraseñas para un intento fallido de
-    | actualización de contraseña, como un token no válido o una nueva contraseña no válida.
+    | The following language lines are the default lines which match reasons
+    | that are given by the password broker for a password update attempt
+    | has failed, such as for an invalid token or invalid new password.
     |
     */
 
-    'reset' => '¡Tu contraseña ha sido restablecida!',
-    'sent' => '¡Te hemos enviado por correo el enlace para restablecer tu contraseña!',
-    'throttled' => 'Por favor espera antes de intentar de nuevo.',
+    'reset' => '¡Su contraseña ha sido restablecida!',
+    'sent' => '¡Recordatorio de contraseña enviado!',
     'token' => 'Este token de restablecimiento de contraseña es inválido.',
-    'user' => "No podemos encontrar un usuario con ese correo electrónico.",
-
+    'user' => 'No se ha encontrado un usuario con esa dirección de correo.',
+    'throttled' => 'Por favor espere antes de volver a intentarlo.',
+    'password' => 'Las contraseñas deben tener al menos seis caracteres y coincidir con la confirmación.'
 ];

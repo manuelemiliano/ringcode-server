@@ -30,9 +30,8 @@
 
        <div class="col-span-2">
         <div class="kt-card">
-         <div class="kt-card-content lg:py-9">
-            <div class="flex justify-center pb-5">
-           
+         
+            
           
                 <div id="loader" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
                     <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
@@ -42,19 +41,14 @@
                 <div id="canvas-container" class="relative bg-white border border-gray-200 rounded-lg shadow-inner" style="width: 100%; height: 80vh; overflow: hidden; touch-action: none;">
  
 
-                <object id="architecture-svg" 
+                 <object id="architecture-svg" 
                         data="{{ $mapaUrl }}?t={{ time() }}" 
                         type="image/svg+xml" 
                         style="width: 100%; height: 100%; pointer-events: all;">
-
-                        
-                </object>
-
-            </div>
-          
+                 </object>
         
-            </div>
-         </div>
+                 </div>
+         
         </div>
        </div>
 
@@ -66,7 +60,6 @@
 
 
 <script src="{{ asset('assets/js/svg-pan-zoom.min.js') }}"></script>
-<script src="{{ asset('assets/js/sweetalert2@11.js') }}"></script>
         <!--Swal.fire({
             title: '¡Proceso Iniciado!',
             text: 'El motor de Python está generando el mapa completo...',
@@ -142,6 +135,16 @@ async function loadAndInjectSvg(url) {
     function syncArchitecture() {
         const loader = document.getElementById('loader');
         loader.classList.remove('hidden');
+
+        Swal.fire({
+            title: '¡Proceso Iniciado!',
+            text: 'El motor de Python está generando el mapa completo...',
+            icon: 'success',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 4000
+        });
 
         fetch('{{ route("architecture.generate") }}', {
             method: 'POST',

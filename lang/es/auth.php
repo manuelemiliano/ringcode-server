@@ -4,17 +4,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Líneas de lenguaje de autenticación
+    | Authentication Language Lines
     |--------------------------------------------------------------------------
     |
-    | Las siguientes líneas se utilizan durante la autenticación para varios
-    | mensajes que necesitamos mostrar al usuario. Eres libre de modificar
-    | estas líneas de acuerdo a los requisitos de tu aplicación.
+    | The following language lines are used during authentication for various
+    | messages that we need to display to the user. You are free to modify
+    | these language lines according to your application's requirements.
     |
     */
 
     'failed' => 'Estas credenciales no coinciden con nuestros registros.',
     'password' => 'La contraseña proporcionada es incorrecta.',
-    'throttle' => 'Demasiados intentos de acceso. Por favor inténtalo de nuevo en :seconds segundos.',
+    'throttle' => 'Demasiados intentos de acceso. Por favor inténtelo de nuevo en :seconds segundos.',
 
 ];
