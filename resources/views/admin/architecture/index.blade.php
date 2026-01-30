@@ -2,24 +2,38 @@
 
 
 @section('content')
-<div class="container mx-auto p-6">
-    <div class="bg-white shadow-xl rounded-xl overflow-hidden border border-gray-200">
-        
-        <div class="bg-gray-100 p-6 flex justify-between items-center border-b border-gray-300">
-            <div>
-                <h1 class="text-2xl font-bold text-gray-800">Framedev Architect <span class="text-blue-600">v12</span></h1>
-                <p class="text-gray-600 text-sm">Mapa completo de infraestructura y relaciones Eloquent</p>
-            </div>
-            
-            <div class="flex items-center">
-                <button id="btnGenerate" class="kt-btn kt-btn-primary">
-                    Sincronizar Arquitectura
-                </button>
-            </div>
-        </div>
 
-        <div class="relative bg-white" style="height: 75vh; touch-action: none;">
-            
+     <div class="kt-container-fixed">
+      <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+       <div class="flex flex-col justify-center gap-2">
+        <h1 class="text-xl font-medium leading-none text-mono">
+         Framedev Architect <span class="text-blue-600">v12</span>
+        </h1>
+        <div class="flex items-center gap-2 text-sm font-normal text-secondary-foreground">
+         Mapa completo de infraestructura y relaciones Eloquent
+        </div>
+       </div>
+       <div class="flex items-center gap-2.5">
+        <a class="kt-btn kt-btn-outline" id="btnGenerate">
+         Sincronizar Arquitectura
+        </a>
+       </div>
+      </div>
+     </div>
+
+
+
+
+     <div class="kt-container-fixed">
+      <!-- begin: grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-7.5">
+
+       <div class="col-span-2">
+        <div class="kt-card">
+         <div class="kt-card-content lg:py-9">
+            <div class="flex justify-center pb-5">
+           
+          
             <div id="loader" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
                 <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
                 <p class="text-gray-800 font-medium">Actualizando diagrama completo...</p>
@@ -32,9 +46,19 @@
                         style="width: 100%; height: 100%; pointer-events: all;">
                 </object>
             </div>
+          
+        
+            </div>
+         </div>
         </div>
-    </div>
-</div>
+       </div>
+
+
+      </div>
+      <!-- end: grid -->
+     </div>    
+
+
 
 <script src="{{ asset('assets/js/svg-pan-zoom.min.js') }}"></script>
 <script src="{{ asset('assets/js/sweetalert2@11.js') }}"></script>

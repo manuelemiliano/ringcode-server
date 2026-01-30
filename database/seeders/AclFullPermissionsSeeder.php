@@ -86,7 +86,8 @@ class AclFullPermissionsSeeder extends Seeder
             'catalogos.edit' => ['name' => 'Editar Catálogos', 'desc' => 'Modificar registros existentes.'],
             'catalogos.delete' => ['name' => 'Eliminar Catálogos', 'desc' => 'Borrado de registros de sistema.'],
             'catalogos.cache' => ['name' => 'Limpiar Caché de Catálogos', 'desc' => 'Forzar actualización de datos cacheados.'],
-            'system.errors' =>  ['name' => 'Ver Logs de Errores','description' => 'Permite visualizar las excepciones y fallos del sistema registrados en MongoDB.']
+            'system.errors' =>  ['name' => 'Ver Logs de Errores','description' => 'Permite visualizar las excepciones y fallos del sistema registrados en MongoDB.'],
+            'architecture.view' => ['name' => 'Ver mapa de arquitectura', 'desc' => 'Permite visualizar el mapa de arquitectura del sistema.']
         ];
 
         foreach ($systemPermissions as $slug => $data) {

@@ -58,12 +58,12 @@ class Sidebar extends Component
             [
                 'title' => 'Administración',
                 'icon' => 'ki-setting-4',
-                'active_prefixes' => ['admin', 'horizon'],
+                'active_prefixes' => ['admin', 'horizon', 'architecture'],
                 // Lista de permisos: Si el usuario tiene ALGUNO de estos, ve el padre
                 'any_permission' => [
                     'roles.view', 'permissions.view', 'system.config', 'legal.view',
                     'users.view', 'horizon.view', 'sessions.manage', 'audit.search',
-                    'audit.view', 'catalogos.view', 'system.errors'
+                    'audit.view', 'catalogos.view', 'system.errors', 'architecture.view',
                 ],
                 'submenu' => [
                     // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
@@ -86,6 +86,7 @@ class Sidebar extends Component
                     ],
                     // ITEMS NORMALES
                     ['title' => 'Sistema', 'route' => 'admin.config.index', 'permission' => 'system.config'],
+                    ['title' => 'Arquitectura', 'route' => 'architecture.index', 'permission' => 'architecture.view'],
                     ['title' => 'Documentos legales', 'route' => 'admin.legal.index', 'permission' => 'legal.view'],
                     ['title' => 'Control de Usuarios', 'route' => 'admin.users.index', 'permission' => 'users.view'],
                     ['title' => 'Laravel Horizon', 'route' => 'horizon.index', 'permission' => 'horizon.view'],

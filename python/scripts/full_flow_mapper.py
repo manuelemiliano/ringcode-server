@@ -48,11 +48,11 @@ def parse_full_flow(project_path):
     for http_method, route, controller_raw, class_method in matches:
         controller_name = controller_raw.split('\\')[-1]
         route_id = f"route_{route}"
-        dot.node(route_id, f"{http_method.upper()}: {route}", shape='cds', fillcolor='#fff7ed', color='#ea580c', URL=route)
+        dot.node(route_id, f"{http_method.upper()}: {route}", shape='cds', fillcolor='#fff7ed', color='#ea580c')
 
         file_path = find_controller_file(project_path, controller_name)
         if file_path:
-            dot.node(controller_name, f"Controlador:\n{controller_name}@{class_method}", shape='ellipse', fillcolor='#eff6ff', color='#2563eb', URL=f"/admin/dev/explorer/{controller_name}")
+            dot.node(controller_name, f"Controlador:\n{controller_name}@{class_method}", shape='ellipse', fillcolor='#eff6ff', color='#2563eb')
             dot.edge(route_id, controller_name)
 
             with open(file_path, 'r', encoding='utf-8') as cp:

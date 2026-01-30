@@ -28,16 +28,7 @@ use App\Http\Controllers\Profile\ApiTokenController;
 use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\Api\VerifyWebhookSignature;
 use App\Http\Controllers\Admin\SystemErrorController;
-
-
-
 use App\Http\Controllers\Admin\ArchitectureController;
-
-// Vista principal del panel de arquitectura
-Route::get('/admin/architecture', [ArchitectureController::class, 'index'])->name('architecture.index');
-
-// Acción para disparar el script a través de Horizon
-Route::post('/admin/architecture/generate', [ArchitectureController::class, 'generate'])->name('architecture.generate');
 
 
 
@@ -134,6 +125,18 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
 
 // Rutas Protegidas (Administración)
 Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
+
+
+    // Vista principal del panel de arquitectura
+    Route::get('/admin/architecture', [ArchitectureController::class, 'index'])
+        ->middleware('can:architecture.view')
+        ->name('architecture.index');
+
+    // Acción para disparar el script a través de Horizon
+    Route::post('/admin/architecture/generate', [ArchitectureController::class, 'generate'])
+        ->middleware('can:architecture.view')
+        ->name('architecture.generate');
+
 
     Route::prefix('errores-sistema')->name('admin.errors.')->controller(SystemErrorController::class)->group(function () {
         Route::get('/', 'index')->middleware('can:system.errors')->name('index');
