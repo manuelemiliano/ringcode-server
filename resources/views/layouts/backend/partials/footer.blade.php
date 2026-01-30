@@ -8,7 +8,9 @@
                     {{ date('Y') }}&copy;
                 </span>
                 <a class="text-secondary-foreground hover:text-primary" href="{{ url('/') }}">
-                    {{ $config['system_app_name'] ?? config('app.name') }}
+                    {{ $config['system_app_name'] ?? config('app.name') }} 
+                    | {{ now()->format('H:i:s') }} <small class="text-muted">({{ auth()->user()->getConfig('zona_horaria') ?? 'UTC' }})</small> 
+                    | {{ \Carbon\Carbon::now(config('app.timezone'))->format('H:i:s') }} <small class="text-muted">(Server)</small>
                 </a>
             </div>
             <nav class="flex order-1 md:order-2 gap-4 font-normal text-sm text-secondary-foreground">

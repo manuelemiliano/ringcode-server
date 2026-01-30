@@ -65,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\CheckSystemMaintenance::class,
             \App\Http\Middleware\CheckPendingDocuments::class,
+            \App\Http\Middleware\UserTimezoneMiddleware::class,
         ]);
 
         // Esto le dice al middleware 'guest':
