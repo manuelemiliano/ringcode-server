@@ -65,9 +65,13 @@ def parse_full_flow(project_path):
                     dot.edge(controller_name, model, label='usa')
                     analyze_model_relations(project_path, model, dot, processed_models)
 
-    output_path = os.path.join(project_path, 'storage/app/public/full_flow_map')
-    dot.render(output_path, format='svg', cleanup=True)
-    return {"image_url": "/storage/full_flow_map.svg", "status": "success"}
+    output_base = os.path.join(project_path, 'storage/app/public/full_flow_map')
+    try:
+        # Genera el archivo localmente en storage/app/public/full_flow_map.svg
+        dot.render(output_base, format='svg', cleanup=True)
+        return {"status": "success", "path": "storage/app/public/full_flow_map.svg"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 if __name__ == "__main__":
     print(json.dumps(parse_full_flow(sys.argv[1])))

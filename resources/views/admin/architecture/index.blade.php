@@ -34,17 +34,22 @@
             <div class="flex justify-center pb-5">
            
           
-            <div id="loader" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-                <p class="text-gray-800 font-medium">Actualizando diagrama completo...</p>
-            </div>
+                <div id="loader" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+                    <p class="text-gray-800 font-medium">Actualizando diagrama completo...</p>
+                </div>
 
-            <div id="canvas-container" style="width: 100%; height: 100%; overflow: hidden;">
+                <div id="canvas-container" class="relative bg-white border border-gray-200 rounded-lg shadow-inner" style="width: 100%; height: 80vh; overflow: hidden; touch-action: none;">
+ 
+
                 <object id="architecture-svg" 
-                        data="{{ asset('storage/full_flow_map.svg') }}?t={{ time() }}" 
+                        data="{{ $mapaUrl }}?t={{ time() }}" 
                         type="image/svg+xml" 
                         style="width: 100%; height: 100%; pointer-events: all;">
+
+                        
                 </object>
+
             </div>
           
         
@@ -62,40 +67,7 @@
 
 <script src="{{ asset('assets/js/svg-pan-zoom.min.js') }}"></script>
 <script src="{{ asset('assets/js/sweetalert2@11.js') }}"></script>
-
-<script>
-    let panZoomInstance;
-
-    function initPanZoom() {
-        // Si ya existe una instancia, la destruimos antes de crear la nueva
-        if (panZoomInstance) {
-            panZoomInstance.destroy();
-        }
-
-        panZoomInstance = svgPanZoom('#architecture-svg', {
-            zoomEnabled: true,
-            controlIconsEnabled: true,
-            fit: true,
-            center: true,
-            minZoom: 0.1,
-            maxZoom: 20,
-            mouseWheelZoomEnabled: true,
-            // ESTA OPCIÓN ES CLAVE PARA EL ERROR DE INTERVENTION
-            preventMouseEventsDefault: false 
-        });
-    }
-
-    // Corregir el error de Intervention forzando el listener de la rueda
-    document.getElementById('architecture-svg').addEventListener('wheel', function(e) {
-        e.preventDefault();
-    }, { passive: false });
-
-    window.onload = function() {
-        initPanZoom();
-    };
-
-    document.getElementById('btnGenerate').addEventListener('click', function() {
-        Swal.fire({
+        <!--Swal.fire({
             title: '¡Proceso Iniciado!',
             text: 'El motor de Python está generando el mapa completo...',
             icon: 'success',
@@ -103,7 +75,71 @@
             position: 'top-end',
             showConfirmButton: false,
             timer: 4000
+        });-->
+<script>
+    let panZoomInstance = null;
+    // URL base de tu MinIO configurada en Laravel
+    const s3Url = "{{ Storage::disk('s3')->url('architecture/full_flow_map.svg') }}";
+
+    /**
+     * Descarga el SVG de MinIO e inyecta el XML directamente en el DOM.
+     * Esto evita los errores de 'documentElement' y problemas de Cross-Origin.
+     */
+async function loadAndInjectSvg(url) {
+    const container = document.getElementById('canvas-container');
+    const loader = document.getElementById('loader');
+
+    // 1. Aseguramos que el loader sea visible al iniciar
+    if (loader) loader.classList.remove('hidden');
+
+    try {
+        const response = await fetch(url + '?t=' + new Date().getTime());
+        if (!response.ok) throw new Error("No se pudo descargar el SVG");
+        
+        const svgText = await response.text();
+        
+        // Inyectamos el XML
+        container.innerHTML = svgText;
+
+        const svgElement = container.querySelector('svg');
+        if (svgElement) {
+            svgElement.style.width = '100%';
+            svgElement.style.height = '100%';
+            svgElement.removeAttribute('width');
+            svgElement.removeAttribute('height');
+            
+            initializeZoom(svgElement);
+        }
+    } catch (error) {
+        console.error("Error al inyectar SVG:", error);
+    } finally {
+        // 2. IMPORTANTE: Solo ocultamos cuando todo el proceso terminó (éxito o error)
+        if (loader) loader.classList.add('hidden');
+    }
+}
+
+    function initializeZoom(element) {
+        if (panZoomInstance) {
+            panZoomInstance.destroy();
+        }
+
+        panZoomInstance = svgPanZoom(element, {
+            zoomEnabled: true,
+            controlIconsEnabled: true,
+            fit: true,
+            center: true,
+            minZoom: 0.01,
+            maxZoom: 100,
+            mouseWheelZoomEnabled: true,
+            preventMouseEventsDefault: true
         });
+        console.log("✅ Zoom inicializado sobre SVG inyectado.");
+    }
+
+    /**
+     * Lógica de Sincronización
+     */
+    function syncArchitecture() {
         const loader = document.getElementById('loader');
         loader.classList.remove('hidden');
 
@@ -113,27 +149,60 @@
         })
         .then(response => response.json())
         .then(data => {
-            // Recargar el objeto SVG
-            setTimeout(() => {
-                const svgObj = document.getElementById('architecture-svg');
-                svgObj.data = svgObj.data.split('?')[0] + '?t=' + new Date().getTime();
-                loader.classList.add('hidden');
-                // Re-inicializar zoom tras carga
-                setTimeout(initPanZoom, 500);
-            }, 5000);
+            let attempts = 0;
+            const checkFile = setInterval(async () => {
+                const timestampedUrl = s3Url + '?t=' + new Date().getTime();
+                const res = await fetch(timestampedUrl, { method: 'HEAD' });
+                
+                if (res.ok) {
+                    clearInterval(checkFile);
+                    await loadAndInjectSvg(s3Url);
+                    loader.classList.add('hidden');
+                }
+                
+                if (++attempts > 15) {
+                    clearInterval(checkFile);
+                    loader.classList.add('hidden');
+                }
+            }, 2000);
         });
-    });
+    }
+
+    // Inicialización al cargar la página
+    window.onload = () => loadAndInjectSvg(s3Url);
+
+    document.getElementById('btnGenerate').addEventListener('click', syncArchitecture);
 </script>
 
 <style>
-    /* Asegura que el texto del input sea siempre negro */
-    #searchInput {
-        color: #1a202c !important;
-    }
-    /* Estilo para los controles de zoom del propio SVG */
+/* Forzar que los controles de zoom sean visibles y profesionales */
     .svg-pan-zoom-control {
         cursor: pointer;
-        fill: #4a5568 !important;
+        fill: #4a5568 !important; /* Gris oscuro para contraste */
+        fill-opacity: 0.8;
+    }
+    .svg-pan-zoom-control:hover {
+        fill: #2563eb !important; /* Azul Laravel al pasar el mouse */
+        fill-opacity: 1;
+    }
+    
+    /* Evitar que el contenedor colapse */
+    #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.9); /* Fondo blanco semi-transparente */
+            display: flex; /* Usamos display flex para centrar */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999 !important; /* Por encima de TODO */
+    }
+
+    #loader.hidden {
+        display: none !important;
     }
 </style>
 @endsection

@@ -7,6 +7,7 @@ use App\Jobs\GenerateFullArchitectureMap;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Storage;
 
 class ArchitectureController extends Controller
 {
@@ -14,7 +15,9 @@ class ArchitectureController extends Controller
     public function index(): View
     {
         // Retornamos la vista donde se mostrará el mapa
-        return view('admin.architecture.index');
+        $mapaPath = 'architecture/full_flow_map.svg';
+        $mapaUrl = Storage::disk('s3')->url($mapaPath);
+        return view('admin.architecture.index', compact('mapaUrl'));
     }
 
     // FIX NIVEL 9: Declarar retorno JsonResponse explícitamente

@@ -8,50 +8,41 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
 
 class GenerateFullArchitectureMap implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // FIX NIVEL 9: Tipado estricto para propiedad pública
-    public int $timeout = 120;
-
-    // FIX NIVEL 9: Tipado estricto (string o null)
-    protected ?string $search;
-
-    // FIX NIVEL 9: Tipado en constructor
-    public function __construct(?string $search = null)
-    {
-        $this->search = $search;
-    }
-
     public function handle(): void
     {
         $pythonBin = base_path('python/venv/bin/python3');
         $scriptPath = base_path('python/scripts/full_flow_mapper.py');
-        $projectPath = base_path();
-        
-        // Convertimos null a string vacío de forma segura para escapeshellarg
-        $searchArg = (string) ($this->search ?? '');
+        $localPath = storage_path('app/public/full_flow_map.svg');
 
-        // Ejecutamos Python pasando la ruta base del proyecto
-        $command = "{$pythonBin} {$scriptPath} {$projectPath} " . escapeshellarg($searchArg);
-        $result = Process::run($command);
+        // DEBUG: Log antes de empezar
+        \Log::info("Iniciando Job. Buscando script en: $scriptPath");
 
-        if ($result->successful()) {
-            // FIX NIVEL 9: json_decode devuelve mixed
-            $data = json_decode($result->output(), true);
+        $process = Process::run("{$pythonBin} {$scriptPath} " . base_path());
+
+        // DEBUG: Log del resultado de Python
+        if ($process->failed()) {
+            \Log::error("Python falló: " . $process->errorOutput());
+            return;
+        }
+
+        if (file_exists($localPath)) {
+            \Log::info("Archivo encontrado. Intentando subir a MinIO...");
             
-            // 1. Validamos que el resultado sea un array
-            if (is_array($data) && isset($data['image_url'])) {
-                
-                // 2. Extraemos y validamos que la URL sea string antes de pasarla al Evento
-                $url = $data['image_url'];
-                
-                if (is_string($url)) {
-                    event(new ArchitectureMapGenerated($url));
-                }
-            }
+            $uploaded = Storage::disk('s3')->put(
+                'architecture/full_flow_map.svg', 
+                fopen($localPath, 'r+'), 
+                'public'
+            );
+
+            \Log::info($uploaded ? "¡Subida exitosa a S3!" : "Fallo en la subida a S3.");
+        } else {
+            \Log::error("El archivo local NO se creó en: $localPath");
         }
     }
 }
