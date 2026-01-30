@@ -15,7 +15,7 @@ class RoleController extends Controller
 {
     /**
      * Muestra la vista principal.
-     * * @return View
+     * @return View
      */
     public function index(): View
     {
@@ -24,7 +24,7 @@ class RoleController extends Controller
 
     /**
      * Formulario de Creación.
-     * * @return View
+     * @return View
      */
     public function create(): View
     {
@@ -40,7 +40,7 @@ class RoleController extends Controller
 
     /**
      * Guardar nuevo Rol.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function store(Request $request): RedirectResponse
@@ -54,7 +54,10 @@ class RoleController extends Controller
         $role = Role::create($request->only('name', 'description'));
 
         if ($request->has('permissions')) {
-            $role->permissions()->sync($request->permissions);
+            // CORRECCIÓN NIVEL 9: Sync espera array, input devuelve mixed.
+            $rawPerms = $request->input('permissions');
+            $perms = is_array($rawPerms) ? $rawPerms : [];
+            $role->permissions()->sync($perms);
         }
 
         return redirect()->route('admin.roles.index')
@@ -63,7 +66,7 @@ class RoleController extends Controller
 
     /**
      * Formulario de Edición.
-     * * @param Role $role
+     * @param Role $role
      * @return View|RedirectResponse
      */
     public function edit(Role $role): View|RedirectResponse
@@ -81,7 +84,7 @@ class RoleController extends Controller
 
     /**
      * Actualizar Rol.
-     * * @param Request $request
+     * @param Request $request
      * @param Role $role
      * @return RedirectResponse
      */
@@ -98,7 +101,11 @@ class RoleController extends Controller
         ]);
 
         $role->update($request->only('name', 'description'));
-        $role->permissions()->sync($request->input('permissions', []));
+        
+        // CORRECCIÓN NIVEL 9: Input array seguro
+        $rawPerms = $request->input('permissions', []);
+        $perms = is_array($rawPerms) ? $rawPerms : [];
+        $role->permissions()->sync($perms);
 
         return redirect()->route('admin.roles.index')
             ->with('success', 'Rol actualizado correctamente.');
@@ -106,7 +113,7 @@ class RoleController extends Controller
 
     /**
      * Eliminar Rol.
-     * * @param Role $role
+     * @param Role $role
      * @return RedirectResponse
      */
     public function destroy(Role $role): RedirectResponse
@@ -126,14 +133,16 @@ class RoleController extends Controller
 
     /**
      * API para KTDataTable.
-     * * @param Request $request
+     * @param Request $request
      * @return JsonResponse
      */
     public function data(Request $request): JsonResponse
     {
         $query = Role::withCount('usuarios');
 
-        $search = $request->input('search') ?? $request->input('query');
+        // CORRECCIÓN NIVEL 9: Search string seguro
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -143,9 +152,13 @@ class RoleController extends Controller
             });
         }
 
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        // Sorting
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        // Validamos que sea string, si no, usamos default
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
         if (empty($sortOrder)) {
             $sortOrder = 'desc';
@@ -160,15 +173,19 @@ class RoleController extends Controller
             'date' => 'created_at',
         ];
 
+        // CORRECCIÓN NIVEL 9: Array access seguro
+        // $sortField ya es string validado arriba, así que PHPStan lo acepta como clave válida.
         $dbField = $sortMap[$sortField] ?? 'created_at';
         $query->orderBy($dbField, $sortOrder);
 
-        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        // CORRECCIÓN NIVEL 9: Paginación int segura
+        $valSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($valSize) ? (int) $valSize : 10;
+
         $roles = $query->paginate($perPage);
 
         $data = $roles->getCollection()->transform(function ($role) {
             /** @var Role $role */
-            // Verificación estricta de fecha para Nivel 8
             $fecha = $role->created_at instanceof \Carbon\Carbon 
                 ? $role->created_at->format('d/m/Y') 
                 : 'N/A';
@@ -177,7 +194,7 @@ class RoleController extends Controller
                 'name' => $role->name,
                 'description' => $role->description ?? 'Sin descripción',
                 'users_count' => $role->usuarios_count,
-                'date' => $fecha, // Usamos la variable segura
+                'date' => $fecha,
                 'is_admin' => $role->name === 'Super Admin',
                 'actions' => 'view',
             ];

@@ -42,9 +42,10 @@ class AuditController extends Controller
         $query = AuditLog::query();
 
         // --- LÓGICA DE BÚSQUEDA UNIFICADA ---
-        $search = $request->input('search') ?? $request->input('query');
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
-        if ($search && is_string($search)) {
+        if ($search) {
             // CASO A: Filtro por Usuario (uid:123)
             if (str_starts_with($search, 'uid:')) {
                 $userId = substr($search, 4);
@@ -54,6 +55,7 @@ class AuditController extends Controller
             else {
                 $query->where(function ($q) use ($search) {
                     /** @var \Illuminate\Database\Eloquent\Builder<AuditLog> $q */
+                    // $search es string seguro aquí
                     $regex = new \MongoDB\BSON\Regex($search, 'i');
                     $q->where('usuario_nombre', 'regex', $regex)
                         ->orWhere('permiso', 'regex', $regex)
@@ -64,10 +66,11 @@ class AuditController extends Controller
         }
 
         // --- ORDENAMIENTO ---
-        /** @var string $sortField */
-        $sortField = $request->input('sortField') ?? 'created_at';
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? 'desc';
+        $rawSortField = $request->input('sortField');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+        
+        $rawSortOrder = $request->input('sortOrder');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
         
         if ($sortField === 'null') {
             $sortField = 'created_at';
@@ -75,22 +78,35 @@ class AuditController extends Controller
 
         $query->orderBy($sortField, $sortOrder);
 
-        // --- PAGINACIÓN ---
-        $perPage = (int) ($request->input('pageSize') ?? 10);
+        // --- PAGINACIÓN (FIX NIVEL 9) ---
+        // Validamos numeric antes de castear a int
+        $rawSize = $request->input('pageSize') ?? 10;
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
+        
         $logs = $query->paginate($perPage);
 
         // --- TRANSFORMACIÓN ---
         /** @var \Illuminate\Pagination\LengthAwarePaginator<int, \App\Models\AuditLog> $logs */
         $data = $logs->getCollection()->transform(function ($log) {
             /** @var \App\Models\AuditLog $log */
+            
+            // 1. Fix Nivel 9: ID de Mongo (mixed) a string
+            $rawId = $log->_id;
+            $idStr = (is_scalar($rawId) || (is_object($rawId) && method_exists($rawId, '__toString')))
+                ? (string) $rawId
+                : 'unknown_id';
+
+            // 2. Fix Nivel 9: URL (mixed) a string para Str::limit
+            $urlStr = (string) $log->url;
+
             return [
-                'id' => (string) $log->_id,
+                'id' => $idStr,
                 'usuario' => $log->usuario_nombre ?? 'Invitado',
                 'permiso' => $log->permiso,
                 'nombre' => $log->name,
                 'metodo' => $log->metodo,
-                'url' => \Illuminate\Support\Str::limit((string) $log->url, 40),
-                'full_url' => $log->url,
+                'url' => \Illuminate\Support\Str::limit($urlStr, 40),
+                'full_url' => $urlStr,
                 'ip' => $log->ip,
                 'status' => $log->status ?? 200,
                 'payload_json' => json_encode($log->payload ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),

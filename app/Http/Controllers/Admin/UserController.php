@@ -37,7 +37,10 @@ class UserController extends Controller
     {
         $query = Usuario::with(['roles', 'estatus']);
 
-        $search = $request->input('search') ?? $request->input('query');
+        // CORRECCIÓN NIVEL 9: Search seguro
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        // Validamos que sea string antes de usarlo
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -49,9 +52,12 @@ class UserController extends Controller
             });
         }
 
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        // Sorting
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
         if (empty($sortOrder)) {
             $sortOrder = 'desc';
@@ -69,13 +75,14 @@ class UserController extends Controller
 
         $query->orderBy($dbField, $sortOrder);
 
-        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        // CORRECCIÓN NIVEL 9: Paginación segura
+        $valSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($valSize) ? (int) $valSize : 10;
 
         $users = $query->paginate($perPage);
 
         $data = $users->getCollection()->transform(function ($user) {
             /** @var Usuario $user */
-            // Nivel 8: Aseguramos que created_at no sea nulo antes de formatear
             $fechaCreacion = $user->created_at instanceof \Carbon\Carbon 
                 ? $user->created_at->format('d/m/Y') 
                 : 'N/A';
@@ -88,7 +95,7 @@ class UserController extends Controller
                 'roles' => $user->roles->map(fn ($r) => ['name' => $r->name, 'id' => $r->id]),
                 'status' => $user->estatus->etiqueta ?? 'Sin Estatus',
                 'status_code' => $user->estatus?->valor,
-                'created_at' => $fechaCreacion, // Usamos la variable segura
+                'created_at' => $fechaCreacion,
                 'is_me' => $user->id === auth()->id(),
                 'actions' => 'view',
             ];
@@ -134,15 +141,21 @@ class UserController extends Controller
         ]);
 
         $data = $request->except(['password', 'roles']);
-        $data['password'] = Hash::make((string) $request->password);
+        
+        // CORRECCIÓN NIVEL 9: Password string seguro
+        $rawPass = $request->input('password');
+        $password = is_string($rawPass) ? $rawPass : '';
+        $data['password'] = Hash::make($password);
 
-        // Guardar la bandera (Si viene en el request es true, si no, false)
         $data['must_change_password'] = $request->has('must_change_password');
 
         $user = Usuario::create($data);
 
+        // CORRECCIÓN NIVEL 9: Roles array seguro para sync()
         if ($request->has('roles')) {
-            $user->roles()->sync($request->roles);
+            $rawRoles = $request->input('roles');
+            $roles = is_array($rawRoles) ? $rawRoles : [];
+            $user->roles()->sync($roles);
         }
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario creado correctamente.');
@@ -170,7 +183,6 @@ class UserController extends Controller
      */
     public function update(Request $request, Usuario $user)
     {
-        // 1. Validamos TODO MENOS la contraseña
         $request->validate([
             'nombres' => 'required|max:255',
             'apellido_paterno' => 'required|max:255',
@@ -181,34 +193,30 @@ class UserController extends Controller
             'must_change_password' => 'sometimes|boolean',
         ]);
 
-        // Preparamos los datos básicos
         $data = $request->except(['password', 'roles']);
-
-        // Actualizar la bandera (checkbox)
         $data['must_change_password'] = $request->has('must_change_password');
 
-        // 2. Validar Password SOLO SI el campo tiene contenido
         if ($request->filled('password')) {
             $request->validate([
-                // Aquí sí usamos las reglas estrictas porque decidió cambiarla
                 'password' => \App\Services\PasswordSecurity::getValidationRules(false)
             ]);
             
-            $data['password'] = Hash::make($request->password);
+            // CORRECCIÓN NIVEL 9: Password string seguro
+            $rawPass = $request->input('password');
+            $password = is_string($rawPass) ? $rawPass : '';
+            $data['password'] = Hash::make($password);
         }
 
-        // 3. Actualizar Usuario
         $user->update($data);
         
-        // Sincronizar roles
-        $user->roles()->sync($request->input('roles', []));
+        // CORRECCIÓN NIVEL 9: Roles array seguro
+        $rawRoles = $request->input('roles', []);
+        $roles = is_array($rawRoles) ? $rawRoles : [];
+        $user->roles()->sync($roles);
 
-        // --- NUEVO: AVISAR AL USUARIO EN TIEMPO REAL ---
-        // Solo disparamos si el usuario modificado NO soy yo mismo (para evitar recarga innecesaria)
         if ($user->id !== auth()->id()) {
             UserConfigUpdated::dispatch($user->id, 'Tus permisos o configuración han cambiado. Actualizando...');
         }
-        // -----------------------------------------------
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado correctamente.');
     }
@@ -225,14 +233,8 @@ class UserController extends Controller
             'two_factor_recovery_codes' => null
         ]);
     
-        // 2. Cerrar sesiones en Base de Datos (SQL)
         DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
-
-        // 3. KILL SWITCH (WebSockets - Reverb)
-        // Esto sacará al usuario inmediatamente de cualquier navegador
         UserSessionTerminated::dispatch($user->id);
-
-        // 4. Avisar al Dashboard de Sesiones (Opcional, para mantener consistencia)
         ActiveSessionsChanged::dispatch('kill', "2FA Reseteado: {$user->usuario} (Expulsado)");
     
         return back()->with('success', 'Autenticación 2FA reseteada para este usuario.');

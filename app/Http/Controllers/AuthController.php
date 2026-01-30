@@ -38,22 +38,35 @@ class AuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
-        // Leer configuración (con valores por defecto si no existen)
-        $maxIntentos = (int) ConfiguracionSistema::getValor('login_max_attempts', 5);
-        $minutosBloqueo = (int) ConfiguracionSistema::getValor('login_decay_minutes', 3);
-        $segundosBloqueo = $minutosBloqueo * 60;
-
-        // 1. Validar los datos
+        // 1. Validar los datos (Esto detiene inputs vacíos, pero no ataques de tipo array)
         $request->validate([
             'login' => 'required',
             'password' => 'required',
         ]);
 
-        $throttleKey = Str::lower((string) $request->input('login')) . '|' . $request->ip();
+        // --- CORRECCIÓN NIVEL 9: CONFIGURACIÓN SEGURA ---
+        // getValor devuelve mixed. Validamos numérico antes de castear.
+        $valMax = ConfiguracionSistema::getValor('login_max_attempts', 5);
+        $maxIntentos = is_numeric($valMax) ? (int) $valMax : 5;
+
+        $valMin = ConfiguracionSistema::getValor('login_decay_minutes', 3);
+        $minutosBloqueo = is_numeric($valMin) ? (int) $valMin : 3;
+        
+        $segundosBloqueo = $minutosBloqueo * 60;
+
+        // --- CORRECCIÓN NIVEL 9: INPUT SEGURO ---
+        // input() devuelve mixed. Validamos string antes de usar.
+        $rawLogin = $request->input('login');
+        // Si mandan un array (ataque), lo convertimos en string vacío.
+        $loginInput = is_string($rawLogin) ? $rawLogin : '';
+        
+        // Ahora usamos $loginInput (que es string puro) en lugar de llamar al request
+        $throttleKey = Str::lower($loginInput) . '|' . $request->ip();
 
         // 1.6 VERIFICAR SI YA ESTÁ BLOQUEADO
         if (RateLimiter::tooManyAttempts($throttleKey, $maxIntentos)) {
-            $this->bloquearUsuarioEnBD((string) $request->input('login'));
+            // Aquí usamos la variable segura
+            $this->bloquearUsuarioEnBD($loginInput);
 
             $seconds = RateLimiter::availableIn($throttleKey);
 
@@ -62,11 +75,12 @@ class AuthController extends Controller
             ]);
         }
 
-        $loginType = filter_var($request->input('login'), FILTER_VALIDATE_EMAIL) ? 'correo' : 'usuario';
+        // Usamos filter_var sobre la variable segura
+        $loginType = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'correo' : 'usuario';
 
         $credentials = [
-            $loginType => $request->input('login'),
-            'password' => $request->input('password'),
+            $loginType => $loginInput,
+            'password' => $request->input('password'), // Auth::attempt maneja el password mixed internamente bien
         ];
 
         // 3. INTENTAR LOGIN
@@ -99,11 +113,7 @@ class AuthController extends Controller
                 } catch (\Exception $e) {
                     // Ignorado por diseño
                 }
-                    // C. WEBSOCKET KILL SWITCH (NUEVO)
-                    // Esto envía la señal "Recárgate" a todos los dispositivos del usuario.
-                    // El dispositivo viejo se recargará, el middleware verá open=0 y lo sacará.
-                    // El dispositivo nuevo (este que está entrando) aún no tiene el listener cargado o
-                    // si lo tuviera, al recargar vería open=1 y seguiría dentro.
+                    // C. WEBSOCKET KILL SWITCH
                     UserSessionTerminated::dispatch($user->id);
 
                 $huboSesionCerrada = true;

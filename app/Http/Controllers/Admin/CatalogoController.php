@@ -19,7 +19,12 @@ class CatalogoController extends Controller
      */
     public function index(): View
     {
-        $parentId = request('parent_id');
+        // request(...) helper devuelve mixed, pero find espera id.
+        // En Nivel 9 esto suele pasar si no se valida, pero Eloquent es permisivo.
+        // Para consistencia:
+        $rawId = request('parent_id');
+        $parentId = (is_string($rawId) || is_int($rawId)) ? $rawId : null;
+        
         $parent = $parentId ? Catalogo::find($parentId) : null;
         $pageTitle = 'Catalogos';
 
@@ -38,9 +43,14 @@ class CatalogoController extends Controller
 
         $query = Catalogo::where('catalogo_id', $parentId);
 
-        $search = $request->input('search') ?? $request->input('query');
+        // 1. Búsqueda (FIX NIVEL 9)
+        // input() devuelve mixed. Validamos explícitamente que sea string.
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
+
         if ($search) {
             $query->where(function ($q) use ($search) {
+                // $search es string seguro, podemos interpolar.
                 /** @var \Illuminate\Database\Eloquent\Builder<Catalogo> $q */
                 $q->where('etiqueta', 'like', "%{$search}%")
                     ->orWhere('catalogo', 'like', "%{$search}%")
@@ -48,16 +58,24 @@ class CatalogoController extends Controller
             });
         }
 
-        $sortField = (string) ($request->input('sortField') ?? $request->input('sort.field', 'orden'));
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'asc');
+        // 2. Ordenamiento (FIX NIVEL 9)
+        // Validamos string antes de usar.
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'orden');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'orden';
+        
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'asc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'asc';
 
         if ($sortField === 'null') {
             $sortField = 'orden';
         }
         $query->orderBy($sortField, $sortOrder);
 
-        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        // 3. Paginación (FIX NIVEL 9)
+        // Validamos numeric antes de castear a int.
+        $rawSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
+        
         $catalogos = $query->paginate($perPage);
 
         $data = $catalogos->getCollection()->transform(function ($cat) {
@@ -104,7 +122,15 @@ class CatalogoController extends Controller
 
         Catalogo::create($data);
 
-        $this->limpiarCache($request->parent_id);
+        // CORRECCIÓN NIVEL 9:
+        // input() devuelve mixed. 
+        // is_scalar() es insuficiente porque permite bool/float, y limpiarCache pide int|string|null.
+        $rawParent = $request->input('parent_id');
+        
+        // Validación estricta: Solo aceptamos String o Int (o null)
+        $parentId = (is_string($rawParent) || is_int($rawParent)) ? $rawParent : null;
+        
+        $this->limpiarCache($parentId);
 
         return back()->with('success', 'Registro creado correctamente.');
     }

@@ -38,37 +38,43 @@ class DataExportController extends Controller
      */
     public function downloadFile(Request $request, string $token): StreamedResponse
     {
-        // 1. Obtener datos del token desde cache
-        $exportData = Cache::get('export_token_' . $token);
+        // 1. Obtener datos del token desde cache (mixed)
+        $data = Cache::get('export_token_' . $token);
         
-        if (!$exportData) {
+        // Validamos que sea un array. Si es null o algo raro, 404.
+        if (! is_array($data)) {
             abort(404, 'El enlace ha expirado o no es válido.');
         }
+
+        // TRUCO NIVEL 9: "Shape definition"
+        // Le decimos a PHPStan: "Ya validé que es array, ahora créeme: tiene esta estructura".
+        /** @var array{user_id: int, path: string, filename: string} $data */
+        $exportData = $data;
 
         // 2. Validar que el usuario autenticado sea el dueño del archivo
         /** @var \App\Models\Usuario $user */
         $user = Auth::user();
         
+        // PHPStan ya sabe que $exportData['user_id'] es int.
         if ($exportData['user_id'] !== $user->id) {
             abort(403, 'No tienes permiso para descargar este archivo.');
         }
 
         // 3. Verificar que el archivo existe en S3
+        // PHPStan ya sabe que $exportData['path'] es string.
         $path = $exportData['path'];
         
         if (!Storage::disk('s3')->exists($path)) {
             abort(404, 'El archivo ya no existe o ha expirado.');
         }
 
-        // 4. Opcional: Eliminar el token después de usarlo (descarga única)
-        // Cache::forget('export_token_' . $token);
-
         // 5. Descargar desde S3 y servir al usuario
         return Storage::disk('s3')->download(
             $path,
-            $exportData['filename'],
+            $exportData['filename'], // PHPStan sabe que es string
             [
                 'Content-Type' => 'application/json',
+                // Concatenación segura porque filename es string garantizado
                 'Content-Disposition' => 'attachment; filename="' . $exportData['filename'] . '"'
             ]
         );

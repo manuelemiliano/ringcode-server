@@ -30,7 +30,10 @@ class CheckPasswordExpiration
         }
 
         // 2. Obtener configuración de vigencia (Default 0 = Apagado)
-        $diasVigencia = (int) ConfiguracionSistema::getValor('security_password_lifetime', 0);
+        // CORRECCIÓN NIVEL 9:
+        // getValor devuelve mixed. Validamos que sea numérico antes de convertir.
+        $val = ConfiguracionSistema::getValor('security_password_lifetime', 0);
+        $diasVigencia = is_numeric($val) ? (int) $val : 0;
 
         // Si la funcionalidad está desactivada (0), pasamos.
         if ($diasVigencia === 0) {

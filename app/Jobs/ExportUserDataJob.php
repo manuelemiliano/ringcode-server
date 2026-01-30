@@ -129,22 +129,28 @@ class ExportUserDataJob implements ShouldQueue
     }
 
     /**
-     * Obtiene historial legal (Shape Array para Nivel 8).
+     * Obtiene historial legal (Shape Array para Nivel 8/9).
      * @return array<int, array{doc: mixed, ver: mixed, fecha: mixed}>
      */
     private function getLegalData(): array
     {
-        return $this->user->aceptaciones()
+        $coleccion = $this->user->aceptaciones()
             ->with('version.documento')
             ->get()
             ->map(function ($a) {
+                // CORRECCIÓN NIVEL 9:
+                // Eliminamos los operadores NullSafe (?->).
+                // PHPStan confía en que las relaciones existen sí o sí.
                 return [
-                    'doc' => $a->version->documento->nombre ?? 'Desconocido',
+                    'doc' => $a->version->documento->nombre,
                     'ver' => $a->version->version,
                     'fecha' => $a->aceptado_en
                 ];
-            })
-            ->values()
-            ->toArray();
+            });
+
+        $datos = $coleccion->values()->all();
+
+        /** @var array<int, array{doc: mixed, ver: mixed, fecha: mixed}> $datos */
+        return $datos;
     }
 }

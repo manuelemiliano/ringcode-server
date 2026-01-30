@@ -29,11 +29,14 @@ class PermissionController extends Controller
     {
         $query = Permission::query();
 
-        // 1. Búsqueda
-        $search = $request->input('search') ?? $request->input('query');
+        // 1. Búsqueda (FIX NIVEL 9)
+        // input() devuelve mixed. Validamos que sea string antes de usarlo.
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
         if ($search) {
             $query->where(function ($q) use ($search) {
+                // Ahora $search es string garantizado, seguro para interpolar
                 /** @var \Illuminate\Database\Eloquent\Builder<Permission> $q */
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%")
@@ -41,10 +44,13 @@ class PermissionController extends Controller
             });
         }
 
-        // 2. Ordenamiento
-        $sortField = (string) ($request->input('sortField') ?? $request->input('sort.field', 'created_at'));
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        // 2. Ordenamiento (FIX NIVEL 9)
+        // Validamos explícitamente que sea string para evitar el cast (string) mixed
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+        
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
         if (empty($sortOrder)) {
             $sortOrder = 'desc';
@@ -55,8 +61,11 @@ class PermissionController extends Controller
 
         $query->orderBy($sortField, $sortOrder);
 
-        // 3. Paginación
-        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        // 3. Paginación (FIX NIVEL 9)
+        // Validamos is_numeric antes de castear a int
+        $rawSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
+        
         $permissions = $query->paginate($perPage);
 
         // 4. Transformación

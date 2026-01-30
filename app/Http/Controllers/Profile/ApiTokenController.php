@@ -23,11 +23,15 @@ class ApiTokenController extends Controller
         /** @var \App\Models\Usuario $user */
         $user = Auth::user();
         
-        // Crear el token (Permisos: * es total, pero podrías granularlos)
-        // Usamos input() y cast a string para máxima seguridad de tipos
-        $token = $user->createToken((string) $request->input('token_name'), ['*']);
+        // CORRECCIÓN NIVEL 9:
+        // input() devuelve mixed. Validamos que sea string antes de usarlo.
+        $rawName = $request->input('token_name');
+        $tokenName = is_string($rawName) ? $rawName : 'Token Desconocido';
 
-        // Retornamos el texto plano SOLO UNA VEZ (Laravel lo hashea después)
+        // Ahora pasamos un string 100% certificado
+        $token = $user->createToken($tokenName, ['*']);
+
+        // Retornamos el texto plano SOLO UNA VEZ
         return back()->with('flash_token', $token->plainTextToken)
                      ->with('success', 'Token de API generado. Cópialo ahora, no podrás verlo de nuevo.');
     }

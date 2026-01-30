@@ -46,10 +46,20 @@ class ProcessAuditLog implements ShouldQueue
      */
     public function tags(): array
     {
+        // 1. Extraemos los valores mixed
+        $rawUser = $this->data['usuario_id'] ?? 'invitado';
+        $rawPermiso = $this->data['permiso'] ?? 'sin_permiso';
+
+        // 2. Validación Nivel 9:
+        // Verificamos si es escalar (string, int, bool) antes de convertir a string.
+        // Si llegara un array u objeto raro, usamos el valor por defecto para no romper Horizon.
+        $userTag = is_scalar($rawUser) ? (string) $rawUser : 'invitado';
+        $accionTag = is_scalar($rawPermiso) ? (string) $rawPermiso : 'sin_permiso';
+
         return [
             'auditoria',
-            'user:'.($this->data['usuario_id'] ?? 'invitado'),
-            'accion:'.($this->data['permiso'] ?? 'sin_permiso'),
+            'user:' . $userTag,
+            'accion:' . $accionTag,
         ];
     }
 }

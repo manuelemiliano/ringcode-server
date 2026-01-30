@@ -62,7 +62,10 @@ class TwoFactorController extends Controller
 
         /** @var Usuario $user */
         $user = Auth::user();
-        $input = trim((string) $request->recovery_code); 
+        
+        // CORRECCIÓN NIVEL 9:
+        $rawCode = $request->input('recovery_code');
+        $input = is_string($rawCode) ? trim($rawCode) : '';
         
         /** @var array<int, string> $codes */
         $codes = $user->two_factor_recovery_codes ?? [];
@@ -118,16 +121,19 @@ class TwoFactorController extends Controller
         $google2fa = new Google2FA();
 
         if (!$user->two_factor_secret) {
-            $user->two_factor_secret = (string) $google2fa->generateSecretKey();
+            $user->two_factor_secret = $google2fa->generateSecretKey();
             $user->save();
         }
 
-        $appName = config('app.name');
-        // Aseguramos que los parámetros sean string para el generador QR
+        $confName = config('app.name');
+        $appName = is_string($confName) ? $confName : 'Laravel App';
+
+        $secret = (string) $user->two_factor_secret;
+
         $qrCodeUrl = $google2fa->getQRCodeUrl(
-            (string) $appName, 
+            $appName, 
             (string) $user->correo, 
-            (string) $user->two_factor_secret
+            $secret
         );
 
         $renderer = new ImageRenderer(
@@ -139,7 +145,7 @@ class TwoFactorController extends Controller
 
         return view('auth.2fa.setup', [
             'qr_image' => $qrImage,
-            'secret' => $user->two_factor_secret,
+            'secret' => $secret,
             'pageTitle' => 'Configuración 2FA'
         ]);
     }
@@ -152,7 +158,8 @@ class TwoFactorController extends Controller
     {
         $codeString = '';
         for ($i = 0; $i < 6; $i++) {
-            $codeString .= $request->input('code_' . $i);
+            $digit = $request->input('code_' . $i);
+            $codeString .= is_scalar($digit) ? (string) $digit : '';
         }
 
         $request->merge(['code' => $codeString]);
@@ -165,8 +172,11 @@ class TwoFactorController extends Controller
         $user = Auth::user();
         $google2fa = new Google2FA();
 
-        // Casting a string para asegurar tipo en verifyKey
-        $valid = $google2fa->verifyKey((string) $user->two_factor_secret, (string) $request->code);
+        $secret = is_string($user->two_factor_secret) ? $user->two_factor_secret : '';
+        $rawCode = $request->input('code');
+        $code = is_string($rawCode) ? $rawCode : '';
+
+        $valid = $google2fa->verifyKey($secret, $code);
 
        if ($valid) {
             $codes = $this->generateRecoveryCodes();
@@ -203,7 +213,9 @@ class TwoFactorController extends Controller
      */
     private function generateRecoveryCodes(): array
     {
-        $count = (int) \App\Models\ConfiguracionSistema::getValor('security_2fa_codes_count', 10);
+        $val = \App\Models\ConfiguracionSistema::getValor('security_2fa_codes_count', 10);
+        $count = is_numeric($val) ? (int) $val : 10;
+
         if ($count < 3) $count = 3;
         if ($count > 20) $count = 20;
         
@@ -232,7 +244,9 @@ class TwoFactorController extends Controller
     {
         $codeString = '';
         for ($i = 0; $i < 6; $i++) {
-            $codeString .= $request->input('code_' . $i);
+            // CORRECCIÓN NIVEL 9: is_scalar antes de concatenar (.=)
+            $digit = $request->input('code_' . $i);
+            $codeString .= is_scalar($digit) ? (string) $digit : '';
         }
 
         $request->merge(['code' => $codeString]);
@@ -243,7 +257,9 @@ class TwoFactorController extends Controller
 
         /** @var Usuario $user */
         $user = Auth::user();
-        $input = (string) $request->code;
+        
+        $rawCode = $request->code; // O $request->input('code')
+        $input = is_string($rawCode) ? $rawCode : '';
 
         // A. Intento con Google 2FA
         if (is_numeric($input) && strlen($input) === 6) {

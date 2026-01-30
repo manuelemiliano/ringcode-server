@@ -12,11 +12,23 @@ class SecurityHeaders
     {
         $response = $next($request);
 
-        // 2. Limpieza de URL: Extraer solo el Origen (IP:Puerto) para evitar errores de ruta
-        // Esto convierte "http://192.168.1.125:9000/bucket" en "http://192.168.1.125:9000"
+        // 2. Limpieza de URL (Corrección Nivel 9)
+        // config() devuelve mixed. Validamos que sea string antes de parsear.
         $rawUrl = config('filesystems.disks.s3.url');
-        $minioOrigin = parse_url($rawUrl, PHP_URL_SCHEME) . '://' . parse_url($rawUrl, PHP_URL_HOST) . (parse_url($rawUrl, PHP_URL_PORT) ? ':' . parse_url($rawUrl, PHP_URL_PORT) : '');
+        $minioOrigin = '';
 
+        if (is_string($rawUrl) && !empty($rawUrl)) {
+            // Extraemos componentes de forma segura
+            $scheme = parse_url($rawUrl, PHP_URL_SCHEME);
+            $host = parse_url($rawUrl, PHP_URL_HOST);
+            $port = parse_url($rawUrl, PHP_URL_PORT);
+
+            // Solo si hay host, construimos el origen
+            if ($host) {
+                $minioOrigin = ($scheme ?: 'http') . '://' . $host . ($port ? ':' . $port : '');
+            }
+        }
+        
         // 1. ANTI-CLICKJACKING
         // Evita que tu sitio sea cargado dentro de un iframe en otro dominio.
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');

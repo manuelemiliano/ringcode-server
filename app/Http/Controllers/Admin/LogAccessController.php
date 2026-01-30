@@ -29,11 +29,14 @@ class LogAccessController extends Controller
     {
         $query = LoginLog::with('usuario');
 
-        // 1. Búsqueda Estandarizada
-        $search = $request->input('search') ?? $request->input('query');
+        // 1. Búsqueda Estandarizada (FIX NIVEL 9)
+        // input() devuelve mixed. Validamos explícitamente que sea string.
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
         if ($search) {
             $query->where(function ($q) use ($search) {
+                // Ahora $search es string garantizado, seguro para interpolar.
                 /** @var \Illuminate\Database\Eloquent\Builder<LoginLog> $q */
                 $q->where('ip_address', 'like', "%{$search}%")
                     ->orWhere('usuario_input', 'like', "%{$search}%")
@@ -45,10 +48,13 @@ class LogAccessController extends Controller
             });
         }
 
-        // 2. Ordenamiento
-        $sortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        // 2. Ordenamiento (FIX NIVEL 9)
+        // Validamos que sortField sea string para usarlo como key de array.
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+        
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
         if (empty($sortOrder)) {
             $sortOrder = 'desc';
@@ -64,11 +70,15 @@ class LogAccessController extends Controller
             'status' => 'exitoso',
         ];
 
+        // PHPStan ahora sabe que $sortField es string, por lo que es una key válida (aunque no exista).
         $dbField = $sortMap[$sortField] ?? 'created_at';
         $query->orderBy($dbField, $sortOrder);
 
-        // 3. Paginación
-        $perPage = (int) ($request->input('size') ?? $request->input('pageSize', 10));
+        // 3. Paginación (FIX NIVEL 9)
+        // Validamos is_numeric antes de castear a int.
+        $rawSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
+        
         $logs = $query->paginate($perPage);
 
         // 4. Transformación

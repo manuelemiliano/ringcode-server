@@ -45,16 +45,24 @@ class LockScreenController extends Controller
         /** @var \App\Models\Usuario $user */
         $user = Auth::user();
 
-        // Validamos contraseña
-        if (Hash::check($request->password, $user->password)) {
+        // CORRECCIÓN NIVEL 9:
+        // 1. Obtenemos el input de forma explícita (mixed)
+        $inputPassword = $request->input('password');
+        
+        // 2. Garantizamos que sea string ("Type Narrowing")
+        // Si mandaron un array o null, usamos string vacío para que falle la validación de Hash de forma segura.
+        $plainPassword = is_string($inputPassword) ? $inputPassword : '';
+
+        // Ahora Hash::check recibe (string, string)
+        if (Hash::check($plainPassword, $user->password)) {
 
             // 1. Quitar el candado de la sesión
             session(['is_locked' => false]);
 
+            // ... resto del código igual ...
+            
             /** @var string $targetUrl */
             $targetUrl = session('lock_redirect_url', route('administracion.index'));
-
-            // 3. Limpiar la URL temporal
             session()->forget('lock_redirect_url');
 
             return redirect()->to($targetUrl)->with('success', 'Sesión restaurada.');

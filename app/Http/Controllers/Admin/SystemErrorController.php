@@ -16,20 +16,21 @@ class SystemErrorController extends Controller
         return view('admin.errors.index');
     }
 
-public function data(Request $request) : JsonResponse
+    public function data(Request $request) : JsonResponse
     {
         $query = SystemErrorLog::query();
 
         // ---------------------------------------------------------
-        // 1. BÚSQUEDA (FIX: Leer 'search' directo)
+        // 1. BÚSQUEDA (FIX NIVEL 9)
         // ---------------------------------------------------------
-        // Tu URL envía: &search=texto
-        $search = $request->input('search') ?? $request->input('query') ?? $request->input('search.value');
+        // input devuelve mixed. Validamos explícitamente.
+        $rawSearch = $request->input('search') ?? $request->input('query') ?? $request->input('search.value');
+        $search = is_string($rawSearch) ? $rawSearch : null;
 
         if (!empty($search)) {
             $query->where(function($q) use ($search) {
                 // MongoDB Regex (Insensible a mayúsculas)
-                // Escapamos caracteres especiales de regex por seguridad
+                // Ahora preg_quote recibe un string garantizado.
                 $regex = new \MongoDB\BSON\Regex(preg_quote($search), 'i');
                 
                 $q->where('message', 'regex', $regex)
@@ -41,29 +42,29 @@ public function data(Request $request) : JsonResponse
         // ---------------------------------------------------------
         // 2. FILTROS EXTRA
         // ---------------------------------------------------------
-        if ($level = $request->input('f_level')) {
+        $level = $request->input('f_level');
+        if (is_string($level) && !empty($level)) {
             $query->where('level_name', $level);
         }
         
-        // ... (Lógica de fechas se mantiene igual) ...
-
         // ---------------------------------------------------------
-        // 3. ORDENAMIENTO
+        // 3. ORDENAMIENTO (FIX NIVEL 9)
         // ---------------------------------------------------------
-        $sortField = $request->input('sortField') ?? 'datetime';
-        $sortOrder = $request->input('sortOrder') ?? 'desc';
+        $rawSort = $request->input('sortField');
+        $sortField = is_string($rawSort) && $rawSort !== 'null' ? $rawSort : 'datetime';
+        
+        $rawOrder = $request->input('sortOrder');
+        $sortOrder = is_string($rawOrder) ? $rawOrder : 'desc';
 
-        if (empty($sortField) || $sortField === 'null') $sortField = 'datetime';
-        if (empty($sortOrder)) $sortOrder = 'desc';
-
+        // Validamos que sortField y sortOrder sean strings seguros antes de orderBy
         $query->orderBy($sortField, $sortOrder);
 
         // ---------------------------------------------------------
-        // 4. PAGINACIÓN (FIX: Leer 'size' directo)
+        // 4. PAGINACIÓN (FIX NIVEL 9)
         // ---------------------------------------------------------
-        // Tu URL envía: &size=5
-        $perPage = $request->input('size') ?? $request->input('pageSize') ?? 10;
-        $perPage = (int) $perPage; // Forzar entero
+        $rawSize = $request->input('size') ?? $request->input('pageSize') ?? 10;
+        // Validamos numérico antes de castear a int
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
 
         // Ejecutar consulta
         $logs = $query->paginate($perPage);
@@ -72,20 +73,46 @@ public function data(Request $request) : JsonResponse
         // 5. TRANSFORMACIÓN
         // ---------------------------------------------------------
         $data = $logs->getCollection()->transform(function ($log) {
+            /** @var mixed $context */
             $context = $log->context ?? [];
-            $exceptionData = $context['exception'] ?? $context;
-            $userId = $context['userId'] ?? $log->extra['userId'] ?? null;
+            // Aseguramos array para acceso seguro
+            $contextArr = is_array($context) ? $context : [];
+            
+            $exceptionData = $contextArr['exception'] ?? $contextArr;
+            
+            /** @var mixed $rawUserId */
+            $rawUserId = $contextArr['userId'] ?? ($log->extra['userId'] ?? null);
+            
+            // Fix Nivel 9: userId mixed -> string seguro para interpolación
+            $userIdStr = is_scalar($rawUserId) ? (string) $rawUserId : null;
+
+            // Fix Nivel 9: _id mixed -> string seguro
+            // Los IDs de Mongo suelen ser objetos, pero casteables.
+            $rawId = $log->_id; 
+            // Verificamos si es stringable o escalar
+            $idStr = (is_scalar($rawId) || (is_object($rawId) && method_exists($rawId, '__toString')))
+                ? (string) $rawId
+                : 'unknown_id';
+
+            // Mensajes seguros
+            /** @var string $msg */
+            $msg = $log->message ?? '';
+            /** @var string $lvlName */
+            $lvlName = $log->level_name ?? 'INFO';
+
+            // Server IP (Array Access en 'extra' devuelve mixed)
+            $serverIp = $log->extra['server_ip'] ?? 'N/A';
 
             return [
-                'id' => (string) $log->_id,
+                'id' => $idStr,
                 'date' => $log->datetime ? $log->datetime->format('d/m/Y H:i:s') : '-',
                 'date_human' => $log->datetime ? $log->datetime->diffForHumans() : '',
-                'level_name' => $log->level_name ?? 'INFO',
+                'level_name' => $lvlName,
                 'level_code' => $log->level ?? 200,
-                'message' => \Illuminate\Support\Str::limit($log->message ?? '', 80),
-                'full_message' => $log->message ?? '',
-                'user_id' => $userId ? "ID: $userId" : 'Sistema',
-                'server_ip' => $log->extra['server_ip'] ?? 'N/A', // Corregido para que coincida con tu JS
+                'message' => \Illuminate\Support\Str::limit($msg, 80),
+                'full_message' => $msg,
+                'user_id' => $userIdStr ? "ID: $userIdStr" : 'Sistema',
+                'server_ip' => is_string($serverIp) ? $serverIp : 'N/A',
                 'env' => $log->extra['env'] ?? 'N/A',
                 'payload_json' => json_encode($exceptionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ];

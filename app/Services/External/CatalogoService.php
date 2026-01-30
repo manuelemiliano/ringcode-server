@@ -13,20 +13,35 @@ class CatalogoService
      */
     public function getOptions(string $slug): array
     {
-        // 1. Buscar al Padre (Type Narrowing para Nivel 8)
+        // 1. Buscar al Padre
         $padre = Catalogo::where('catalogo', $slug)->first();
 
         if (!$padre instanceof Catalogo) {
             return []; 
         }
 
-        // 2. Retornar Hijos formateados
-        // Larastan ahora entiende que get() devuelve una colección de modelos Catalogo
-        return $padre->hijos()
+        // 2. Obtener colección de hijos
+        $hijos = $padre->hijos()
             ->where('activo', 'true')
             ->orderBy('orden', 'asc')
-            ->get(['id', 'etiqueta', 'valor'])
-            ->toArray();
+            ->get();
+
+        // 3. Transformación (Mapeo)
+        // Usamos ->values()->all() para obtener el array limpio indexado
+        $resultado = $hijos->map(function ($catalogo) {
+            /** @var Catalogo $catalogo */
+            return [
+                'id' => $catalogo->id,
+                'etiqueta' => (string) ($catalogo->etiqueta ?? ''), // Aseguramos string
+                'valor' => $catalogo->valor,
+            ];
+        })->values()->all();
+
+        // 4. TRUCO NIVEL 9: "Type Assertion"
+        // Le decimos a PHPStan: "Confía en mí, $resultado tiene esta estructura exacta"
+        /** @var array<int, array{id: int|string, etiqueta: string, valor: mixed}> $resultado */
+        
+        return $resultado;
     }
 
     /**

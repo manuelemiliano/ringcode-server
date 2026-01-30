@@ -32,8 +32,15 @@ class ConfirmPasswordController extends Controller
         /** @var \App\Models\Usuario $user */
         $user = $request->user();
 
-        // 2. Casting explícito del input para Hash::check (espera string)
-        if (! Hash::check((string) $request->password, $user->password)) {
+        // CORRECCIÓN NIVEL 9: Casting seguro
+        // Obtenemos el input (mixed) y validamos que sea string antes de usarlo.
+        $rawPassword = $request->input('password');
+        
+        // Si es string, lo usamos. Si no (null o array), usamos cadena vacía para que Hash falle seguramente.
+        $password = is_string($rawPassword) ? $rawPassword : '';
+
+        // 2. Hash::check ahora recibe un string garantizado
+        if (! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'password' => __('La contraseña es incorrecta.'),
             ]);

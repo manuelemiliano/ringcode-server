@@ -16,7 +16,7 @@ class ProfileController extends Controller
 {
     /**
      * Mostrar la vista del perfil.
-     * * @return View
+     * @return View
      */
     public function edit(): View
     {
@@ -25,7 +25,7 @@ class ProfileController extends Controller
 
     /**
      * Actualizar configuración básica y avatar.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function updateBasic(Request $request): RedirectResponse
@@ -46,7 +46,6 @@ class ProfileController extends Controller
             /** @var string|null $oldAvatar */
             $oldAvatar = $user->getConfig('avatar');
             if ($oldAvatar) {
-                //Storage::disk('public')->delete($oldAvatar); // Almacenamiento Local
                 Storage::delete($oldAvatar);
                 $user->setConfig('avatar', null);
             }
@@ -55,14 +54,13 @@ class ProfileController extends Controller
         if ($request->hasFile('photo')) {
             /** @var string|null $oldAvatar */
             $oldAvatar = $user->getConfig('avatar');
-            if ($oldAvatar && Storage::exists($oldAvatar)) { // Storage::disk('public')->exists($oldAvatar)
-                //Storage::disk('public')->delete($oldAvatar); // Almacenamiento Local
+            if ($oldAvatar && Storage::exists($oldAvatar)) {
                 Storage::delete($oldAvatar);
             }
 
             $file = $request->file('photo');
             if ($file instanceof UploadedFile) {
-                $path = $file->storePublicly('avatars'); // $path = $file->store('avatars', 'public');
+                $path = $file->storePublicly('avatars');
                 if ($path !== false) {
                     $user->setConfig('avatar', $path);
                 }
@@ -74,7 +72,7 @@ class ProfileController extends Controller
 
     /**
      * Datos adicionales (EAV).
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function updateAdditional(Request $request): RedirectResponse
@@ -88,16 +86,21 @@ class ProfileController extends Controller
         /** @var Usuario $user */
         $user = auth()->user();
 
-        $user->setConfig('celular', (string) $request->input('celular'));
-        $user->setConfig('correo_alternativo', (string) $request->input('correo_alternativo'));
-        $user->setConfig('fecha_nacimiento', (string) $request->input('fecha_nacimiento'));
+        // CORRECCIÓN NIVEL 9: inputs mixed -> string seguro
+        $celular = $request->input('celular');
+        $correoAlt = $request->input('correo_alternativo');
+        $fechaNac = $request->input('fecha_nacimiento');
+
+        $user->setConfig('celular', is_string($celular) ? $celular : '');
+        $user->setConfig('correo_alternativo', is_string($correoAlt) ? $correoAlt : '');
+        $user->setConfig('fecha_nacimiento', is_string($fechaNac) ? $fechaNac : '');
 
         return back()->with('status', 'Datos adicionales guardados.');
     }
 
     /**
      * Actualizar correo electrónico.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function updateEmail(Request $request): RedirectResponse
@@ -110,8 +113,12 @@ class ProfileController extends Controller
             'password_confirmation_email' => 'required|current_password',
         ]);
 
-        if ($request->correo !== $user->correo) {
-            $user->correo = (string) $request->correo;
+        // CORRECCIÓN NIVEL 9: Propiedad mágica mixed -> string
+        $inputCorreo = $request->input('correo');
+        $newEmail = is_string($inputCorreo) ? $inputCorreo : '';
+
+        if ($newEmail !== $user->correo) {
+            $user->correo = $newEmail;
             $user->email_verified_at = null;
             $user->save();
         }
@@ -121,7 +128,7 @@ class ProfileController extends Controller
 
     /**
      * Actualizar contraseña.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function updatePassword(Request $request): RedirectResponse
@@ -134,15 +141,22 @@ class ProfileController extends Controller
         /** @var Usuario $user */
         $user = auth()->user();
 
-        if (! PasswordSecurity::checkHistory($user, (string) $request->password)) {
-            $limit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+        // CORRECCIÓN NIVEL 9: Obtener password de forma segura
+        $rawPass = $request->input('password');
+        $password = is_string($rawPass) ? $rawPass : '';
+
+        if (! PasswordSecurity::checkHistory($user, $password)) {
+            // CORRECCIÓN NIVEL 9: $limit mixed -> int para interpolación
+            $valLimit = \App\Models\ConfiguracionSistema::getValor('security_history_limit');
+            $limit = is_numeric($valLimit) ? (int) $valLimit : 3;
+
             return back()->withErrors(['password' => "No puedes usar ninguna de tus últimas $limit contraseñas."]);
         }
 
         PasswordSecurity::storeHistory($user, $user->password);
 
         $user->update([
-            'password' => Hash::make((string) $request->password),
+            'password' => Hash::make($password),
             'password_changed_at' => now(),
         ]);
 
@@ -151,7 +165,7 @@ class ProfileController extends Controller
 
     /**
      * Preferencias de usuario.
-     * * @param Request $request
+     * @param Request $request
      * @return RedirectResponse
      */
     public function updatePreferences(Request $request): RedirectResponse
@@ -163,8 +177,14 @@ class ProfileController extends Controller
 
         /** @var Usuario $user */
         $user = auth()->user();
-        $user->setConfig('paginacion', (string) $request->input('paginacion'));
-        $user->setConfig('zona_horaria', (string) $request->input('zona_horaria'));
+        
+        // CORRECCIÓN NIVEL 9: Inputs seguros
+        $paginacion = $request->input('paginacion');
+        $zonaHoraria = $request->input('zona_horaria');
+
+        // is_scalar permite int o string (útil para paginación que puede venir como número)
+        $user->setConfig('paginacion', is_scalar($paginacion) ? (string) $paginacion : '10');
+        $user->setConfig('zona_horaria', is_string($zonaHoraria) ? $zonaHoraria : 'UTC');
 
         return back()->with('status', 'Preferencias guardadas.');
     }

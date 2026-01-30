@@ -56,7 +56,11 @@ class LoginEventSubscriber
      */
     public function handleFailedLogin(Failed $event): void
     {
-        $input = (string) request()->input('login', 'Desconocido');
+        // CORRECCIÓN NIVEL 9:
+        // request()->input() devuelve mixed. Si envían un array, (string) explota.
+        // Validamos que sea string, si no, usamos 'Desconocido'.
+        $rawInput = request()->input('login');
+        $input = is_string($rawInput) ? $rawInput : 'Desconocido';
 
         /** @var \App\Models\Usuario|null $usuario */
         $usuario = Usuario::withTrashed()

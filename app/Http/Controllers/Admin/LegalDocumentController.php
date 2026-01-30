@@ -73,7 +73,10 @@ class LegalDocumentController extends Controller
                 'obligatorio' => $request->has('obligatorio'),
             ]);
 
-            $legal->roles()->sync($request->roles);
+            // CORRECCIÓN NIVEL 9: Sync espera array, input devuelve mixed.
+            $rawRoles = $request->input('roles');
+            $roles = is_array($rawRoles) ? $rawRoles : [];
+            $legal->roles()->sync($roles);
 
             if ($legal->ultimaVersion) {
                 $legal->ultimaVersion->update([
@@ -160,7 +163,11 @@ class LegalDocumentController extends Controller
     {
         $query = Documento::with(['tipo', 'roles', 'versionActual', 'ultimaVersion.estatus']);
 
-        $search = $request->input('search') ?? $request->input('query');
+        // 1. Búsqueda (FIX NIVEL 9)
+        // input() devuelve mixed. Validamos que sea string antes de usarlo.
+        $rawSearch = $request->input('search') ?? $request->input('query');
+        $search = is_string($rawSearch) ? $rawSearch : null;
+
         if ($search) {
             $query->where(function ($q) use ($search) {
                 /** @var \Illuminate\Database\Eloquent\Builder<Documento> $q */
@@ -169,21 +176,29 @@ class LegalDocumentController extends Controller
             });
         }
 
-        $sortField = (string) ($request->input('sortField') ?? $request->input('sort.field', 'created_at'));
-        /** @var string $sortOrder */
-        $sortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        // 2. Ordenamiento (FIX NIVEL 9)
+        // Validamos explícitamente que sea string para evitar cast ciego (string) mixed
+        $rawSortField = $request->input('sortField') ?? $request->input('sort.field', 'created_at');
+        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
+        
+        $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
+        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
-        if (empty($sortField) || $sortField === 'null') {
+        if ($sortField === 'null') {
             $sortField = 'created_at';
         }
 
-        if (empty($sortOrder) || $sortOrder === 'null') {
+        if ($sortOrder === 'null') {
             $sortOrder = 'desc';
         }
 
         $query->orderBy($sortField, $sortOrder);
 
-        $perPage = (int) ($request->input('pageSize') ?? 10);
+        // 3. Paginación (FIX NIVEL 9)
+        // Validamos is_numeric antes de castear a int
+        $rawSize = $request->input('pageSize') ?? 10;
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
+        
         $docs = $query->paginate($perPage);
 
         $data = $docs->getCollection()->transform(function ($doc) {
@@ -252,7 +267,10 @@ class LegalDocumentController extends Controller
                 'obligatorio' => $request->has('obligatorio'),
             ]);
 
-            $doc->roles()->sync($request->roles);
+            // CORRECCIÓN NIVEL 9: Sync espera array, input devuelve mixed.
+            $rawRoles = $request->input('roles');
+            $roles = is_array($rawRoles) ? $rawRoles : [];
+            $doc->roles()->sync($roles);
 
             $estatusBorrador = Catalogo::where('catalogo', 'DOC_BORRADOR')->first();
             if ($estatusBorrador) {

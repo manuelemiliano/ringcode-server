@@ -55,19 +55,32 @@ class Catalogo extends Model
      */
     public static function getOpciones(string $slugPadre): Collection
     {
+        // 1. Recuperamos al padre (que viene como mixed)
         $padre = Cache::remember("cat_slug_{$slugPadre}", 3600, function () use ($slugPadre) {
             return self::where('catalogo', $slugPadre)->first();
         });
 
-        if (!$padre) {
+        // 2. TYPE NARROWING: Verificamos que realmente sea una instancia de Catalogo
+        // Si es null o cualquier otra cosa, devolvemos colección vacía.
+        if (! $padre instanceof Catalogo) {
             return collect();
         }
 
-        return Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
+        // Ahora PHPStan SABE que $padre es Catalogo, así que nos deja usar $padre->id
+        
+        // 3. Recuperamos los hijos (que también vienen como mixed)
+        $hijos = Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
             return $padre->hijos()
                 ->where('activo', 'true')
                 ->orderBy('orden', 'asc')
                 ->get(['id', 'etiqueta', 'valor']);
         });
+
+        // 4. TYPE NARROWING: Verificamos que sea una Colección
+        if (! $hijos instanceof Collection) {
+            return collect();
+        }
+
+        return $hijos;
     }
 }

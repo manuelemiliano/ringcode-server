@@ -29,8 +29,9 @@ class PruneSystemLogs extends Command
         $this->info('Iniciando proceso de depuración de logs...');
 
         // 1. Obtener configuración
-        // Default: 5 años (1825 días) si no está configurado, por seguridad.
-        $diasRetencion = (int) ConfiguracionSistema::getValor('security_log_retention_days', 1825);
+        // FIX NIVEL 9: Validar mixed antes de castear
+        $valRetencion = ConfiguracionSistema::getValor('security_log_retention_days', 1825);
+        $diasRetencion = is_numeric($valRetencion) ? (int) $valRetencion : 1825;
 
         if ($diasRetencion <= 0) {
             $this->error('Configuración de retención inválida (0 o menos). Abortando para evitar borrado total.');
@@ -43,20 +44,25 @@ class PruneSystemLogs extends Command
 
         // 3. Depuración en MariaDB (Login Logs)
         $this->info("Limpiando MariaDB (login_log)...");
-        // Usamos chunking o delete directo dependiendo del volumen. 
-        // Para millones de registros, un delete directo puede bloquear la tabla, 
-        // pero Laravel maneja bien deletes por rango de fechas indexadas.
-        $deletedSQL = LoginLog::where('created_at', '<', $fechaCorte)->delete();
+        
+        // FIX NIVEL 9: Capturamos retorno mixed de delete()
+        $rawDeletedSQL = LoginLog::where('created_at', '<', $fechaCorte)->delete();
+        // Validamos que sea numérico antes de usarlo en strings
+        $deletedSQL = is_numeric($rawDeletedSQL) ? (int) $rawDeletedSQL : 0;
+        
         $this->info(" -> $deletedSQL registros eliminados de SQL.");
 
         // 4. Depuración en MongoDB (Auditoría)
         $this->info("Limpiando MongoDB (auditoria)...");
-        // Mongo es muy rápido para esto.
-        $deletedMongo = AuditLog::where('created_at', '<', $fechaCorte)->delete();
+        
+        // FIX NIVEL 9: Capturamos retorno mixed de delete() para Mongo
+        $rawDeletedMongo = AuditLog::where('created_at', '<', $fechaCorte)->delete();
+        $deletedMongo = is_numeric($rawDeletedMongo) ? (int) $rawDeletedMongo : 0;
+        
         $this->info(" -> $deletedMongo documentos eliminados de NoSQL.");
 
-        // 5. Auditoría del proceso (Opcional: Guardamos que se hizo la limpieza)
-        // Guardamos un log simple en el log de sistema de Laravel (archivo)
+        // 5. Auditoría del proceso
+        // Ahora $deletedSQL y $deletedMongo son enteros garantizados, seguros para interpolar.
         \Illuminate\Support\Facades\Log::info("Privacy Prune: Se eliminaron $deletedSQL logs SQL y $deletedMongo logs Mongo anteriores a $fechaCorte.");
 
         $this->info('Proceso completado exitosamente.');

@@ -58,8 +58,11 @@ class SystemConfigController extends Controller
             if ($config->tipo_dato === 'boolean') {
                 $newValue = $request->has($config->clave) ? 'true' : 'false';
             } elseif ($config->tipo_dato === 'array') {
-                // 1. Obtener texto y asegurar string
-                $rawText = (string) $request->input($config->clave);
+                // CORRECCIÓN NIVEL 9: Array Input Seguro
+                // Obtenemos el input (mixed)
+                $rawInput = $request->input($config->clave);
+                // Validamos que sea string antes de procesar (esperamos "val1, val2")
+                $rawText = is_string($rawInput) ? $rawInput : '';
                 
                 // 2. Explotar por comas y limpiar espacios
                 if ($rawText !== '') {
@@ -67,9 +70,8 @@ class SystemConfigController extends Controller
                     
                     // ------- GUARDIA DE INTEGRIDAD CRIPTOGRÁFICA ------
                     if ($config->clave === 'security_pii_fields') {
-                        // 1. Obtener estado actual (Cast forzado a string para Nivel 8)
+                        // 1. Obtener estado actual
                         /** @var array<int, string> $currentEncryptedFields */
-                        // CORRECCIÓN: (string) para evitar pasar null
                         $currentEncryptedFields = json_decode((string) $config->valor, true) ?? [];
                         
                         // 2. Ejecutar validación estricta
@@ -81,7 +83,6 @@ class SystemConfigController extends Controller
                     }
                     // ---------------------------------------------------
                     
-                    // CORRECCIÓN NIVEL 8: Usamos JSON_THROW_ON_ERROR para garantizar retorno string
                     $newValue = json_encode($arrayVal, JSON_THROW_ON_ERROR);
                     
                 } else {
@@ -94,12 +95,14 @@ class SystemConfigController extends Controller
                         if ($error) return back()->with('error', $error);
                      }
                     
-                    // CORRECCIÓN NIVEL 8: Garantizamos string aquí también
                     $newValue = json_encode([], JSON_THROW_ON_ERROR);
                 }
             } else {
                 // Texto/Numero: Tomamos el valor directo
-                $newValue = (string) $request->input($config->clave);
+                // CORRECCIÓN NIVEL 9: Scalar Input Seguro
+                $scalarInput = $request->input($config->clave);
+                // is_scalar permite strings y números (útil para configs numéricas como puertos o límites)
+                $newValue = is_scalar($scalarInput) ? (string) $scalarInput : '';
             }
 
             // Solo actualizamos si cambió

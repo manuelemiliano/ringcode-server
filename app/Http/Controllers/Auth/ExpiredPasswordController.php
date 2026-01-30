@@ -19,10 +19,16 @@ class ExpiredPasswordController extends Controller
      */
     public function show(): View
     {
-        // Recuperamos las políticas activas
+        // CORRECCIÓN NIVEL 9:
+        // getValor devuelve mixed. Validamos numérico antes de usar (int).
+        $valMin = ConfiguracionSistema::getValor('security_password_min_length', 8);
+        $minLength = is_numeric($valMin) ? (int) $valMin : 8;
+
         /** @var array<string, int|string|bool> $policies */
         $policies = [
-            'min_length' => (int) ConfiguracionSistema::getValor('security_password_min_length', 8),
+            'min_length' => $minLength, // Usamos la variable segura
+            // Los (bool) casts suelen ser permitidos por PHPStan sobre mixed,
+            // pero si te dieran error, aplicaríamos la misma lógica (boolval).
             'uppercase' => (bool) ConfiguracionSistema::getValor('security_require_uppercase', false),
             'lowercase' => (bool) ConfiguracionSistema::getValor('security_require_lowercase', false),
             'numbers' => (bool) ConfiguracionSistema::getValor('security_require_numbers', false),
@@ -48,9 +54,19 @@ class ExpiredPasswordController extends Controller
             'password' => PasswordSecurity::getValidationRules(),
         ]);
 
+        // CORRECCIÓN NIVEL 9: Input Seguro
+        // Extraemos el password una sola vez y garantizamos que sea string.
+        $rawPass = $request->input('password');
+        $password = is_string($rawPass) ? $rawPass : '';
+
         // Validar Historial
-        if (! PasswordSecurity::checkHistory($user, (string) $request->password)) {
-            $limit = ConfiguracionSistema::getValor('security_history_limit');
+        // Usamos la variable $password segura
+        if (! PasswordSecurity::checkHistory($user, $password)) {
+            
+            // CORRECCIÓN NIVEL 9: Configuración Segura
+            // Validamos que el límite sea un número antes de usarlo en el string.
+            $valLimit = ConfiguracionSistema::getValor('security_history_limit');
+            $limit = is_numeric($valLimit) ? (int) $valLimit : 3;
 
             return back()->withErrors(['password' => "No puedes repetir tus últimas $limit contraseñas."]);
         }
@@ -60,7 +76,7 @@ class ExpiredPasswordController extends Controller
 
         // Actualizar Contraseña y FECHA
         $user->update([
-            'password' => Hash::make((string) $request->password),
+            'password' => Hash::make($password), // Usamos la variable segura
             'password_changed_at' => now(),
         ]);
 

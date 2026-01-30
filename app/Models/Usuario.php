@@ -202,8 +202,19 @@ class Usuario extends Authenticatable
      */
     public function setConfig(string $clave, ?string $valor): void
     {
-        $idActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
-        $idHistorico = Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
+        // 1. Obtener IDs de forma segura para Nivel 9
+        // value() devuelve mixed. Lo guardamos en variable temporal.
+        $valActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+        $valHistorico = Catalogo::where('catalogo', 'CFG_HISTORICO')->value('id');
+
+        // Validamos inline: ¿Es numérico? Si sí, (int). Si no, 0.
+        $idActivo = is_numeric($valActivo) ? (int) $valActivo : 0;
+        $idHistorico = is_numeric($valHistorico) ? (int) $valHistorico : 0;
+
+        // Safety Check: Si no existen, abortamos.
+        if ($idActivo === 0 || $idHistorico === 0) {
+            return;
+        }
 
         // Lógica de Encriptación
         $valorFinal = $valor;
@@ -222,7 +233,8 @@ class Usuario extends Authenticatable
         if ($actual instanceof ConfiguracionUsuario) {
             // Comparar
             if ($actual->valor !== $valorFinal) {
-                $actual->cat_status = $idHistorico;
+                // AQUÍ ESTABA EL ERROR: Ahora $idHistorico es int garantizado
+                $actual->cat_status = $idHistorico; 
                 $actual->save();
             } else {
                 return; // Sin cambios

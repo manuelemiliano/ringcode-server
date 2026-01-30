@@ -28,7 +28,9 @@ class RunSystemBackup extends Command
         $this->info('Iniciando protocolo de respaldo...');
 
         // 1. Validar si está activo (Type Narrowing explícito)
-        $isEnabled = (bool) ConfiguracionSistema::getValor('backup_enabled', false);
+        $valEnabled = ConfiguracionSistema::getValor('backup_enabled', false);
+        // is_scalar cubre bool/int/string (ej. "1", "true", 1, true)
+        $isEnabled = is_scalar($valEnabled) ? (bool) $valEnabled : false;
         
         if (!$isEnabled) {
             $this->warn('Respaldos desactivados en configuración. Abortando.');
@@ -103,14 +105,25 @@ class RunSystemBackup extends Command
      */
     private function configureRemoteDisk(): void
     {
-        // Casting explícito para evitar 'mixed' o 'null' en la configuración del driver
-        // Esto satisface Larastan Nivel 8 y evita errores de conexión silenciosos
+        // CORRECCIÓN NIVEL 9: Validar mixed antes de cast a string
+        $rawHost = ConfiguracionSistema::getValor('backup_remote_host', '');
+        $host = is_string($rawHost) ? $rawHost : '';
+
+        $rawUser = ConfiguracionSistema::getValor('backup_remote_username', '');
+        $username = is_string($rawUser) ? $rawUser : '';
+
+        $rawPass = ConfiguracionSistema::getValor('backup_remote_password', '');
+        $password = is_string($rawPass) ? $rawPass : '';
+
+        $rawPath = ConfiguracionSistema::getValor('backup_remote_path', '/');
+        $root = is_string($rawPath) ? $rawPath : '/';
+
         $config = [
             'driver' => 'sftp',
-            'host' => (string) ConfiguracionSistema::getValor('backup_remote_host', ''),
-            'username' => (string) ConfiguracionSistema::getValor('backup_remote_username', ''),
-            'password' => (string) ConfiguracionSistema::getValor('backup_remote_password', ''),
-            'root' => (string) ConfiguracionSistema::getValor('backup_remote_path', '/'),
+            'host' => $host,
+            'username' => $username,
+            'password' => $password,
+            'root' => $root,
             'visibility' => 'private',
             'directory_visibility' => 'private',
             'timeout' => 30,
@@ -128,10 +141,16 @@ class RunSystemBackup extends Command
     {
         $this->info('Generando Dump de MongoDB...');
         
-        // Uso de config() en lugar de env() para estabilidad en producción
-        $dbName = (string) config('database.connections.mongodb.database', 'auditoria_db');
-        $host = (string) config('database.connections.mongodb.host', '127.0.0.1');
-        $port = (string) config('database.connections.mongodb.port', '27017');
+        // CORRECCIÓN NIVEL 9: Validar config() mixed
+        $rawDb = config('database.connections.mongodb.database', 'auditoria_db');
+        $dbName = is_string($rawDb) ? $rawDb : 'auditoria_db';
+
+        $rawHost = config('database.connections.mongodb.host', '127.0.0.1');
+        $host = is_string($rawHost) ? $rawHost : '127.0.0.1';
+
+        $rawPort = config('database.connections.mongodb.port', '27017');
+        // Port puede ser int o string en config. Usamos is_scalar.
+        $port = is_scalar($rawPort) ? (string)$rawPort : '27017';
         
         $fileName = 'mongo-dump-' . date('Y-m-d-His') . '.gz';
         $fullPath = storage_path('app/backup-temp/' . $fileName);
@@ -145,7 +164,6 @@ class RunSystemBackup extends Command
         }
 
         // SEGURIDAD ISO 27001: Usar array para evitar inyección de comandos
-        // Process escapará automáticamente los argumentos
         $process = new Process([
             'mongodump',
             '--host', $host,

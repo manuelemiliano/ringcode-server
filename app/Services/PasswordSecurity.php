@@ -12,14 +12,18 @@ class PasswordSecurity
 {
     /**
      * Genera el objeto de validación de Laravel basado en la BD.
-     * * @param bool $requireConfirmation
+     * @param bool $requireConfirmation
      * @return array<int, string|\Illuminate\Validation\Rules\Password>
      */
     public static function getValidationRules(bool $requireConfirmation = true): array
     {
-        $length = (int) ConfiguracionSistema::getValor('security_password_min_length', 8);
+        // CORRECCIÓN LÍNEA 20: Usamos el helper
+        $length = self::getIntConfig('security_password_min_length', 8);
+        
         $rule = Password::min($length);
 
+        // Nota: (bool) mixed suele ser permitido en Nivel 9, pero si te falla, 
+        // puedes usar (bool) filter_var($val, FILTER_VALIDATE_BOOLEAN)
         if ((bool) ConfiguracionSistema::getValor('security_require_uppercase', false)) $rule->mixedCase();
         if ((bool) ConfiguracionSistema::getValor('security_require_numbers', false))   $rule->numbers();
         if ((bool) ConfiguracionSistema::getValor('security_require_symbols', false))   $rule->symbols();
@@ -34,7 +38,7 @@ class PasswordSecurity
         return $rules;
     }
 
-/**
+    /**
      * Valida que la nueva contraseña no esté en el historial.
      * @param Usuario $user
      * @param string $newPassword
@@ -42,11 +46,11 @@ class PasswordSecurity
      */
     public static function checkHistory(Usuario $user, string $newPassword): bool
     {
-        $limit = (int) ConfiguracionSistema::getValor('security_history_limit', 0);
+        // CORRECCIÓN LÍNEA 45: Usamos el helper
+        $limit = self::getIntConfig('security_history_limit', 0);
 
         if ($limit <= 0) return true; 
 
-        // Forzamos a Larastan a reconocer que $user tiene la relación historialPasswords
         /** @var \Illuminate\Database\Eloquent\Relations\HasMany<\App\Models\PasswordHistory, \App\Models\Usuario> $relation */
         $relation = $user->historialPasswords();
         
@@ -77,7 +81,9 @@ class PasswordSecurity
             'password' => $currentHash
         ]);
 
-        $limit = (int) ConfiguracionSistema::getValor('security_history_limit', 3);
+        // CORRECCIÓN LÍNEA 80: Usamos el helper
+        $limit = self::getIntConfig('security_history_limit', 3);
+        
         if ($limit > 0) {
             $idsToDelete = $relation
                                 ->skip($limit)
@@ -88,5 +94,20 @@ class PasswordSecurity
                 \App\Models\PasswordHistory::destroy($idsToDelete->toArray());
             }
         }
+    }
+
+    /**
+     * Helper privado para convertir mixed a int de forma segura (Nivel 9).
+     * @param string $key
+     * @param int $default
+     * @return int
+     */
+    private static function getIntConfig(string $key, int $default): int
+    {
+        $val = ConfiguracionSistema::getValor($key, $default);
+        
+        // PHPStan Nivel 9 ama is_numeric().
+        // "Si es numérico, conviértelo. Si no (es array/null/objeto raro), usa default".
+        return is_numeric($val) ? (int) $val : $default;
     }
 }

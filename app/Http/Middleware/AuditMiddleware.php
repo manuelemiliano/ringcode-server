@@ -24,14 +24,14 @@ class AuditMiddleware
      */
     public function handle(Request $request, Closure $next, ?string $accionManual = null): Response
     {
-        // 1. CAPTURAR USUARIO ANTES (Vital para Logout)
+        // 1. CAPTURAR USUARIO ANTES
         /** @var Usuario|null $userBefore */
         $userBefore = auth()->user();
 
         // 2. EJECUTAR LA PETICIÓN
         $response = $next($request);
 
-        // 3. CAPTURAR USUARIO DESPUÉS (Vital para Login)
+        // 3. CAPTURAR USUARIO DESPUÉS
         /** @var Usuario|null $userAfter */
         $userAfter = auth()->user();
 
@@ -41,7 +41,7 @@ class AuditMiddleware
         $logData = null;
 
         if ($accionManual) {
-            $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog, $name='noname');
+            $logData = $this->prepararDatos($request, $accionManual, $response, $userToLog, 'noname');
         }
         else {
             $route = Route::current();
@@ -57,7 +57,6 @@ class AuditMiddleware
                 }
 
                 if ($permisoSlug) {
-                    // Inicializamos en false y null
                     $esAuditable = false;
                     $name = null;
 
@@ -66,8 +65,9 @@ class AuditMiddleware
                         $esAuditable = $perm ? (bool) $perm->auditable : false;
                         $name = $perm ? $perm->name : null;
                     } else {
-                        // CORRECCIÓN: Cacheamos un array con AMBOS valores
-                        $cachedData = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
+                        // CORRECCIÓN NIVEL 9 (CACHE):
+                        // Cache devuelve mixed. Lo guardamos en variable temporal.
+                        $val = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
                             $perm = Permission::where('slug', $permisoSlug)->first();
                             
                             return [
@@ -75,9 +75,15 @@ class AuditMiddleware
                                 'name'      => $perm ? $perm->name : null,
                             ];
                         });
-                        // Extraemos los valores del array cacheado a tus variables
-                        $esAuditable = $cachedData['auditable'];
-                        $name = $cachedData['name'];    
+
+                        // VALIDACIÓN ESTRICTA:
+                        // Si es un array válido, lo usamos. Si no, fallbacks seguros.
+                        if (is_array($val)) {
+                            $esAuditable = isset($val['auditable']) ? (bool) $val['auditable'] : false;
+                            // Aseguramos que name sea string o null para satisfacer el parámetro #5
+                            $rawName = $val['name'] ?? null;
+                            $name = is_string($rawName) ? $rawName : null;
+                        }
                     }
 
                     if ($esAuditable) {
@@ -102,9 +108,10 @@ class AuditMiddleware
 
     /**
      * Limpia el array de datos para que sea serializable.
+     * CORRECCIÓN NIVEL 9: Aceptamos mixed keys para soportar arrays indexados.
      *
-     * @param array<string, mixed> $data
-     * @return array<string, mixed>
+     * @param array<mixed, mixed> $data
+     * @return array<mixed, mixed>
      */
     private function cleanPayload(array $data): array
     {
@@ -118,6 +125,8 @@ class AuditMiddleware
                 ];
             }
             elseif (is_array($value)) {
+                // Ahora PHPStan no se quejará porque $value es array<mixed, mixed>
+                // y la función espera array<mixed, mixed>.
                 $data[$key] = $this->cleanPayload($value);
             }
         }
@@ -132,14 +141,20 @@ class AuditMiddleware
      * @param string $accion
      * @param Response $response
      * @param Usuario|null $user
+     * @param string|null $name
      * @return array<string, mixed>
      */
     private function prepararDatos(Request $request, string $accion, Response $response, ?Usuario $user, ?string $name = null): array
     {
-        /** @var array<string, mixed> $rawData */
         $rawData = $request->except(['password', 'password_confirmation', 'current_password', '_token', '_method']);
 
+        // rawData es array<string, mixed>, que es compatible con array<mixed, mixed>
         $cleanData = $this->cleanPayload($rawData);
+
+        // Convertimos explícitamente a string<string, mixed> para el return final
+        // (Aunque PHPStan suele inferir esto bien, en Nivel 9 a veces hay que ser explícito)
+        /** @var array<string, mixed> $cleanDataCast */
+        $cleanDataCast = $cleanData;
 
         return [
             'usuario_id' => $user ? $user->id : null,
@@ -151,7 +166,7 @@ class AuditMiddleware
             'ip' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'status' => $response->getStatusCode(),
-            'payload' => $cleanData,
+            'payload' => $cleanDataCast,
             'created_at' => now(),
         ];
     }

@@ -37,7 +37,9 @@ class ResetPasswordController extends Controller
         ]);
 
         // B. Buscar el token en la BD
-        $registroToken = LostPassword::where('token', $request->token)->first();
+        // Nota: Accedemos a 'token' vía input() para ser consistentes, aunque Eloquent suele perdonar el mixed.
+        $tokenInput = $request->input('token'); 
+        $registroToken = LostPassword::where('token', $tokenInput)->first();
 
         // C. Validaciones de Seguridad del Token
         if (! $registroToken) {
@@ -61,7 +63,15 @@ class ResetPasswordController extends Controller
         $usuario = $registroToken->usuario;
 
         if ($usuario) {
-            $usuario->password = Hash::make((string) $request->password);
+            // CORRECCIÓN NIVEL 9:
+            // Obtenemos el input crudo
+            $rawPassword = $request->input('password');
+            
+            // Garantizamos que sea string antes de pasarlo a Hash::make
+            // Si llegara un array (ataque), se convierte en '' y el hash se hace sobre eso (aunque la validación previa ya lo habría detenido).
+            $safePassword = is_string($rawPassword) ? $rawPassword : '';
+
+            $usuario->password = Hash::make($safePassword);
             $usuario->password_changed_at = now();
             $usuario->save();
         } else {
