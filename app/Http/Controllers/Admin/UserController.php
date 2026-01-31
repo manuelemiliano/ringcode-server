@@ -209,6 +209,22 @@ class UserController extends Controller
 
         $user->update($data);
         
+        // Validar si el nuevo estatus es SUSPENDIDO (busca el ID dinámicamente, ej. 8)
+        $codigosExpulsion = ['USR_SUSPENDIDO', 'USR_BLOQUEO_TEMP'];
+        $idsExpulsion = Catalogo::whereIn('catalogo', $codigosExpulsion)->pluck('id')->toArray();
+
+        // 3. Verificamos si el nuevo estatus del usuario está en esa lista
+        if (in_array($user->cat_status, $idsExpulsion)) {
+            // A. Cerrar sesiones en Base de Datos
+            DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
+                
+            // B. Disparar WebSocket (Kill Switch)
+            UserSessionTerminated::dispatch($user->id);
+                
+            // C. Actualizar Dashboard
+            ActiveSessionsChanged::dispatch('kill', "Estatus Crítico Asignado: {$user->usuario}");
+        }
+
         // CORRECCIÓN NIVEL 9: Roles array seguro
         $rawRoles = $request->input('roles', []);
         $roles = is_array($rawRoles) ? $rawRoles : [];
