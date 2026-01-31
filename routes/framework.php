@@ -1,0 +1,386 @@
+<?php
+
+// routes/framework.php
+use App\Http\Controllers\Admin\ActiveSessionController;
+use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\CatalogoController;
+use App\Http\Controllers\Admin\LegalDocumentController;
+use App\Http\Controllers\Admin\LogAccessController;
+use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SystemConfigController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AdministracionController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Auth\ForcePasswordChangeController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Auth\ExpiredPasswordController;
+use App\Http\Controllers\ForgotPasswordController;
+use App\Http\Controllers\LegalAcceptanceController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicController;
+use App\Http\Controllers\ResetPasswordController;
+use App\Http\Controllers\System\LockScreenController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Profile\DataExportController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
+use App\Http\Controllers\Profile\ApiTokenController;
+use App\Http\Controllers\Api\WebhookController;
+use App\Http\Middleware\Api\VerifyWebhookSignature;
+use App\Http\Controllers\Admin\SystemErrorController;
+use App\Http\Controllers\Admin\ArchitectureController;
+
+
+
+
+
+// Protegidas por Auth
+Route::middleware(['auth'])->group(function () {
+
+
+    // Ruta GET: Muestra el formulario
+    // IMPORTANTE: El nombre DEBE ser 'password.confirm' porque así lo busca el middleware
+    Route::get('/confirmar-password', [ConfirmPasswordController::class, 'show'])
+        ->name('password.confirm');
+
+    // Ruta POST: Procesa el formulario
+    Route::post('/confirmar-password', [ConfirmPasswordController::class, 'store'])
+        ->name('password.confirm.store');
+
+    // 2FA Setup y Gestión
+    // Setup (Perfil)
+    Route::get('/2fa/setup', [TwoFactorController::class, 'showSetup'])->name('2fa.setup');
+    Route::post('/2fa/enable', [TwoFactorController::class, 'enable'])->name('2fa.enable');
+    Route::get('/2fa/recovery-codes', [TwoFactorController::class, 'showCodes'])->name('2fa.show_codes');
+    Route::get('/2fa/recovery-login', [TwoFactorController::class, 'showRecoveryForm'])->name('2fa.recovery');
+    Route::post('/2fa/recovery-login', [TwoFactorController::class, 'loginWithRecovery'])->name('2fa.recovery.post');
+    Route::post('/2fa/regenerate', [TwoFactorController::class, 'regenerateCodes'])->name('2fa.regenerate');
+    Route::get('/2fa/reconfigure', [TwoFactorController::class, 'reconfigure'])->name('2fa.reconfigure');
+    Route::get('/2fa/verify', [TwoFactorController::class, 'showChallenge'])->name('2fa.challenge');
+    Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])->name('2fa.verify');
+    Route::delete('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
+
+    // Rutas de Expiración (Protegidas por Auth, pero SIN el middleware de expiración para evitar bucles)
+    Route::get('/password/expired', [ExpiredPasswordController::class, 'show'])->name('password.expired');
+    Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
+
+    // Rutas Públicas (para el Middleware de Bloqueo) pero protegidas por Auth
+    Route::get('/bloqueo', [LockScreenController::class, 'show'])->name('system.lock.show');
+    Route::post('/bloqueo', [LockScreenController::class, 'unlock'])->name('system.lock.unlock');
+    // Ruta AJAX para que el JS active el bloqueo
+    Route::post('/api/system/lock', [LockScreenController::class, 'lock'])->name('api.system.lock');
+
+    // Rutas de Cambio Forzoso (Dentro de Auth pero fuera del middleware de bloqueo)
+    Route::get('/password/change-required', [ForcePasswordChangeController::class, 'show'])->name('password.force.show');
+    Route::post('/password/change-required', [ForcePasswordChangeController::class, 'update'])->name('password.force.update');
+});
+
+// Redirect public user
+Route::get('/', function () {
+    return redirect('/public');
+});
+
+// Public Site
+Route::get('/', [PublicController::class, 'index'])->name('public.index');
+
+// recuperar contraseña
+// Mostrar formulario
+Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])
+    ->middleware('guest')
+    ->name('password.request');
+// Procesar envío
+Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])
+    ->middleware(['guest', 'auditar:solicitud_reset_password'])
+    ->name('password.email');
+// Mostrar formulario de cambio (Viene del link del correo)
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])
+    ->middleware('guest')
+    ->name('password.reset');
+
+// Procesar el cambio
+Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
+    ->middleware(['guest', 'auditar:cambio_password_exitoso'])
+    ->name('password.update');
+
+// Rutas de Autenticación
+Route::get('/login', [AuthController::class, 'showLogin'])
+    ->middleware('guest')
+    ->name('login');
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware(['guest', 'auditar:intento_login']) // <--- AGREGAR ESTO
+    ->name('login.post');
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware(['auth', 'auditar:cierre_sesion']) // <--- AGREGAR ESTO
+    ->name('logout');
+
+// Rutas de Cumplimiento Legal (Accesso restringido pero permitidas por el middleware de bloqueo)
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(function () {
+
+    Route::get('/legal/pendiente', [LegalAcceptanceController::class, 'show'])
+        ->name('legal.show_pending');
+
+    Route::post('/legal/{id}/aceptar', [LegalAcceptanceController::class, 'accept'])
+        ->name('legal.accept');
+});
+
+// Rutas Protegidas (Administración)
+Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
+
+
+    // Vista principal del panel de arquitectura
+    Route::get('/admin/architecture', [ArchitectureController::class, 'index'])
+        ->middleware('can:architecture.view')
+        ->name('architecture.index');
+
+    // Acción para disparar el script a través de Horizon
+    Route::post('/admin/architecture/generate', [ArchitectureController::class, 'generate'])
+        ->middleware('can:architecture.view')
+        ->name('architecture.generate');
+
+
+    Route::prefix('errores-sistema')->name('admin.errors.')->controller(SystemErrorController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:system.errors')->name('index');
+        Route::get('/api', 'data')->middleware('can:system.errors')->name('data');
+    }); 
+
+    Route::prefix('legal')->name('admin.legal.')->controller(LegalDocumentController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:legal.view')->name('index');
+        Route::get('/api', 'data')->middleware('can:legal.view')->name('data');
+
+        Route::get('/crear', 'create')->middleware('can:legal.create')->name('create');
+        Route::post('/', 'store')->middleware('can:legal.create')->name('store');
+
+        Route::get('/{legal}', 'show')->middleware('can:legal.view')->name('show');
+
+        // 1. PUBLICAR (Acción crítica)
+        Route::post('/{legal}/publicar', 'publish')
+            ->middleware('can:legal.publish')
+            ->name('publish');
+
+        // 2. EDITAR (Formulario)
+        Route::get('/{legal}/editar', 'edit')
+            ->middleware('can:legal.edit')
+            ->name('edit');
+
+        // 3. ACTUALIZAR (Guardar cambios)
+        Route::put('/{legal}', 'update')
+            ->middleware('can:legal.edit')
+            ->name('update');
+
+        // Eliminar (Ya estaba en el plan, asegurémonos de tenerla)
+        Route::delete('/{legal}', 'destroy')
+            ->middleware('can:legal.delete')
+            ->name('destroy');
+
+        // Generar nuevo borrador a partir del publicado
+        Route::post('/{legal}/nueva-version', 'createVersion')
+            ->middleware('can:legal.create')
+            ->name('new_version');
+    });
+
+    // Configuración del Sistema
+    Route::get('/configuracion', [SystemConfigController::class, 'index'])
+        ->middleware('can:system.config')
+        ->name('admin.config.index');
+    Route::put('/configuracion', [SystemConfigController::class, 'update'])
+        ->middleware('can:system.config')
+        ->name('admin.config.update'); // Nota: Auditoría registrará "admin.config.update"
+    Route::post('/configuracion/cache', [SystemConfigController::class, 'clearSystemCache'])
+    ->middleware('can:system.config') // Mismo permiso que editar config
+    ->name('admin.config.cache');    
+
+    // Auditorías en MongoDB
+    Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
+        Route::get('/', 'index')->middleware('can:audit.search')->name('index');
+        Route::get('/api', 'data')->middleware('can:audit.search')->name('data');
+        Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
+    }); 
+
+
+    // Auditorías en MongoDB
+    Route::controller(AuditController::class)->prefix('admin/auditoria')->name('admin.auditoria.')->group(function () {
+        Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
+    }); 
+
+    // Módulo de Catálogos
+    Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {
+        // API DataTables
+        Route::get('/api/{parent_id?}', 'data')->middleware('can:catalogos.view')->name('data');
+        // Limpiar Caché Manual
+        Route::post('/cache/clear', 'clearCache')->middleware('can:catalogos.cache')->name('cache.clear');
+        // CRUD Estándar
+        Route::get('/', 'index')->middleware('can:catalogos.view')->name('index');
+        Route::post('/', 'store')->middleware('can:catalogos.create')->name('store');
+        Route::put('/{catalogo}', 'update')->middleware('can:catalogos.edit')->name('update');
+        Route::delete('/{catalogo}', 'destroy')->middleware('can:catalogos.delete')->name('destroy');
+    });
+
+    // Gestión de Roles
+    Route::get('/roles', [RoleController::class, 'index'])
+        ->middleware('can:roles.view')
+        ->name('admin.roles.index');
+    Route::get('/api/roles', [RoleController::class, 'data'])
+        ->middleware('can:roles.view') // Misma seguridad que la vista
+        ->name('admin.roles.data');
+    // Crear
+    Route::get('/roles/crear', [RoleController::class, 'create'])
+        ->middleware('can:roles.create')
+        ->name('admin.roles.create');
+    Route::post('/roles', [RoleController::class, 'store'])
+        ->middleware('can:roles.create')
+        ->name('admin.roles.store');
+    // Editar
+    Route::get('/roles/{role}/editar', [RoleController::class, 'edit'])
+        ->middleware('can:roles.edit')
+        ->name('admin.roles.edit');
+    Route::put('/roles/{role}', [RoleController::class, 'update'])
+        ->middleware('can:roles.edit')
+        ->name('admin.roles.update');
+    // Eliminar
+    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
+        ->middleware('can:roles.delete')
+        ->name('admin.roles.destroy');
+
+    // GRUPO DE PERMISOS
+    Route::prefix('permisos')->name('admin.permissions.')->controller(PermissionController::class)->group(function () {
+        // 1. VISUALIZACIÓN
+        Route::get('/', 'index')
+            ->middleware('can:permissions.view')
+            ->name('index');
+        Route::get('/api', 'data')
+            ->middleware('can:permissions.view')
+            ->name('data');
+        // 2. CREACIÓN (Auditoría: permissions.create)
+        Route::get('/crear', 'create')
+            ->middleware('can:permissions.create')
+            ->name('create');
+        Route::post('/', 'store')
+            ->middleware('can:permissions.create')
+            ->name('store');
+        // 3. EDICIÓN (Auditoría: permissions.edit)
+        // Usamos {permission} para que coincida con el controlador
+        Route::get('/{permission}/editar', 'edit')
+            ->middleware('can:permissions.edit')
+            ->name('edit');
+
+        Route::put('/{permission}', 'update')
+            ->middleware('can:permissions.edit')
+            ->name('update');
+        // 4. ELIMINACIÓN (Auditoría: permissions.delete)
+        Route::delete('/{permission}', 'destroy')
+            ->middleware('can:permissions.delete')
+            ->name('destroy');
+    });
+
+    // GRUPO DE USUARIOS
+    Route::prefix('usuarios')->name('admin.users.')->controller(UserController::class)->group(function () {
+
+        // 1. VISUALIZACIÓN (Index y API)
+        Route::get('/', 'index')
+            ->middleware('can:users.view')
+            ->name('index');
+        Route::get('/api', 'data')
+            ->middleware('can:users.view')
+            ->name('data');
+        // 2. CREACIÓN (Formulario y Guardado)
+        // Aquí es donde fallaba la auditoría: Ahora asignamos explícitamente users.create
+        Route::get('/crear', 'create')
+            ->middleware('can:users.create')
+            ->name('create');
+        Route::post('/', 'store')
+            ->middleware('can:users.create') // <--- ¡AQUÍ! Esto dispara el Log "users.create"
+            ->name('store');
+        // 3. EDICIÓN
+        Route::get('/{user}/editar', 'edit')
+            ->middleware('can:users.edit')
+            ->name('edit');
+        Route::put('/{user}', 'update')
+            ->middleware('can:users.edit') // Dispara Log "users.edit"
+            ->name('update');
+        // 4. ELIMINACIÓN
+        Route::delete('/{user}', 'destroy')
+            ->middleware('can:users.delete') // Dispara Log "users.delete"
+            ->name('destroy');
+        // 2FA RESET
+         Route::post('/{user}/reset-2fa', 'reset2FA')
+            ->middleware('can:users.edit') // Protegido por el mismo permiso de editar
+            ->name('reset2fa'); // El nombre completo será 'admin.users.reset2fa'
+    });
+
+    // Registro de accesos
+    Route::get('/logs-accesos', [LogAccessController::class, 'index'])
+        ->middleware('can:audit.view') // Asume que tienes este permiso
+        ->name('admin.logs.index');
+    Route::get('/api/logs-accesos', [LogAccessController::class, 'data'])
+        ->middleware(['auth'])
+        ->name('admin.logs.data');
+
+    // Dashboard
+    Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+
+    // Gestión de Sesiones
+    Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])
+        ->middleware('can:sessions.manage')
+        ->name('admin.sessions.index');
+    Route::delete('/sesiones-activas/{id}', [ActiveSessionController::class, 'destroy'])
+        ->middleware('can:sessions.manage') // Mismo permiso
+        ->name('admin.sessions.destroy');
+
+    // Vista Principal
+    Route::get('/perfil', [ProfileController::class, 'edit'])
+        ->middleware('can:edicion.perfil') // Mismo permiso
+        ->name('profile.edit');
+
+    // Procesadores por Sección
+    Route::put('/perfil/basic', [ProfileController::class, 'updateBasic'])
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.basic');
+    Route::put('/perfil/additional', [ProfileController::class, 'updateAdditional'])
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.additional');
+    Route::put('/perfil/email', [ProfileController::class, 'updateEmail'])
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.email');
+    Route::put('/perfil/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.password');
+    Route::put('/perfil/preferences', [ProfileController::class, 'updatePreferences'])
+        ->middleware('can:edicion.perfil')
+        ->name('profile.update.preferences');
+    // Ruta de Exportación (Protegida con confirmación de contraseña)
+    Route::get('/perfil/exportar-datos', [DataExportController::class, 'download'])
+        ->middleware('password.confirm') 
+        ->name('profile.export_data');
+    // 1. Solicitud (Requiere confirmación de password)
+    Route::get('/perfil/solicitar-datos', [DataExportController::class, 'requestExport'])
+        ->middleware('password.confirm')
+        ->name('profile.export_request');
+    // 2. Descarga (Ruta firmada, no requiere password.confirm de nuevo, pero sí auth)
+    Route::get('/perfil/descargar/{filename}', [DataExportController::class, 'downloadFile'])
+        ->name('profile.export_download')
+        ->middleware('signed');
+    // Gestión de API Keys
+    Route::post('/perfil/api-tokens', [ApiTokenController::class, 'store'])
+        ->middleware('can:api.tokens.manage')
+        ->name('profile.api_tokens.store');
+    Route::delete('/perfil/api-tokens/{id}', [ApiTokenController::class, 'destroy'])
+        ->middleware('can:api.tokens.manage')
+        ->name('profile.api_tokens.destroy');
+});
+
+Route::prefix('v1')->group(function () {
+    
+    // Endpoint para recibir notificaciones externas
+    Route::post('/webhooks/receiver', [WebhookController::class, 'handle'])
+        ->middleware([
+            VerifyWebhookSignature::class, // 1. Verificar firma HMCA
+            'auditar:webhook_received'     // 2. Guardar payload crudo en Mongo
+        ])
+        ->name('api.webhooks.receiver');
+
+});
+
+Route::fallback(function () {
+    // Al entrar aquí, el middleware 'web' ya corrió, así que Auth funciona.
+    return response()->view('errors.404', [], 404);
+});
