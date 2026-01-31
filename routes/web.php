@@ -193,7 +193,14 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
         Route::get('/', 'index')->middleware('can:audit.search')->name('index');
         Route::get('/api', 'data')->middleware('can:audit.search')->name('data');
-    });
+        Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
+    }); 
+
+
+    // Auditorías en MongoDB
+    Route::controller(AuditController::class)->prefix('admin/auditoria')->name('admin.auditoria.')->group(function () {
+        Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
+    }); 
 
     // Módulo de Catálogos
     Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {

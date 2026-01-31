@@ -176,12 +176,42 @@
         </div>
     </div>
 
+
+
+
+
+
+  <div class="kt-modal" data-kt-modal="true" id="modal_activity_history">
+    <div class="kt-modal-content max-w-[400px] top-[50%]" style="width: 400px !important; top: 20% !important;">
+      <div class="kt-modal-header">
+        <h3 class="kt-modal-title">Historial de actividad</h3>
+        <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal_activity_history"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <div class="kt-modal-body  max-h-[200px] pe-2 overflow-y-auto" id="modal_activity_scroll_area">
+        <div class="rounded-lg bg-muted grow h-[600px]">
+
+          <div class="kt-card-content pb-7" style="background-color: transparent;">
+           <div id="activity_timeline_container" class="flex flex-col gap-5"></div>
+           <div id="timeline_sentinel" class="h-4 w-full"></div>
+           <div id="timeline_loading" class="hidden text-center py-4">
+            <span class="loading loading-spinner loading-md text-primary"></span>
+           </div>   
+          </div>    
+
+        </div>
+      </div>
+      <div class="kt-modal-footer gap-2.5 justify-end">
+        <button class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_activity_history">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+
 {{-- CONFIGURACIÓN Y SCRIPTS --}}
 <div id="users-config" 
      data-api-url="{{ route('admin.users.data') }}"
      data-edit-url="{{ route('admin.users.edit', 0) }}"
      data-destroy-url="{{ route('admin.users.destroy', 0) }}"
-     data-audit-url="{{ route('admin.auditoria.index') }}"
      data-storage-url="{{ asset('storage') }}"
      data-minio-url="{{ config('filesystems.disks.s3.url') }}"
 ></div>

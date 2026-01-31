@@ -124,4 +124,82 @@ class AuditController extends Controller
             'totalPages' => $logs->lastPage(),
         ]);
     }
+
+    /**
+     * API para el Timeline Fancy del Modal (Paginado).
+     *
+     * @param Request $request
+     * @param int $userId
+     * @return JsonResponse
+     */
+    public function userTimeline(Request $request, int $userId): JsonResponse
+    {
+        // 1. Configuración de Paginación
+        $page = (int) $request->input('page', 1);
+        $perPage = (int) $request->input('size', 2);
+
+        // 2. Consulta Optimizada a MongoDB
+        $logs = AuditLog::where('usuario_id', $userId)
+            ->orderBy('created_at', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        // 3. Transformación Visual (Ahora con colores aleatorios)
+        $timeline = $logs->getCollection()->transform(function ($log) {
+            /** @var AuditLog $log */
+
+            // 🎨 PALETA DE COLORES SOLICITADA
+            // dark      = Negro
+            // primary   = Azul
+            // warning   = Amarillo
+            // danger    = Rojo
+            // success   = Verde
+            // secondary = Gris
+            $palette = ['green-500','warning', 'danger', 'primary', 'success'];
+
+            // Selección Aleatoria del color
+            $randomColor = $palette[array_rand($palette)];
+
+            // Lógica de Íconos (Mantenemos esto para que el ícono tenga sentido)
+            $icon = 'ki-information-2'; // Default
+            $metodo = strtoupper($log->metodo ?? '');
+
+            if (in_array($metodo, ['DELETE', 'DESTROY'])) {
+                $icon = 'ki-trash';
+            } elseif (in_array($metodo, ['POST', 'CREATE', 'STORE'])) {
+                $icon = 'ki-plus-square';
+            } elseif (in_array($metodo, ['PUT', 'PATCH', 'UPDATE'])) {
+                $icon = 'ki-pencil';
+            } elseif ($log->permiso === 'login') {
+                $icon = 'ki-entrance-left';
+            }
+
+            // Si hubo error, forzamos ícono de alerta, pero el color sigue siendo aleatorio (o podrías forzar rojo aquí si quisieras)
+            if (($log->status ?? 200) >= 400) {
+                $icon = 'ki-shield-cross';
+            }
+
+            // ... dentro del transform ...
+            return [
+                'id' => (string) $log->_id,
+                'date_display' => $log->created_at->format('d M, Y'), // Ej: 30 Ene, 2026
+                
+                // AGREGAMOS ESTOS DOS CAMPOS:
+                'time_exact' => $log->created_at->format('H:i'), // Ej: 18:45
+                'time_human' => $log->created_at->diffForHumans(), // Ej: hace 20 minutos
+                
+                'description' => $log->name ?? $log->permiso,
+                'detail' => \Illuminate\Support\Str::limit($log->url ?? '', 60),
+                'style' => [
+                    'color' => $randomColor,
+                    'icon' => $icon
+                ]
+            ];
+        });
+
+        return response()->json([
+            'items' => $timeline,
+            'next_page' => $logs->hasMorePages() ? $page + 1 : null,
+            'current_page' => $page
+        ]);
+    }
 }
