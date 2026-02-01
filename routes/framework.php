@@ -193,7 +193,6 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
         Route::get('/', 'index')->middleware('can:audit.search')->name('index');
         Route::get('/api', 'data')->middleware('can:audit.search')->name('data');
-        Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
     }); 
 
 
