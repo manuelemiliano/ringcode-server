@@ -20,13 +20,13 @@ return new class extends Migration
             $table->unsignedBigInteger('catalogo_id')->nullable();
 
             // catalogo: varchar(255) - Nombre interno o código (ej: 'ESTATUS_USUARIO')
-            $table->string('catalogo')->nullable();
+            $table->string('catalogo')->nullable()->index();;
 
             // etiqueta: varchar(255) - Lo que ve el usuario (ej: 'Activo')
             $table->string('etiqueta')->nullable();
 
             // activo: varchar(5) - Control de baja lógica visual
-            $table->string('activo', 5)->default('true');
+            $table->string('activo', 5)->default('true')->index();;
 
             // orden: int(12) - Para ordenar listas desplegables
             $table->integer('orden')->default(0);

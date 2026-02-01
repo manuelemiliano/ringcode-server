@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('configuracion_sistema', function (Blueprint $table) {
             $table->id();
 
-            $table->string('categoria')->default('General');
+            $table->string('categoria')->default('General')->index();
 
             // Clave única (Ej: 'login_max_intentos')
             $table->string('clave')->unique();

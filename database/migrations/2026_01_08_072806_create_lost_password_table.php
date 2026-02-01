@@ -29,6 +29,7 @@ return new class extends Migration
 
             // Campos de control
             $table->timestamps();
+            $table->index('created_at');
             $table->softDeletes();
         });
     }

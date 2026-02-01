@@ -40,7 +40,7 @@ return new class extends Migration
             // remember token
             $table->rememberToken();
             // status de usuario login bloqueo
-            $table->unsignedBigInteger('cat_status')->nullable();
+            $table->unsignedBigInteger('cat_status')->nullable()->index();
             // created_at y updated_at: timestamp
             $table->timestamps();
             // softDeletes (Borrado lógico, sugerido por buenas prácticas anteriores)

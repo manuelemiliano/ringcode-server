@@ -23,7 +23,7 @@ return new class extends Migration
             $table->text('valor')->nullable();
 
             // 4. Estatus (Vigente vs Histórico)
-            $table->unsignedBigInteger('cat_status');
+            $table->unsignedBigInteger('cat_status')->index();
             $table->foreign('cat_status')->references('id')->on('catalogos');
 
             $table->timestamps();

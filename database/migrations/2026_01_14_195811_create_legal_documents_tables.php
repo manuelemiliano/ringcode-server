@@ -60,7 +60,7 @@ return new class extends Migration
             $table->foreign('usuario_id')->references('id')->on('usuarios');
             $table->foreign('documento_version_id')->references('id')->on('documento_versiones');
 
-            $table->timestamp('aceptado_en'); // Fecha exacta
+            $table->timestamp('aceptado_en')->index(); // Fecha exacta
             $table->string('ip_address', 45)->nullable(); // Auditoría
             $table->text('user_agent')->nullable(); // Auditoría
         });

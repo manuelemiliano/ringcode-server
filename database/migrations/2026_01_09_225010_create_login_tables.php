@@ -40,6 +40,7 @@ return new class extends Migration
             $table->string('mensaje_error')->nullable(); // Ej: "Contraseña incorrecta"
 
             $table->timestamps();
+            $table->index('created_at');
             $table->foreign('usuario_id')
                 ->references('id')
                 ->on('usuarios')
