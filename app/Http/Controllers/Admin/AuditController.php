@@ -134,9 +134,13 @@ class AuditController extends Controller
      */
     public function userTimeline(Request $request, int $userId): JsonResponse
     {
-        // 1. Configuración de Paginación
-        $page = (int) $request->input('page', 1);
-        $perPage = (int) $request->input('size', 2);
+        // 1. Configuración de Paginación (FIX NIVEL 9)
+        // Validamos is_numeric antes de castear a (int)
+        $rawPage = $request->input('page', 1);
+        $page = is_numeric($rawPage) ? (int) $rawPage : 1;
+
+        $rawSize = $request->input('size', 2);
+        $perPage = is_numeric($rawSize) ? (int) $rawSize : 2;
 
         // 2. Consulta Optimizada a MongoDB
         $logs = AuditLog::where('usuario_id', $userId)
@@ -148,18 +152,12 @@ class AuditController extends Controller
             /** @var AuditLog $log */
 
             // 🎨 PALETA DE COLORES SOLICITADA
-            // dark      = Negro
-            // primary   = Azul
-            // warning   = Amarillo
-            // danger    = Rojo
-            // success   = Verde
-            // secondary = Gris
             $palette = ['green-500','warning', 'danger', 'primary', 'success'];
 
             // Selección Aleatoria del color
             $randomColor = $palette[array_rand($palette)];
 
-            // Lógica de Íconos (Mantenemos esto para que el ícono tenga sentido)
+            // Lógica de Íconos
             $icon = 'ki-information-2'; // Default
             $metodo = strtoupper($log->metodo ?? '');
 
@@ -173,19 +171,21 @@ class AuditController extends Controller
                 $icon = 'ki-entrance-left';
             }
 
-            // Si hubo error, forzamos ícono de alerta, pero el color sigue siendo aleatorio (o podrías forzar rojo aquí si quisieras)
             if (($log->status ?? 200) >= 400) {
                 $icon = 'ki-shield-cross';
             }
 
-            // ... dentro del transform ...
+            // FIX NIVEL 9: ID de Mongo seguro
+            $rawId = $log->_id;
+            $idStr = (is_scalar($rawId) || (is_object($rawId) && method_exists($rawId, '__toString')))
+                ? (string) $rawId
+                : 'unknown_id';
+
             return [
-                'id' => (string) $log->_id,
-                'date_display' => $log->created_at->format('d M, Y'), // Ej: 30 Ene, 2026
-                
-                // AGREGAMOS ESTOS DOS CAMPOS:
-                'time_exact' => $log->created_at->format('H:i'), // Ej: 18:45
-                'time_human' => $log->created_at->diffForHumans(), // Ej: hace 20 minutos
+                'id' => $idStr,
+                'date_display' => $log->created_at->format('d M, Y'),
+                'time_exact' => $log->created_at->format('H:i'),
+                'time_human' => $log->created_at->diffForHumans(),
                 
                 'description' => $log->name ?? $log->permiso,
                 'detail' => \Illuminate\Support\Str::limit($log->url ?? '', 60),

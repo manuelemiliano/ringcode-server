@@ -6,20 +6,34 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Config;
+use App\Models\Usuario; // Importante importar el modelo
 
 class UserTimezoneMiddleware
 {
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     */
     public function handle(Request $request, Closure $next): Response
     {
-        // 1. Verificamos si hay un usuario autenticado
-        if (auth()->check()) {
-            $user = auth()->user();
+        $user = auth()->user();
+
+        // CORRECCIÓN 1: Validar que el usuario sea instancia de TU modelo Usuario.
+        // Esto soluciona el error "Cannot call method getConfig() on..."
+        // porque PHPStan ahora sabe que $user tiene ese método.
+        if ($user instanceof Usuario) {
             
-            // 2. Recuperamos la zona horaria usando tu método getConfig
+            // Obtenemos el valor (que puede ser mixed)
             $timezone = $user->getConfig('zona_horaria');
 
-            // 3. Si existe y es válida, la seteamos globalmente para esta petición
-            if ($timezone) {
+            // CORRECCIÓN 2: Validar estrictamente que sea string.
+            // Esto soluciona el error de date_default_timezone_set expecting string.
+            if (is_string($timezone) && !empty($timezone)) {
+                
+                // Opcional: Validar que la timezone sea legítima para evitar errores de PHP
+                // if (in_array($timezone, \DateTimeZone::listIdentifiers())) { ... }
+                
                 date_default_timezone_set($timezone);
                 Config::set('app.timezone', $timezone);
             }
