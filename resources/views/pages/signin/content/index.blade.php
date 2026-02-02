@@ -96,6 +96,7 @@
   <!-- Vendors JS -->
   <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
   <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <script src="{{ asset('assets/js/sweetalert2@11.js') }}"></script>
   <!-- End of Scripts -->
    @include('layouts.backend.partials.toast')
  </body>
