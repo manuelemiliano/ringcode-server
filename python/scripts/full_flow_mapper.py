@@ -35,8 +35,8 @@ def parse_full_flow(project_path):
     dot.attr(rankdir='LR', nodesep='0.5', ranksep='1.2', fontname='Verdana', bgcolor='#ffffff')
     dot.attr('node', style='filled, rounded', fontname='Verdana', fontsize='10', penwidth='2')
 
-    routes_file = os.path.join(project_path, 'routes/web.php')
-    if not os.path.exists(routes_file): return {"error": "No web.php"}
+    routes_file = os.path.join(project_path, 'routes/framework.php')
+    if not os.path.exists(routes_file): return {"error": "No framework.php"}
 
     with open(routes_file, 'r', encoding='utf-8') as f:
         content = f.read()
