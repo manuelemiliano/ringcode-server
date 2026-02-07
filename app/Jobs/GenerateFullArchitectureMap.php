@@ -16,7 +16,7 @@ class GenerateFullArchitectureMap implements ShouldQueue
 
     public function handle(): void
     {
-        $pythonBin = base_path('python/venv/bin/python3');
+        $pythonBin = 'python3';
         $scriptPath = base_path('python/scripts/full_flow_mapper.py');
         $localPath = storage_path('app/public/full_flow_map.svg');
 
