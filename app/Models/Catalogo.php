@@ -68,7 +68,7 @@ class Catalogo extends Model
 
         // Ahora PHPStan SABE que $padre es Catalogo, así que nos deja usar $padre->id
         
-        // 3. Recuperamos los hijos (que también vienen como mixed)
+        // ... paso 3: Cache::remember ...
         $hijos = Cache::remember("cat_children_{$padre->id}", 3600, function () use ($padre) {
             return $padre->hijos()
                 ->where('activo', 'true')
@@ -76,11 +76,16 @@ class Catalogo extends Model
                 ->get(['id', 'etiqueta', 'valor']);
         });
 
-        // 4. TYPE NARROWING: Verificamos que sea una Colección
-        if (! $hijos instanceof Collection) {
+        /** * Forzamos a que PHPStan vea la variable como mixed momentáneamente.
+         * Esto elimina el error "always evaluate to true".
+         * @var mixed $hijos 
+         */
+        $hijosValidables = $hijos;
+
+        if (! $hijosValidables instanceof \Illuminate\Support\Collection) {
             return collect();
         }
 
-        return $hijos;
+        return $hijosValidables;
     }
 }

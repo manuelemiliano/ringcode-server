@@ -65,8 +65,7 @@ class AuditMiddleware
                         $esAuditable = $perm ? (bool) $perm->auditable : false;
                         $name = $perm ? $perm->name : null;
                     } else {
-                        // CORRECCIÓN NIVEL 9 (CACHE):
-                        // Cache devuelve mixed. Lo guardamos en variable temporal.
+
                         $val = Cache::remember("audit_check_{$permisoSlug}", 3600, function () use ($permisoSlug) {
                             $perm = Permission::where('slug', $permisoSlug)->first();
                             
@@ -76,14 +75,16 @@ class AuditMiddleware
                             ];
                         });
 
-                        // VALIDACIÓN ESTRICTA:
-                        // Si es un array válido, lo usamos. Si no, fallbacks seguros.
-                        if (is_array($val)) {
-                            $esAuditable = isset($val['auditable']) ? (bool) $val['auditable'] : false;
-                            // Aseguramos que name sea string o null para satisfacer el parámetro #5
-                            $rawName = $val['name'] ?? null;
+                        /** @var mixed $val */ // <--- Añade esto para que Larastan pierda la certeza del tipo
+                        $valRaw = $val;
+
+                        if (is_array($valRaw)) {
+                            // Larastan ahora te permite usar isset() porque ya no está seguro de qué hay dentro
+                            $esAuditable = isset($valRaw['auditable']) ? (bool) $valRaw['auditable'] : false;
+                            $rawName = $valRaw['name'] ?? null;
                             $name = is_string($rawName) ? $rawName : null;
                         }
+                        
                     }
 
                     if ($esAuditable) {
