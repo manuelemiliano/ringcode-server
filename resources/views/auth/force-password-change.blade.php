@@ -4,14 +4,7 @@
  <body class="antialiased flex h-full text-base text-foreground bg-background">
 @include('layouts.backend.partials.thememode')
   <!-- Page -->
-  <style>
-   .branded-bg {
-			background-image:url('{{ asset('assets/media/images/2600x1600/1.png') }}');
-		}
-		.dark .branded-bg {
-			background-image: url('{{ asset('assets/media/images/2600x1600/1-dark.web') }}');
-		}
-  </style>
+@include('layouts.backend.partials.logincover')
     <!-- Notificaciones Toast -->
     @include('layouts.backend.partials.toast')
   <div class="grid lg:grid-cols-2 grow">

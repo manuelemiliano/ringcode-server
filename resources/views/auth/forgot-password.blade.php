@@ -4,14 +4,7 @@
  <body class="antialiased flex h-full text-base text-foreground bg-background">
 @include('layouts.backend.partials.thememode')
   <!-- Page -->
-  <style>
-   .branded-bg {
-			background-image:url("{{ asset('assets/media/images/2600x1600/1.png') }}");
-		}
-		.dark .branded-bg {
-			background-image: url("{{ asset('assets/media/images/2600x1600/1-dark.webp') }}");
-		}
-  </style>
+@include('layouts.backend.partials.logincover')
   <div class="grid lg:grid-cols-2 grow">
    <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
     <div class="kt-card max-w-[370px] w-full">
