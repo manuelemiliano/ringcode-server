@@ -17,6 +17,7 @@ use App\Events\UserConfigUpdated;
 use App\Events\UserSessionTerminated;
 use App\Events\ActiveSessionsChanged;
 use Illuminate\Support\Facades\DB;
+use App\Jobs\Sso\RegistrarSuspensionEnSso;
 
 class UserController extends Controller
 {
@@ -213,16 +214,30 @@ class UserController extends Controller
         $codigosExpulsion = ['USR_SUSPENDIDO', 'USR_BLOQUEO_TEMP'];
         $idsExpulsion = Catalogo::whereIn('catalogo', $codigosExpulsion)->pluck('id')->toArray();
 
-        // 3. Verificamos si el nuevo estatus del usuario está en esa lista
         if (in_array($user->cat_status, $idsExpulsion)) {
-            // A. Cerrar sesiones en Base de Datos
+
+            // A. Cerrar sesiones en BD local (sin cambios)
             DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
-                
-            // B. Disparar WebSocket (Kill Switch)
+
+            // B. Kill-switch WebSocket LOCAL — solo este aplicativo (sin cambios)
             UserSessionTerminated::dispatch($user->id);
-                
-            // C. Actualizar Dashboard
+
+            // C. Actualizar Dashboard (sin cambios)
             ActiveSessionsChanged::dispatch('kill', "Estatus Crítico Asignado: {$user->usuario}");
+
+            // D. Registrar en SSO — solo para actualizar su registro interno ──
+            //
+            // JERARQUÍA (regla de negocio):
+            //   Este cliente solo tiene autoridad sobre su propio ámbito.
+            //   → El SSO actualiza sso_user_applications para ESTE app únicamente.
+            //   → El SSO NO propaga la suspensión a otros aplicativos.
+            //   → Si el SSO decide suspender globalmente, lo hará por iniciativa
+            //     propia desde su panel de administración.
+            //
+            //   Los cambios en un aplicativo NO impactan al resto de los aplicativos.
+            if (config('sso.mode') === 'remote') {
+                RegistrarSuspensionEnSso::dispatch($user->id, $user->usuario);
+            }
         }
 
         // CORRECCIÓN NIVEL 9: Roles array seguro

@@ -230,5 +230,29 @@ return [
                 'maxProcesses' => 3,
             ],
         ],
+
+        'sso-inbound-supervisor' => [
+            'connection'   => 'redis',
+            'queue'        => ['sso-inbound'],   // webhooks entrantes del SSO
+            'balance'      => 'auto',
+            'minProcesses' => 1,
+            'maxProcesses' => 3,
+            'timeout'      => 60,
+            'maxTries'     => 3,
+            'memory'       => 128,
+            'sleep'        => 3,
+        ],
+
+        'sso-outbound-supervisor' => [
+            'connection'   => 'redis',
+            'queue'        => ['sso-outbound'],  // webhooks salientes al SSO
+            'balance'      => 'auto',
+            'minProcesses' => 1,
+            'maxProcesses' => 3,
+            'timeout'      => 30,
+            'maxTries'     => 3,
+            'memory'       => 128,
+            'sleep'        => 3,
+        ],
     ],
 ];

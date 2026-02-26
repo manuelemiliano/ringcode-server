@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
+use App\Jobs\Sso\NotificarCambioRolAlSso;
 
 class RoleController extends Controller
 {
@@ -58,6 +59,13 @@ class RoleController extends Controller
             $rawPerms = $request->input('permissions');
             $perms = is_array($rawPerms) ? $rawPerms : [];
             $role->permissions()->sync($perms);
+
+            if (config('sso.mode') === 'remote') {
+                NotificarCambioRolAlSso::dispatch('client.role.created', [
+                    'rol'      => $role->name,
+                    'role_id'  => $role->id,
+                ]);
+            }   
         }
 
         return redirect()->route('admin.roles.index')
@@ -107,6 +115,14 @@ class RoleController extends Controller
         $perms = is_array($rawPerms) ? $rawPerms : [];
         $role->permissions()->sync($perms);
 
+        if (config('sso.mode') === 'remote') {
+            NotificarCambioRolAlSso::dispatch('client.role.updated', [
+                'rol'          => $role->name,
+                'rol_anterior' => $role->getOriginal('name'), // nombre antes del update
+                'role_id'      => $role->id,
+            ]);
+        }
+
         return redirect()->route('admin.roles.index')
             ->with('success', 'Rol actualizado correctamente.');
     }
@@ -127,6 +143,13 @@ class RoleController extends Controller
         }
 
         $role->delete();
+
+        if (config('sso.mode') === 'remote') {
+            NotificarCambioRolAlSso::dispatch('client.role.deleted', [
+                'rol'     => $role->name,
+                'role_id' => $role->id,
+            ]);
+        }
 
         return back()->with('success', 'Rol eliminado correctamente.');
     }

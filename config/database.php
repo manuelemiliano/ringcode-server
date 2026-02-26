@@ -196,6 +196,25 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        'sso_local' => [
+            // Misma instancia Redis del cliente — base de datos dedicada para SSO
+            // Separada de 'default' (DB 0) y 'cache' (DB 1) para evitar colisiones de keys
+            'url'      => env('REDIS_URL'),
+            'host'     => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port'     => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_SSO_LOCAL_DB', '3'),  // DB 3 para SSO local
+
+            // Prefijo vacío — las keys SSO ya tienen su propio prefijo 'sso:*'
+            'prefix'   => '',
+
+            'max_retries'       => env('REDIS_MAX_RETRIES', 3),
+            'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
+            'backoff_base'      => env('REDIS_BACKOFF_BASE', 100),
+            'backoff_cap'       => env('REDIS_BACKOFF_CAP', 1000),
+        ],
+
     ],
 
 ];

@@ -18,6 +18,13 @@ return new class extends Migration
             $table->unsignedBigInteger('usuario_id');
             $table->unsignedBigInteger('role_id');
 
+            $table->boolean('sso_managed')
+                  ->default(false)
+                  ->comment(
+                      'false = asignado por admin local. ' .
+                      'true = asignado por SSO Central via webhook. ' .
+                      'Los webhooks SSO solo tocan registros sso_managed=true.'
+                  );
             // 2. Definición de restricciones (Constraints)
             $table->foreign('usuario_id')
                 ->references('id')
