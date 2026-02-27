@@ -81,7 +81,7 @@ class SsoClientController extends Controller
         // ── Verificar error del SSO ───────────────────────────────────────────
         if ($request->has('error')) {
             $descripcion = $request->input('error_description', 'Acceso denegado por el SSO.');
-            return redirect()->route('login')->withErrors(['sso' => $descripcion]);
+            return redirect()->route('sso.client.error')->withErrors(['sso' => $descripcion]);
         }
 
         // ── Verificar state CSRF ──────────────────────────────────────────────
@@ -90,14 +90,14 @@ class SsoClientController extends Controller
         session()->forget('sso_state');
 
         if (! hash_equals($stateAlmacenado, $stateRecibido)) {
-            return redirect()->route('login')
+            return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'Error de seguridad: state inválido. Intenta de nuevo.']);
         }
 
         $code = $request->input('code');
 
         if (! $code) {
-            return redirect()->route('login')
+            return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se recibió el código de autorización.']);
         }
 
@@ -113,13 +113,13 @@ class SsoClientController extends Controller
                     'redirect_uri'  => route('sso.client.callback'),
                 ]);
         } catch (\Exception $e) {
-            return redirect()->route('login')
+            return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudo conectar con el SSO. Intenta más tarde.']);
         }
 
         if (! $respuesta->successful()) {
             $error = $respuesta->json('error_description', 'Error al obtener el token.');
-            return redirect()->route('login')->withErrors(['sso' => $error]);
+            return redirect()->route('sso.client.error')->withErrors(['sso' => $error]);
         }
 
         $tokenData = $respuesta->json();
@@ -130,12 +130,12 @@ class SsoClientController extends Controller
                 ->timeout(10)
                 ->get(config('sso.base_url') . '/sso/userinfo');
         } catch (\Exception $e) {
-            return redirect()->route('login')
+            return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudieron obtener los datos del usuario.']);
         }
 
         if (! $userInfoResp->successful()) {
-            return redirect()->route('login')
+            return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'Error al obtener perfil del usuario.']);
         }
 

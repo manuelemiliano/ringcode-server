@@ -25,8 +25,12 @@ class AuthController extends Controller
      *
      * @return View
      */
-    public function showLogin(): View
+    public function showLogin(): View|RedirectResponse
     {
+        if (config('sso.mode') === 'remote') {
+            return redirect()->route('sso.client.login');
+        }
+    
         return view('pages.signin.index', ['pageTitle' => 'Acceso al sistema']);
     }
 

@@ -24,6 +24,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth/sso')->name('sso.client.')->group(function () {
 
+    Route::get('/error', function () {
+        return view('sso.error');
+    })->name('error')->middleware('guest');
+
     /**
      * GET /auth/sso/login
      *
