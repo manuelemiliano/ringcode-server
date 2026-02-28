@@ -123,6 +123,9 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
         ->name('legal.accept');
 });
 
+// Dashboard
+Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
+
 // Rutas Protegidas (Administración)
 Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
 
@@ -313,9 +316,6 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::get('/api/logs-accesos', [LogAccessController::class, 'data'])
         ->middleware(['auth'])
         ->name('admin.logs.data');
-
-    // Dashboard
-    Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
 
     // Gestión de Sesiones
     Route::get('/sesiones-activas', [ActiveSessionController::class, 'index'])

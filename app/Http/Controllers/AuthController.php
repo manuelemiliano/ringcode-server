@@ -216,6 +216,42 @@ class AuthController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        if (config('sso.mode') === 'remote') {
+            $token = session('sso_access_token');
+            
+            if ($token) {
+                try {
+                    $resp = \Illuminate\Support\Facades\Http::withToken($token)
+                        ->timeout(5)
+                        ->post(config('sso.base_url') . '/sso/logout', [
+                            'type' => 'global',
+                        ]); 
+
+                    \Log::info('SSO logout response', [
+                        'status' => $resp->status(),
+                        'body'   => $resp->body(),
+                    ]);
+                } catch (\Throwable $e) {
+                    \Log::error('SSO logout http error', [
+                        'error' => $e->getMessage(),
+                        'class' => get_class($e),
+                    ]);
+                }
+            }
+            $ssoSessionId = session('sso_session_id');
+            if ($ssoSessionId) {
+                \App\Models\SsoSession::where('id', $ssoSessionId)
+                    ->update(['activa' => false]);
+            }
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            //return redirect(config('sso.base_url') . '/login');
+            return redirect(config('sso.base_url') . '/sso/signout?redirect=' . urlencode(url('/')));
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

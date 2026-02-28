@@ -19,6 +19,11 @@ class CheckActiveSession
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // En modo SSO la sesión se gestiona via sso_sessions, no via tabla logins
+        if (config('sso.mode') === 'remote') {
+            return $next($request);
+        }
+
         // Solo verificamos si el usuario está logueado
         if (Auth::check()) {
 

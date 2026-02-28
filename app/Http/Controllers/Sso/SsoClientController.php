@@ -48,7 +48,7 @@ class SsoClientController extends Controller
     public function login(): RedirectResponse
     {
         $state = Str::random(40);
-        session(['sso_state' => $state]);
+        cache()->put('sso_state_' . $state, $state, now()->addMinutes(5));
 
         $authorizeUrl = config('sso.base_url') . '/sso/authorize?' . http_build_query([
             'response_type' => 'code',
@@ -56,7 +56,6 @@ class SsoClientController extends Controller
             'redirect_uri'  => route('sso.client.callback'),
             'state'         => $state,
         ]);
-
         return redirect()->away($authorizeUrl);
     }
 
@@ -78,6 +77,7 @@ class SsoClientController extends Controller
      */
     public function callback(Request $request): RedirectResponse
     {
+        //dd($request->all());
         // ── Verificar error del SSO ───────────────────────────────────────────
         if ($request->has('error')) {
             $descripcion = $request->input('error_description', 'Acceso denegado por el SSO.');
@@ -86,8 +86,7 @@ class SsoClientController extends Controller
 
         // ── Verificar state CSRF ──────────────────────────────────────────────
         $stateRecibido  = $request->input('state', '');
-        $stateAlmacenado = session('sso_state', '');
-        session()->forget('sso_state');
+        $stateAlmacenado = cache()->pull('sso_state_' . $stateRecibido, '');
 
         if (! hash_equals($stateAlmacenado, $stateRecibido)) {
             return redirect()->route('sso.client.error')
@@ -111,7 +110,7 @@ class SsoClientController extends Controller
                     'client_id'     => config('sso.app_key'),
                     'client_secret' => config('sso.api_secret'),
                     'redirect_uri'  => route('sso.client.callback'),
-                ]);
+                ]);      
         } catch (\Exception $e) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudo conectar con el SSO. Intenta más tarde.']);
@@ -146,7 +145,6 @@ class SsoClientController extends Controller
         // Guarda el Bearer token en sesión y lo envía en cada request al SSO/API.
         // Extraer JTI del JWT para indexar la sesión
         $jti = $this->extraerJtiDeToken($tokenData['access_token']);
-
 
         $rolLocal   = Role::where('name', $userInfo['role_name'])->first();
         $roleIdLocal = $rolLocal?->id;  // null si el rol no existe localmente todavía
@@ -193,9 +191,12 @@ class SsoClientController extends Controller
             $ssoSession->update(['usuario_id' => $usuarioLocal->id]);
         }
 
+        if ($usuarioLocal) {
+            Auth::login($usuarioLocal);
+        }
 
         // ── Redirigir al destino original ──────────────────────────────────────
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('administracion.index'));
     }
 
 
