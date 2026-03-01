@@ -48,7 +48,7 @@ class Usuario extends Authenticatable
     protected $table = 'usuarios';
 
     protected $fillable = [
-        'usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
+        'uuid','sso_managed','usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
         'correo', 'password', 'cat_status', 'password_changed_at',
         'must_change_password','two_factor_secret','two_factor_confirmed_at',
         'two_factor_recovery_codes',

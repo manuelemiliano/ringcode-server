@@ -110,7 +110,11 @@ class SsoClientController extends Controller
                     'client_id'     => config('sso.app_key'),
                     'client_secret' => config('sso.api_secret'),
                     'redirect_uri'  => route('sso.client.callback'),
-                ]);      
+                ]);
+            \Log::info('SSO token response', [
+                'status' => $respuesta->status(),
+                'body'   => $respuesta->body(),
+            ]);
         } catch (\Exception $e) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudo conectar con el SSO. Intenta más tarde.']);
@@ -181,21 +185,71 @@ class SsoClientController extends Controller
             ],
         ]);
 
-        // Reconciliar usuario local (buscar o crear)
-        // Se hace aquí para que $ssoSession.usuario_id quede completo
-        $usuarioLocal = Usuario::where('correo', $userInfo['correo'])
+        // ── Provisionar o sincronizar usuario local ───────────────────────────
+        $usuarioLocal = Usuario::where('uuid', $userInfo['sub'])
+            ->orWhere('correo', $userInfo['correo'])
             ->orWhere('usuario', $userInfo['usuario'])
             ->first();
 
-        if ($usuarioLocal) {
-            $ssoSession->update(['usuario_id' => $usuarioLocal->id]);
+        if (! $usuarioLocal) {
+            // Primera vez — crear el usuario local con datos del SSO
+            $nombreParts = explode(' ', $userInfo['nombre'], 2);
+            $usuarioLocal = Usuario::create([
+                'uuid'             => $userInfo['sub'],
+                'usuario'          => $userInfo['usuario'],
+                'nombres'          => $nombreParts[0] ?? $userInfo['nombre'],
+                'apellido_paterno' => $nombreParts[1] ?? '',
+                'correo'           => $userInfo['correo'],
+                'password'         => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
+                'sso_managed'      => true,
+                'email_verified_at' => now(),
+            ]);
+        } else {
+            // Ya existe — actualizar uuid si no lo tenía y sincronizar datos
+            $usuarioLocal->update([
+                'uuid'        => $userInfo['sub'],
+                'sso_managed' => true,
+            ]);
         }
 
-        if ($usuarioLocal) {
-            Auth::login($usuarioLocal);
+        // ── Sincronizar roles en role_user ────────────────────────────────────
+        $rolesDelSso = $userInfo['roles'] ?? [];
+
+        if (! empty($rolesDelSso)) {
+            // Eliminar solo los roles SSO anteriores
+            \DB::table('role_user')
+                ->where('usuario_id', $usuarioLocal->id)
+                ->where('sso_managed', true)
+                ->delete();
+
+            // Insertar todos los roles activos del SSO
+            foreach ($rolesDelSso as $rolSso) {
+                $rolLocal = \App\Models\Role::where('name', $rolSso['role_name'])->first();
+                if ($rolLocal) {
+                    \DB::table('role_user')->insertOrIgnore([
+                        'usuario_id'  => $usuarioLocal->id,
+                        'role_id'     => $rolLocal->id,
+                        'sso_managed' => true,
+                        'created_at'  => now(),
+                        'updated_at'  => now(),
+                    ]);
+                }
+            }
         }
 
-        // ── Redirigir al destino original ──────────────────────────────────────
+        // ── Actualizar sso_session con usuario_id ─────────────────────────────
+        $ssoSession->update(['usuario_id' => $usuarioLocal->id]);
+
+        // ── Actualizar session() con todos los roles ──────────────────────────
+        session(['sso_user' => array_merge(session('sso_user', []), [
+            'roles'    => $rolesDelSso,
+            'role_id'  => $rolesDelSso[0]['role_id'] ?? null,
+            'role_name'=> $rolesDelSso[0]['role_name'] ?? null,
+        ])]);
+        // ── Autenticar en Laravel ─────────────────────────────────────────────
+        Auth::login($usuarioLocal);
+
+        // ── Redirigir al destino original ─────────────────────────────────────
         return redirect()->intended(route('administracion.index'));
     }
 

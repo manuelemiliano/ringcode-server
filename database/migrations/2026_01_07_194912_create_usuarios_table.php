@@ -14,6 +14,12 @@ return new class extends Migration
         Schema::create('usuarios', function (Blueprint $table) {
             // id: bigint(20)
             $table->id();
+            // UUID del SSO Central — permite identificar al usuario
+            // independientemente del ID local del cliente
+            $table->uuid('uuid')->nullable()->unique();
+            // Indica que este usuario fue provisionado desde el SSO
+            // false = usuario local, true = usuario SSO
+            $table->boolean('sso_managed')->default(false);
             // usuario: varchar(255) - Lo ponemos unique para login
             $table->string('usuario')->unique();
             // nombres: varchar(255)

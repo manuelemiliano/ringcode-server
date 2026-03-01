@@ -16,6 +16,7 @@ return new class extends Migration
 
             // 1. Las dos llaves foráneas
             $table->unsignedBigInteger('usuario_id');
+            $table->boolean('sso_managed')->default(false);
             $table->unsignedBigInteger('role_id');
 
             $table->boolean('sso_managed')

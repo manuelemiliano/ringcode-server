@@ -139,26 +139,9 @@ class ProcessSsoRoleSync implements ShouldQueue
         // REGLA: El SSO solo gestiona registros con sso_managed = true.
         //        Los registros con sso_managed = false son intocables.
 
-        // Paso A: ¿Tiene ya un rol SSO diferente?
-        $rolSsoAnterior = DB::table('role_user')
-            ->where('usuario_id', $usuario->id)
-            ->where('sso_managed', true)
-            ->where('role_id', '!=', $rol->id)
-            ->first();
-
-        if ($rolSsoAnterior) {
-            DB::table('role_user')
-                ->where('usuario_id', $usuario->id)
-                ->where('role_id', $rolSsoAnterior->role_id)
-                ->where('sso_managed', true)
-                ->delete();
-
-            Log::channel('sso')->info('Rol SSO anterior removido de role_user', [
-                'usuario'          => $usuario->usuario,
-                'role_id_anterior' => $rolSsoAnterior->role_id,
-                'role_id_nuevo'    => $rol->id,
-            ]);
-        }
+        // Paso A: Con múltiples roles no removemos roles anteriores
+        // Solo verificamos que no exista duplicado — cada rol es independiente
+        // La revocación se maneja via sso.access.revoked, no aquí
 
         // Paso B: ¿Ya tiene el rol nuevo asignado?
         $yaExiste = DB::table('role_user')
@@ -261,12 +244,14 @@ class ProcessSsoRoleSync implements ShouldQueue
             // Crear usuario local mínimo
             // cat_status → catalogos.id : FK garantizada (validada arriba)
             return Usuario::create([
+                'uuid'                 => $datos['uuid'] ?? Str::uuid(),
                 'usuario'              => $datos['usuario'],
                 'nombres'              => $datos['nombres'] ?? $datos['nombre'] ?? 'Usuario',
                 'apellido_paterno'     => $datos['apellido_paterno'] ?? 'SSO',
                 'correo'               => $datos['correo'],
                 'password'             => Hash::make(Str::random(32)),
-                'cat_status'           => $estatusActivo,  // → catalogos.id ✓
+                'cat_status'           => $estatusActivo,
+                'sso_managed'          => true,
                 'must_change_password' => false,
             ]);
 
