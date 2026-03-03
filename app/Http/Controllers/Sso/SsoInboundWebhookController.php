@@ -41,6 +41,12 @@ class SsoInboundWebhookController extends Controller
      */
     public function handle(Request $request): JsonResponse
     {
+        \Log::info('Webhook inbound recibido', [
+            'ip'    => $request->ip(),
+            'event' => $request->header('X-SSO-Event', 'unknown'),
+            'data'  => $request->json()->all(),
+        ]);
+
         // ── 1. Verificar firma HMAC ───────────────────────────────────────────
         if (! $this->verificarFirma($request)) {
             Log::channel('sso')->warning('Webhook inbound: firma inválida', [
