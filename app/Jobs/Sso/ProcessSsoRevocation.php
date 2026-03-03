@@ -14,22 +14,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ProcessSsoRevocation — Cliente (v2 — integridad referencial corregida)
+ * ProcessSsoRevocation — Cliente (v3 — UUID como clave de reconciliación)
  * ────────────────────────────────────────────────────────────────────────
- * CORRECCIÓN respecto a v1:
+ * Cambio v3:
+ *   revocarAcceso() y revocarSesion() ahora usan user_uuid en lugar de
+ *   user_id para identificar al usuario. El UUID es la única clave fiable
+ *   entre sistemas ya que los IDs locales pueden diferir del SSO Central.
  *
- *   revocarAcceso() usaba $usuario->roles()->detach() sin argumentos.
- *   Esto eliminaba TODOS los registros de role_user del usuario,
- *   incluyendo roles asignados localmente por el admin del cliente.
- *
- *   FIX: Solo hacer detach() de roles marcados con sso_managed = true
- *   en la tabla role_user. Los roles locales (sso_managed = false) no
- *   se tocan — son propiedad del admin del cliente, no del SSO.
- *
- * Diagrama:
- *   role_user.usuario_id → usuarios.id
- *   role_user.role_id    → roles.id
- *   role_user.sso_managed (nueva columna — migración 002)
+ * Payloads esperados:
+ *   sso.access.revoked:   { user_uuid, revoke_session }
+ *   sso.session.killed:   { user_uuid, reason }
+ *   sso.user.suspended:   { user_uuid, reason }
+ *   sso.token.revoked:    { jti, user_uuid, reason, expires_at }
  */
 class ProcessSsoRevocation implements ShouldQueue
 {
@@ -43,6 +39,7 @@ class ProcessSsoRevocation implements ShouldQueue
         /** @var array<string, mixed> */
         public readonly array  $payload,
     ) {
+        \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => constructor');
         $this->onQueue('sso-inbound');
     }
 
@@ -62,8 +59,7 @@ class ProcessSsoRevocation implements ShouldQueue
 
     /**
      * sso.token.revoked
-     * Payload: { jti, user_id, reason, expires_at }
-     * Solo revoca el JTI específico — no toca roles.
+     * Payload: { jti, user_uuid, reason, expires_at }
      */
     private function revocarToken(): void
     {
@@ -78,17 +74,24 @@ class ProcessSsoRevocation implements ShouldQueue
 
         if ($sesion) {
             $razon = $this->payload['reason'] ?? 'webhook_revoked';
-            $sesion->cerrar($razon); // cerrar() agrega a blacklist Redis local
+            $sesion->cerrar($razon);
 
-            UserSessionTerminated::dispatch($sesion->usuario_id ?? $this->payload['user_id']);
+            // Resolver usuario por UUID o por usuario_id de la sesión
+            $userUuid = $this->payload['user_uuid'] ?? null;
+            $usuario  = $userUuid
+                ? Usuario::where('uuid', $userUuid)->first()
+                : ($sesion->usuario_id ? Usuario::find($sesion->usuario_id) : null);
+
+            if ($usuario) {
+                UserSessionTerminated::dispatch($usuario->id);
+            }
 
             Log::channel('sso')->info('Revocación de token procesada', [
-                'jti'     => $jti,
-                'razon'   => $razon,
-                'usuario' => $sesion->usuario_sub,
+                'jti'       => $jti,
+                'razon'     => $razon,
+                'user_uuid' => $userUuid,
             ]);
         } else {
-            // JTI no en sso_sessions — agregar a blacklist de todas formas
             $this->agregarJtiABlacklist($jti);
 
             Log::channel('sso')->info('JTI no encontrado en sso_sessions, blacklist aplicada', [
@@ -101,28 +104,31 @@ class ProcessSsoRevocation implements ShouldQueue
 
     /**
      * sso.session.killed | sso.user.suspended
-     * Payload: { user_id, reason, revoke_session, scope? }
-     * Destruye sesiones — no toca roles.
+     * Payload: { user_uuid, reason }
      */
     private function revocarSesion(): void
     {
-        $usuarioId = $this->payload['user_id'] ?? null;
+        $userUuid = $this->payload['user_uuid'] ?? null;
 
-        if (! $usuarioId) {
-            Log::channel('sso')->error('ProcessSsoRevocation[session]: falta user_id en payload');
+        if (! $userUuid) {
+            Log::channel('sso')->error('ProcessSsoRevocation[session]: falta user_uuid en payload');
             return;
         }
 
-        $sesiones = SsoSession::where('usuario_id', $usuarioId)
-            ->activas()
-            ->get();
+        // Resolver usuario local por UUID
+        $usuario = Usuario::where('uuid', $userUuid)->first();
 
-        if ($sesiones->isEmpty()) {
-            Log::channel('sso')->info('ProcessSsoRevocation[session]: sin sesiones activas', [
-                'usuario_id' => $usuarioId,
+        if (! $usuario) {
+            Log::channel('sso')->warning('ProcessSsoRevocation[session]: usuario no encontrado por UUID', [
+                'user_uuid' => $userUuid,
             ]);
             return;
         }
+
+        // Cerrar sso_sessions activas
+        $sesiones = SsoSession::where('usuario_sub', $userUuid)
+            ->activas()
+            ->get();
 
         $razon = $this->payload['reason'] ?? 'session_killed';
 
@@ -130,18 +136,20 @@ class ProcessSsoRevocation implements ShouldQueue
             $sesion->cerrar($razon);
         }
 
-        // Cerrar también en tabla login legacy (dashboard de sesiones activas)
+        // Cerrar tabla login
         DB::table('login')
-            ->where('usuario_id', $usuarioId)
+            ->where('usuario_id', $usuario->id)
             ->where('open', true)
             ->update(['open' => false]);
 
-        UserSessionTerminated::dispatch($usuarioId);
+        // Disparar evento WebSocket para expulsar al usuario en tiempo real
+        UserSessionTerminated::dispatch($usuario->id);
 
         Log::channel('sso')->info('Sesiones revocadas por webhook', [
-            'usuario_id' => $usuarioId,
-            'sesiones'   => $sesiones->count(),
-            'razon'      => $razon,
+            'user_uuid' => $userUuid,
+            'usuario'   => $usuario->usuario,
+            'sesiones'  => $sesiones->count(),
+            'razon'     => $razon,
         ]);
     }
 
@@ -149,33 +157,25 @@ class ProcessSsoRevocation implements ShouldQueue
 
     /**
      * sso.access.revoked
-     * Payload: { user_id, revoke_session }
-     *
-     * CORRECCIÓN CRÍTICA:
-     *   v1 usaba $usuario->roles()->detach() — eliminaba TODOS los roles,
-     *   incluyendo los asignados localmente (sso_managed = false).
-     *
-     *   v2 elimina SOLO los registros de role_user donde sso_managed = true,
-     *   preservando los roles locales del usuario intactos.
-     *
-     *   Diagrama: role_user.usuario_id → usuarios.id
-     *             role_user.role_id    → roles.id
-     *             role_user.sso_managed (nueva columna — migración 002)
+     * Payload: { user_uuid, revoke_session }
      */
     private function revocarAcceso(): void
     {
-        $usuarioId     = $this->payload['user_id'] ?? null;
+        \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso');
+        $userUuid      = $this->payload['user_uuid'] ?? null;
         $revocarSesion = $this->payload['revoke_session'] ?? true;
 
-        if (! $usuarioId) {
-            Log::channel('sso')->error('ProcessSsoRevocation[access]: falta user_id en payload');
+        if (! $userUuid) {
+            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin user_uuid');
+            Log::channel('sso')->error('ProcessSsoRevocation[access]: falta user_uuid en payload');
             return;
         }
 
-        $usuario = Usuario::find($usuarioId);
+        $usuario = Usuario::where('uuid', $userUuid)->first();
 
         if ($usuario) {
-            // Obtener los role_ids SSO del usuario ANTES de revocar (para el log)
+            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con usuario');
+            // Obtener roles SSO antes de revocar (para el log)
             $rolesSso = DB::table('role_user')
                 ->where('usuario_id', $usuario->id)
                 ->where('sso_managed', true)
@@ -183,6 +183,7 @@ class ProcessSsoRevocation implements ShouldQueue
                 ->toArray();
 
             if (! empty($rolesSso)) {
+                \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con roles');
                 // Eliminar SOLO los roles gestionados por SSO
                 // Los roles locales (sso_managed = false) NO se tocan
                 DB::table('role_user')
@@ -191,19 +192,27 @@ class ProcessSsoRevocation implements ShouldQueue
                     ->delete();
 
                 Log::channel('sso')->info('Roles SSO revocados localmente', [
-                    'usuario_id'  => $usuarioId,
+                    'user_uuid'   => $userUuid,
+                    'usuario'     => $usuario->usuario,
                     'roles_ids'   => $rolesSso,
                     'preservados' => 'roles locales (sso_managed=false) intactos',
                 ]);
             } else {
+                \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin roles');
                 Log::channel('sso')->info('ProcessSsoRevocation[access]: usuario sin roles SSO asignados', [
-                    'usuario_id' => $usuarioId,
+                    'user_uuid' => $userUuid,
                 ]);
             }
+        } else {
+            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin usuario');
+            Log::channel('sso')->warning('ProcessSsoRevocation[access]: usuario no encontrado por UUID', [
+                'user_uuid' => $userUuid,
+            ]);
         }
 
         // Revocar sesión si corresponde
         if ($revocarSesion) {
+            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con sesion');
             $this->revocarSesion();
         }
     }
@@ -213,7 +222,7 @@ class ProcessSsoRevocation implements ShouldQueue
     private function agregarJtiABlacklist(string $jti): void
     {
         try {
-            $ttl = 7200; // default 2h
+            $ttl = 7200;
 
             if (! empty($this->payload['expires_at'])) {
                 $expiresAt = \Carbon\Carbon::parse($this->payload['expires_at']);

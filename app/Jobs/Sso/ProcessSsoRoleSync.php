@@ -17,43 +17,27 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
- * ProcessSsoRoleSync — Cliente (v2 — integridad referencial corregida)
+ * ProcessSsoRoleSync — Cliente (v3 — UUID como clave de reconciliación)
  * ──────────────────────────────────────────────────────────────────────
- * CORRECCIONES respecto a v1:
+ * Cambio v3:
+ *   El payload ahora usa user_uuid en lugar de user_id para identificar
+ *   al usuario. El UUID es la única clave fiable entre sistemas ya que
+ *   los IDs locales de cada aplicativo pueden diferir del SSO Central.
  *
- *   PROBLEMA 1 — sync() reemplazaba TODOS los roles del usuario
- *   ─────────────────────────────────────────────────────────────
- *   $usuario->roles()->sync([$rol->id]) elimina todos los registros de
- *   role_user del usuario y deja solo el nuevo. Esto destruye roles
- *   asignados localmente (sso_managed = false).
- *
- *   FIX: Gestión quirúrgica via DB::table('role_user'):
- *     a) Remover rol SSO anterior si existe (sso_managed = true, role_id != nuevo)
- *     b) Insertar nuevo rol con sso_managed = true si no existe
- *     c) Los roles locales (sso_managed = false) NUNCA se tocan
- *
- *   PROBLEMA 2 — role_id en sso_sessions usaba ID del SSO
- *   ────────────────────────────────────────────────────────
- *   El role_id que llega en el payload del webhook es el ID en la BD del SSO.
- *   Se guarda en sso_sessions y puede no coincidir con roles.id LOCAL.
- *
- *   FIX: Siempre resolver el rol por NOMBRE:
- *     Role::where('name', $rolNombre)->first() → $rol->id (local correcto)
- *   El $rol->id local es el que se usa en role_user y en sso_sessions.
- *
- *   PROBLEMA 3 — cat_status null en provisionamiento
- *   ──────────────────────────────────────────────────
- *   Catalogo::where('catalogo', 'USR_ACTIVO')->value('id') puede retornar null
- *   si el seeder no fue ejecutado. Usuario::create() con cat_status = null
- *   lanza IntegrityConstraintViolation silencioso.
- *
- *   FIX: Null-check explícito con log de error claro antes de create().
+ * Payload esperado:
+ *   {
+ *     "event": "sso.access.granted",
+ *     "data": {
+ *       "user_uuid": "e797aa6b-4e0a-462d-abaf-ddbf53cf81df",
+ *       "rol": "Capturista"
+ *     }
+ *   }
  *
  * Diagrama:
  *   role_user.usuario_id → usuarios.id      (FK explícita)
  *   role_user.role_id    → roles.id          (FK explícita)
- *   usuarios.cat_status  → catalogos.id      (FK explícita — no puede ser null)
- *   role_user.sso_managed                    (nueva columna — migración 002)
+ *   usuarios.uuid        → SSO Central uuid  (clave de reconciliación)
+ *   role_user.sso_managed                    (solo registros SSO se tocan)
  */
 class ProcessSsoRoleSync implements ShouldQueue
 {
@@ -84,182 +68,206 @@ class ProcessSsoRoleSync implements ShouldQueue
 
     private function procesarAccesoOtorgado(): void
     {
-        $usuarioIdSso = $this->payload['user_id'] ?? null;
-        $rolNombre    = $this->payload['rol'] ?? null;
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => inicio', [
+            'user_uuid' => $this->payload['user_uuid'],
+            'rol'   => $this->payload['rol'],
+        ]);
 
-        if (! $usuarioIdSso || ! $rolNombre) {
+        $userUuid  = $this->payload['user_uuid'] ?? null;
+        $rolNombre = $this->payload['rol'] ?? null;
+
+        if (! $userUuid || ! $rolNombre) {
             Log::channel('sso')->error(
-                'ProcessSsoRoleSync[granted]: payload incompleto',
+                'ProcessSsoRoleSync[granted]: payload incompleto — se requiere user_uuid y rol',
                 $this->payload
             );
             return;
         }
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => existen user_uuid y rol');
 
         // ── 1. Resolver rol LOCAL por NOMBRE ──────────────────────────────────
-        //
-        // NUNCA usar $payload['role_id'] para buscar en roles locales.
-        // Ese ID viene de la BD del SSO (sso_role_cache.role_id = roles.id
-        // del cliente en el momento del registro, pero puede haber divergido).
-        //
-        // La única clave de reconciliación fiable entre sistemas es el NOMBRE.
-        // El nombre del rol es el contrato entre SSO y cliente — debe coincidir.
+        // El nombre del rol es el contrato entre SSO y cliente.
+        // NUNCA usar role_id del SSO para buscar en roles locales.
         $rol = Role::where('name', $rolNombre)->first();
 
         if (! $rol) {
             Log::channel('sso')->warning(
-                "ProcessSsoRoleSync[granted]: rol '{$rolNombre}' no existe en roles local. " .
-                "El SSO debe sincronizar el catálogo antes de asignar accesos. " .
-                "Ejecutar: php artisan sso:sync {app_key}",
-                ['user_id_sso' => $usuarioIdSso]
+                "ProcessSsoRoleSync[granted]: rol '{$rolNombre}' no existe localmente. " .
+                "El SSO debe sincronizar el catálogo antes de asignar accesos.",
+                ['user_uuid' => $userUuid]
             );
             return;
         }
 
-        // ── 2. Resolver usuario local ─────────────────────────────────────────
-        $sesion  = SsoSession::where('usuario_id', $usuarioIdSso)->latest()->first();
-        $usuario = $sesion?->usuario_id ? Usuario::find($sesion->usuario_id) : null;
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => si hay rol');
+
+        // ── 2. Resolver usuario local por UUID ────────────────────────────────
+        // El UUID es la clave de reconciliación entre SSO y cliente.
+        // Si no existe localmente, provisionar desde el SSO.
+        $usuario = Usuario::where('uuid', $userUuid)->first();
 
         if (! $usuario) {
-            $usuario = $this->provisionarUsuario($usuarioIdSso);
+            Log::channel('sso')->info('ProcessSsoRoleSync[granted]: usuario no encontrado por UUID, provisionando...', [
+                'user_uuid' => $userUuid,
+            ]);
+            $usuario = $this->provisionarUsuario($userUuid);
         }
 
         if (! $usuario) {
             Log::channel('sso')->error('ProcessSsoRoleSync[granted]: usuario no resuelto', [
-                'user_id_sso' => $usuarioIdSso,
+                'user_uuid' => $userUuid,
             ]);
             return;
         }
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => si hay usuario');
 
         // ── 3. Gestión quirúrgica del rol en role_user ────────────────────────
-        //
-        // Diagrama: role_user.usuario_id → usuarios.id (FK)
-        //           role_user.role_id    → roles.id    (FK)
-        //           role_user.sso_managed (nueva columna, migración 002)
-        //
         // REGLA: El SSO solo gestiona registros con sso_managed = true.
         //        Los registros con sso_managed = false son intocables.
+        // Con múltiples roles: no se eliminan roles anteriores aquí.
+        // La revocación se maneja via sso.access.revoked.
 
-        // Paso A: Con múltiples roles no removemos roles anteriores
-        // Solo verificamos que no exista duplicado — cada rol es independiente
-        // La revocación se maneja via sso.access.revoked, no aquí
-
-        // Paso B: ¿Ya tiene el rol nuevo asignado?
         $yaExiste = DB::table('role_user')
             ->where('usuario_id', $usuario->id)
             ->where('role_id', $rol->id)
             ->exists();
 
         if (! $yaExiste) {
-            // Insertar con sso_managed = true — FK: usuario_id y role_id existen
             DB::table('role_user')->insert([
-                'usuario_id'  => $usuario->id,  // → usuarios.id ✓
-                'role_id'     => $rol->id,       // → roles.id ✓
+                'usuario_id'  => $usuario->id,
+                'role_id'     => $rol->id,
                 'sso_managed' => true,
                 'created_at'  => now(),
                 'updated_at'  => now(),
             ]);
 
             Log::channel('sso')->info('Rol SSO asignado en role_user', [
-                'usuario'    => $usuario->usuario,
-                'rol'        => $rolNombre,
-                'role_id'    => $rol->id,
-                'sso_managed'=> true,
+                'usuario'     => $usuario->usuario,
+                'rol'         => $rolNombre,
+                'role_id'     => $rol->id,
+                'sso_managed' => true,
             ]);
         } else {
-            // Ya existe — marcar como sso_managed si no lo estaba
+            // Ya existe — asegurar que esté marcado como sso_managed
             DB::table('role_user')
                 ->where('usuario_id', $usuario->id)
                 ->where('role_id', $rol->id)
                 ->update(['sso_managed' => true, 'updated_at' => now()]);
-        }
+                \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => actualizacion', [
+                    'usuario' => DB::table('role_user')
+                        ->where('usuario_id', $usuario->id)
+                        ->where('role_id', $rol->id)
+                        ->first(),
+                    'rol'     => $rolNombre,
+                    'rol_id'  => $rol->id,
+                    'usuario_id' => $usuario->id,
+                ]);
 
-        // ── 4. Actualizar sso_sessions con role_id LOCAL ──────────────────────
-        // sso_sessions.role_id = roles.id LOCAL (no el ID del SSO)
-        // Es caché de referencia — la fuente de verdad es role_user
-        SsoSession::where('usuario_id', $usuarioIdSso)
+            Log::channel('sso')->info('Rol SSO ya existía — sso_managed actualizado', [
+                'usuario' => $usuario->usuario,
+                'rol'     => $rolNombre,
+            ]);
+        }
+        
+
+        // ── 4. Actualizar sso_sessions activas ────────────────────────────────
+        // Actualiza la referencia de caché en sso_sessions.
+        // La fuente de verdad es role_user — esto es solo caché.
+        SsoSession::where('usuario_sub', $userUuid)
             ->activas()
             ->update([
                 'role_name' => $rolNombre,
-                'role_id'   => $rol->id,  // ← roles.id LOCAL, nunca el ID del SSO
+                'role_id'   => $rol->id,
+                'updated_at' => now(),
             ]);
 
         Log::channel('sso')->info('Acceso otorgado procesado correctamente', [
-            'usuario'        => $usuario->usuario,
-            'rol'            => $rolNombre,
-            'role_id_local'  => $rol->id,
-            'user_id_sso'    => $usuarioIdSso,
-            'roles_locales'  => 'preservados (sso_managed=false)',
+            'usuario'       => $usuario->usuario,
+            'user_uuid'     => $userUuid,
+            'rol'           => $rolNombre,
+            'role_id_local' => $rol->id,
         ]);
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => actualizacion 2');
     }
 
     // ── Provisionamiento ──────────────────────────────────────────────────────
 
-    private function provisionarUsuario(int $usuarioIdSso): ?Usuario
+    /**
+     * Obtiene los datos del usuario desde el SSO Central via API
+     * y crea el registro local mínimo necesario.
+     */
+    private function provisionarUsuario(string $userUuid): ?Usuario
     {
+        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario');
         try {
             $response = Http::withHeaders([
                 'X-SSO-App-Key'    => config('sso.app_key'),
                 'X-SSO-Api-Secret' => config('sso.api_secret'),
             ])
             ->timeout(10)
-            ->get(config('sso.base_url') . '/sso/admin/usuarios/' . $usuarioIdSso);
+            ->get(config('sso.base_url') . '/sso/admin/usuarios/by-uuid/' . $userUuid);
 
             if (! $response->successful()) {
-                Log::channel('sso')->warning('No se pudo obtener usuario del SSO', [
-                    'user_id_sso' => $usuarioIdSso,
+                Log::channel('sso')->warning('No se pudo obtener usuario del SSO por UUID', [
+                    'user_uuid'   => $userUuid,
                     'http_status' => $response->status(),
                 ]);
                 return null;
             }
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 2');
 
             $datos = $response->json();
 
-            // Buscar por correo o nombre de usuario antes de crear
-            $usuario = Usuario::where('correo', $datos['correo'] ?? '')
+            // Buscar por UUID, correo o usuario antes de crear
+            $usuario = Usuario::where('uuid', $userUuid)
+                ->orWhere('correo', $datos['correo'] ?? '')
                 ->orWhere('usuario', $datos['usuario'] ?? '')
                 ->first();
 
             if ($usuario) {
-                return $usuario; // Ya existe — no duplicar
+                // Ya existe — actualizar UUID si no lo tenía
+                if (! $usuario->uuid) {
+                    $usuario->update(['uuid' => $userUuid, 'sso_managed' => true]);
+                }
+                return $usuario;
             }
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 3');
 
-            // ── Resolver cat_status con null-check explícito ──────────────────
-            //
-            // usuarios.cat_status → catalogos.id  (FK explícita en diagrama)
-            // Si el catálogo no existe, la FK fallaría silenciosamente con null.
-            // Validamos antes de create() para dar un error comprensible.
-            $estatusActivo = \App\Models\Catalogo::where('catalogo', 'USR_ACTIVO')
-                ->value('id');
+            // ── Resolver cat_status ───────────────────────────────────────────
+            $estatusActivo = \App\Models\Catalogo::where('catalogo', 'USR_ACTIVO')->value('id');
 
             if (! $estatusActivo) {
                 Log::channel('sso')->error(
                     'ProcessSsoRoleSync: catálogo USR_ACTIVO no encontrado. ' .
-                    'Verificar que SsoCatalogsAndConfigSeeder fue ejecutado. ' .
-                    'No se puede provisionar usuario sin cat_status válido — ' .
-                    'usuarios.cat_status → catalogos.id es NOT NULL.'
+                    'Verificar que el seeder fue ejecutado.'
                 );
                 return null;
             }
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 4');
 
-            // Crear usuario local mínimo
-            // cat_status → catalogos.id : FK garantizada (validada arriba)
+            // Crear usuario local con datos del SSO
             return Usuario::create([
-                'uuid'                 => $datos['uuid'] ?? Str::uuid(),
+                'uuid'                 => $userUuid,
                 'usuario'              => $datos['usuario'],
-                'nombres'              => $datos['nombres'] ?? $datos['nombre'] ?? 'Usuario',
+                'nombres'              => $datos['nombres'] ?? 'Usuario',
                 'apellido_paterno'     => $datos['apellido_paterno'] ?? 'SSO',
+                'apellido_materno'     => $datos['apellido_materno'] ?? null,
                 'correo'               => $datos['correo'],
                 'password'             => Hash::make(Str::random(32)),
                 'cat_status'           => $estatusActivo,
                 'sso_managed'          => true,
+                'email_verified_at'    => now(),
                 'must_change_password' => false,
             ]);
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 5');
 
         } catch (\Throwable $e) {
-            Log::channel('sso')->error('Error en provisionamiento de usuario', [
-                'user_id_sso' => $usuarioIdSso,
-                'error'       => $e->getMessage(),
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 6');
+            Log::channel('sso')->error('Error en provisionamiento de usuario por UUID', [
+                'user_uuid' => $userUuid,
+                'error'     => $e->getMessage(),
             ]);
+            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 7');
             return null;
         }
     }

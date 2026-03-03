@@ -215,44 +215,43 @@ return [
     'environments' => [
         'production' => [
             'supervisor-1' => [
-                'connection' => 'redis',
-                'queue' => ['default', 'auditoria'], // Separa colas si es posible
-                'balance' => 'auto', // Horizon crea más workers si hay tráfico
+                'connection'   => 'redis',
+                'queue'        => ['default', 'auditoria'],
+                'balance'      => 'auto',
                 'minProcesses' => 1,
-                'maxProcesses' => 10, // Hasta 10 workers (200 jobs/seg)
+                'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
-        ],
-
-        'local' => [
-            'supervisor-1' => [
+            'sso-inbound-supervisor' => [
+                'connection'   => 'redis',
+                'queue'        => ['sso-inbound'],
+                'balance'      => 'auto',
+                'minProcesses' => 1,
                 'maxProcesses' => 3,
+                'timeout'      => 60,
+                'tries'        => 3,
+                'memory'       => 128,
+            ],
+            'sso-outbound-supervisor' => [
+                'connection'   => 'redis',
+                'queue'        => ['sso-outbound'],
+                'balance'      => 'auto',
+                'minProcesses' => 1,
+                'maxProcesses' => 3,
+                'timeout'      => 30,
+                'tries'        => 3,
+                'memory'       => 128,
             ],
         ],
-
-        'sso-inbound-supervisor' => [
-            'connection'   => 'redis',
-            'queue'        => ['sso-inbound'],   // webhooks entrantes del SSO
-            'balance'      => 'auto',
-            'minProcesses' => 1,
-            'maxProcesses' => 3,
-            'timeout'      => 60,
-            'maxTries'     => 3,
-            'memory'       => 128,
-            'sleep'        => 3,
-        ],
-
-        'sso-outbound-supervisor' => [
-            'connection'   => 'redis',
-            'queue'        => ['sso-outbound'],  // webhooks salientes al SSO
-            'balance'      => 'auto',
-            'minProcesses' => 1,
-            'maxProcesses' => 3,
-            'timeout'      => 30,
-            'maxTries'     => 3,
-            'memory'       => 128,
-            'sleep'        => 3,
+        'local' => [
+            'supervisor-1' => [
+                'connection'   => 'redis',
+                'queue'        => ['default', 'auditoria', 'sso-inbound', 'sso-outbound'],
+                'balance'      => 'auto',
+                'minProcesses' => 1,
+                'maxProcesses' => 3,
+            ],
         ],
     ],
 ];

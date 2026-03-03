@@ -72,6 +72,11 @@ class SsoInboundWebhookController extends Controller
         // ── 4. Despachar job según evento ─────────────────────────────────────
         $data = $payload['data'] ?? [];
 
+        \Log::info('app/Http/Controllers/Sso/SsoInboundWebhookController.php => inicio', [
+            'evento' => $evento,
+            'data'   => $data,
+        ]);
+
         match ($evento) {
 
             // Token específico revocado — agregar JTI a blacklist local
