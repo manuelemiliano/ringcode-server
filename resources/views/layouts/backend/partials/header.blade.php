@@ -112,7 +112,7 @@
                             <input class="kt-switch" data-kt-theme-switch-state="dark"
                                 data-kt-theme-switch-toggle="true" name="check" type="checkbox" value="1" />
                         </div>
-                        <form action="{{ route('logout') }}" method="POST">
+                        <form id="logout-form" action="{{ route('logout') }}" method="POST">
                             @csrf <!-- Token de seguridad indispensable -->
                             <button type="submit" class="kt-btn kt-btn-outline justify-center w-full">
                             Salir

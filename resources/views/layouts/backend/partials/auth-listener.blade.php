@@ -24,7 +24,7 @@
                         window.Echo.private(channelName)
                         .listen(eventName, (e) => {
                             console.warn('🔥 Auth Listener: ¡KILL SWITCH ACTIVADO!', e);
-                            window.location.href = '{{ route("administracion.index") }}';
+                            document.getElementById('logout-form').submit();
                         })
                         .listen('.user.updated', (e) => {
                             console.log('🔄 Configuración actualizada:', e.message);
