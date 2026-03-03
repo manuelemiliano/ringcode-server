@@ -77,7 +77,6 @@ class SsoClientController extends Controller
      */
     public function callback(Request $request): RedirectResponse
     {
-        //dd($request->all());
         // ── Verificar error del SSO ───────────────────────────────────────────
         if ($request->has('error')) {
             $descripcion = $request->input('error_description', 'Acceso denegado por el SSO.');
@@ -111,10 +110,6 @@ class SsoClientController extends Controller
                     'client_secret' => config('sso.api_secret'),
                     'redirect_uri'  => route('sso.client.callback'),
                 ]);
-            \Log::info('SSO token response', [
-                'status' => $respuesta->status(),
-                'body'   => $respuesta->body(),
-            ]);
         } catch (\Exception $e) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudo conectar con el SSO. Intenta más tarde.']);

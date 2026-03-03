@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
+
 /**
  * SsoInboundWebhookController — Recibe webhooks del SSO Central
  * ──────────────────────────────────────────────────────────────
@@ -71,11 +72,6 @@ class SsoInboundWebhookController extends Controller
 
         // ── 4. Despachar job según evento ─────────────────────────────────────
         $data = $payload['data'] ?? [];
-
-        \Log::info('app/Http/Controllers/Sso/SsoInboundWebhookController.php => inicio', [
-            'evento' => $evento,
-            'data'   => $data,
-        ]);
 
         match ($evento) {
 

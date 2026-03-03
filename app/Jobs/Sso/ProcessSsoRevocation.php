@@ -39,7 +39,6 @@ class ProcessSsoRevocation implements ShouldQueue
         /** @var array<string, mixed> */
         public readonly array  $payload,
     ) {
-        \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => constructor');
         $this->onQueue('sso-inbound');
     }
 
@@ -161,12 +160,10 @@ class ProcessSsoRevocation implements ShouldQueue
      */
     private function revocarAcceso(): void
     {
-        \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso');
         $userUuid      = $this->payload['user_uuid'] ?? null;
         $revocarSesion = $this->payload['revoke_session'] ?? true;
 
         if (! $userUuid) {
-            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin user_uuid');
             Log::channel('sso')->error('ProcessSsoRevocation[access]: falta user_uuid en payload');
             return;
         }
@@ -174,7 +171,6 @@ class ProcessSsoRevocation implements ShouldQueue
         $usuario = Usuario::where('uuid', $userUuid)->first();
 
         if ($usuario) {
-            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con usuario');
             // Obtener roles SSO antes de revocar (para el log)
             $rolesSso = DB::table('role_user')
                 ->where('usuario_id', $usuario->id)
@@ -183,7 +179,6 @@ class ProcessSsoRevocation implements ShouldQueue
                 ->toArray();
 
             if (! empty($rolesSso)) {
-                \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con roles');
                 // Eliminar SOLO los roles gestionados por SSO
                 // Los roles locales (sso_managed = false) NO se tocan
                 DB::table('role_user')
@@ -198,13 +193,11 @@ class ProcessSsoRevocation implements ShouldQueue
                     'preservados' => 'roles locales (sso_managed=false) intactos',
                 ]);
             } else {
-                \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin roles');
                 Log::channel('sso')->info('ProcessSsoRevocation[access]: usuario sin roles SSO asignados', [
                     'user_uuid' => $userUuid,
                 ]);
             }
         } else {
-            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso sin usuario');
             Log::channel('sso')->warning('ProcessSsoRevocation[access]: usuario no encontrado por UUID', [
                 'user_uuid' => $userUuid,
             ]);
@@ -212,7 +205,6 @@ class ProcessSsoRevocation implements ShouldQueue
 
         // Revocar sesión si corresponde
         if ($revocarSesion) {
-            \Log::info('app/Jobs/Sso/ProcessSsoRevocation.php => revocar acceso con sesion');
             $this->revocarSesion();
         }
     }
