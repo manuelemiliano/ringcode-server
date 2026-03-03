@@ -68,11 +68,6 @@ class ProcessSsoRoleSync implements ShouldQueue
 
     private function procesarAccesoOtorgado(): void
     {
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => inicio', [
-            'user_uuid' => $this->payload['user_uuid'],
-            'rol'   => $this->payload['rol'],
-        ]);
-
         $userUuid  = $this->payload['user_uuid'] ?? null;
         $rolNombre = $this->payload['rol'] ?? null;
 
@@ -83,7 +78,6 @@ class ProcessSsoRoleSync implements ShouldQueue
             );
             return;
         }
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => existen user_uuid y rol');
 
         // ── 1. Resolver rol LOCAL por NOMBRE ──────────────────────────────────
         // El nombre del rol es el contrato entre SSO y cliente.
@@ -98,8 +92,6 @@ class ProcessSsoRoleSync implements ShouldQueue
             );
             return;
         }
-
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => si hay rol');
 
         // ── 2. Resolver usuario local por UUID ────────────────────────────────
         // El UUID es la clave de reconciliación entre SSO y cliente.
@@ -119,7 +111,6 @@ class ProcessSsoRoleSync implements ShouldQueue
             ]);
             return;
         }
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => si hay usuario');
 
         // ── 3. Gestión quirúrgica del rol en role_user ────────────────────────
         // REGLA: El SSO solo gestiona registros con sso_managed = true.
@@ -153,15 +144,6 @@ class ProcessSsoRoleSync implements ShouldQueue
                 ->where('usuario_id', $usuario->id)
                 ->where('role_id', $rol->id)
                 ->update(['sso_managed' => true, 'updated_at' => now()]);
-                \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => actualizacion', [
-                    'usuario' => DB::table('role_user')
-                        ->where('usuario_id', $usuario->id)
-                        ->where('role_id', $rol->id)
-                        ->first(),
-                    'rol'     => $rolNombre,
-                    'rol_id'  => $rol->id,
-                    'usuario_id' => $usuario->id,
-                ]);
 
             Log::channel('sso')->info('Rol SSO ya existía — sso_managed actualizado', [
                 'usuario' => $usuario->usuario,
@@ -187,7 +169,6 @@ class ProcessSsoRoleSync implements ShouldQueue
             'rol'           => $rolNombre,
             'role_id_local' => $rol->id,
         ]);
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => actualizacion 2');
     }
 
     // ── Provisionamiento ──────────────────────────────────────────────────────
@@ -198,25 +179,16 @@ class ProcessSsoRoleSync implements ShouldQueue
      */
     private function provisionarUsuario(string $userUuid): ?Usuario
     {
-        \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario');
         try {
-            $response = Http::withHeaders([
-                'X-SSO-App-Key'    => config('sso.app_key'),
-                'X-SSO-Api-Secret' => config('sso.api_secret'),
-            ])
-            ->timeout(10)
-            ->get(config('sso.base_url') . '/sso/admin/usuarios/by-uuid/' . $userUuid);
+            // Usar datos del payload — ya vienen completos desde el SSO
+            $datos = $this->payload['datos_usuario'] ?? [];
 
-            if (! $response->successful()) {
-                Log::channel('sso')->warning('No se pudo obtener usuario del SSO por UUID', [
-                    'user_uuid'   => $userUuid,
-                    'http_status' => $response->status(),
+            if (empty($datos)) {
+                Log::channel('sso')->error('ProcessSsoRoleSync: datos_usuario vacío en payload', [
+                    'user_uuid' => $userUuid,
                 ]);
                 return null;
             }
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 2');
-
-            $datos = $response->json();
 
             // Buscar por UUID, correo o usuario antes de crear
             $usuario = Usuario::where('uuid', $userUuid)
@@ -225,27 +197,19 @@ class ProcessSsoRoleSync implements ShouldQueue
                 ->first();
 
             if ($usuario) {
-                // Ya existe — actualizar UUID si no lo tenía
                 if (! $usuario->uuid) {
                     $usuario->update(['uuid' => $userUuid, 'sso_managed' => true]);
                 }
                 return $usuario;
             }
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 3');
 
-            // ── Resolver cat_status ───────────────────────────────────────────
             $estatusActivo = \App\Models\Catalogo::where('catalogo', 'USR_ACTIVO')->value('id');
 
             if (! $estatusActivo) {
-                Log::channel('sso')->error(
-                    'ProcessSsoRoleSync: catálogo USR_ACTIVO no encontrado. ' .
-                    'Verificar que el seeder fue ejecutado.'
-                );
+                Log::channel('sso')->error('ProcessSsoRoleSync: catálogo USR_ACTIVO no encontrado.');
                 return null;
             }
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 4');
 
-            // Crear usuario local con datos del SSO
             return Usuario::create([
                 'uuid'                 => $userUuid,
                 'usuario'              => $datos['usuario'],
@@ -259,15 +223,12 @@ class ProcessSsoRoleSync implements ShouldQueue
                 'email_verified_at'    => now(),
                 'must_change_password' => false,
             ]);
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 5');
 
         } catch (\Throwable $e) {
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 6');
             Log::channel('sso')->error('Error en provisionamiento de usuario por UUID', [
                 'user_uuid' => $userUuid,
                 'error'     => $e->getMessage(),
             ]);
-            \Log::info('app/Jobs/Sso/ProcessSsoRoleSync.php => provisionar usuario 7');
             return null;
         }
     }
