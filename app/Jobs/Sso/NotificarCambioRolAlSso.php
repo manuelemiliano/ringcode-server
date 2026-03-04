@@ -48,12 +48,15 @@ class NotificarCambioRolAlSso implements ShouldQueue
 
     public function handle(): void
     {
+        $newHash = hash('sha256', \App\Models\Role::orderBy('id')->get()->toJson());
+
         $body = [
             'event'   => $this->evento,
             'app_key' => config('sso.app_key'),
+            'new_hash' => $newHash,
             'data'    => $this->payload,
         ];
-
+        
         $firma = $this->firmar($body);
 
         try {
