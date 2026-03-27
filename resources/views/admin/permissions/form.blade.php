@@ -135,7 +135,7 @@
             <p class="text-sm text-secondary-foreground">
                 <ol class="max-w-md space-y-1 text-body list-inside">
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Nombre:</span> Etiqueta descriptiva para identificar la función del permiso.</li>
-                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Slug:</span> Identificador único para validación en código y directivas @@can().</li>
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Slug:</span> Identificador único para validación en código y directivas @@can(). Clave única e inmutable utilizada para controlar el acceso en el código. Use puntos para definir jerarquías vgr: <code style="background-color: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 0.2rem;">modulo.seccion.accion</code>. Solo se permiten letras, números y puntos. No use espacios ni guiones.</li>
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Módulo:</span> Categoría para agrupar permisos por área funcional.</li>
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Auditoría:</span> Active esta casilla si requiere que el uso de este permiso quede registrado en el historial del sistema.</li>
                 </ol>
