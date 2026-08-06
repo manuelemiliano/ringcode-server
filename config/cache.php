@@ -114,4 +114,20 @@ return [
 
     'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the classes that are allowed to be unserialized
+    | when using the application cache. This provides an extra layer of
+    | security against object injection vulnerabilities.
+    |
+    */
+
+    'serializable_classes' => [
+        \App\Models\Catalogo::class,
+        \Illuminate\Database\Eloquent\Collection::class,
+    ],
+
 ];
