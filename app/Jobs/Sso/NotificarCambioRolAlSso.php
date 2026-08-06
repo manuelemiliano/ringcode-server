@@ -48,13 +48,24 @@ class NotificarCambioRolAlSso implements ShouldQueue
 
     public function handle(): void
     {
+        $baseUrlConfig = config('sso.base_url');
+        $baseUrl = is_string($baseUrlConfig) ? rtrim($baseUrlConfig, '/') : '';
+
+        if ($baseUrl === '') {
+            Log::channel('sso')->error('NotificarCambioRolAlSso: sso.base_url no está configurado');
+            return;
+        }
+
+        $appKeyConfig = config('sso.app_key');
+        $appKey = is_string($appKeyConfig) ? $appKeyConfig : '';
+
         $newHash = hash('sha256', \App\Models\Role::orderBy('id')->get()->toJson());
 
         $body = [
-            'event'   => $this->evento,
-            'app_key' => config('sso.app_key'),
+            'event'    => $this->evento,
+            'app_key'  => $appKey,
             'new_hash' => $newHash,
-            'data'    => $this->payload,
+            'data'     => $this->payload,
         ];
         
         $firma = $this->firmar($body);
@@ -64,11 +75,11 @@ class NotificarCambioRolAlSso implements ShouldQueue
                 'Content-Type'    => 'application/json',
                 'X-SSO-Event'     => $this->evento,
                 'X-SSO-Signature' => 'sha256=' . $firma,
-                'X-SSO-App-Key'   => config('sso.app_key'),
+                'X-SSO-App-Key'   => $appKey,
             ])
             ->timeout($this->timeout)
             ->post(
-                config('sso.base_url') . '/sso/webhook/roles-updated',
+                $baseUrl . '/sso/webhook/roles-updated',
                 $body
             );
 
@@ -104,6 +115,9 @@ class NotificarCambioRolAlSso implements ShouldQueue
     /** @param array<string, mixed> $body */
     private function firmar(array $body): string
     {
-        return hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), config('sso.webhook_secret'));
+        $secretConfig = config('sso.webhook_secret');
+        $secret = is_string($secretConfig) ? $secretConfig : '';
+
+        return hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), $secret);
     }
 }

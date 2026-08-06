@@ -68,16 +68,19 @@ class ProcessSsoRoleSync implements ShouldQueue
 
     private function procesarAccesoOtorgado(): void
     {
-        $userUuid  = $this->payload['user_uuid'] ?? null;
-        $rolNombre = $this->payload['rol'] ?? null;
+        $rawUserUuid  = $this->payload['user_uuid'] ?? null;
+        $rawRolNombre = $this->payload['rol'] ?? null;
 
-        if (! $userUuid || ! $rolNombre) {
+        if (! is_string($rawUserUuid) || $rawUserUuid === '' || ! is_string($rawRolNombre) || $rawRolNombre === '') {
             Log::channel('sso')->error(
                 'ProcessSsoRoleSync[granted]: payload incompleto — se requiere user_uuid y rol',
                 $this->payload
             );
             return;
         }
+
+        $userUuid  = $rawUserUuid;
+        $rolNombre = $rawRolNombre;
 
         // ── 1. Resolver rol LOCAL por NOMBRE ──────────────────────────────────
         // El nombre del rol es el contrato entre SSO y cliente.
@@ -181,7 +184,9 @@ class ProcessSsoRoleSync implements ShouldQueue
     {
         try {
             // Usar datos del payload — ya vienen completos desde el SSO
-            $datos = $this->payload['datos_usuario'] ?? [];
+            $rawDatos = $this->payload['datos_usuario'] ?? [];
+            /** @var array<string, mixed> $datos */
+            $datos = is_array($rawDatos) ? $rawDatos : [];
 
             if (empty($datos)) {
                 Log::channel('sso')->error('ProcessSsoRoleSync: datos_usuario vacío en payload', [
@@ -190,10 +195,20 @@ class ProcessSsoRoleSync implements ShouldQueue
                 return null;
             }
 
+            $correo = isset($datos['correo']) && is_string($datos['correo']) ? $datos['correo'] : '';
+            $nombreUsuario = isset($datos['usuario']) && is_string($datos['usuario']) ? $datos['usuario'] : '';
+
+            if ($correo === '' || $nombreUsuario === '') {
+                Log::channel('sso')->error('ProcessSsoRoleSync: correo o usuario ausentes en datos_usuario', [
+                    'user_uuid' => $userUuid,
+                ]);
+                return null;
+            }
+
             // Buscar por UUID, correo o usuario antes de crear
             $usuario = Usuario::where('uuid', $userUuid)
-                ->orWhere('correo', $datos['correo'] ?? '')
-                ->orWhere('usuario', $datos['usuario'] ?? '')
+                ->orWhere('correo', $correo)
+                ->orWhere('usuario', $nombreUsuario)
                 ->first();
 
             if ($usuario) {
@@ -210,13 +225,17 @@ class ProcessSsoRoleSync implements ShouldQueue
                 return null;
             }
 
+            $nombres = isset($datos['nombres']) && is_string($datos['nombres']) ? $datos['nombres'] : 'Usuario';
+            $apellidoPaterno = isset($datos['apellido_paterno']) && is_string($datos['apellido_paterno']) ? $datos['apellido_paterno'] : 'SSO';
+            $apellidoMaterno = isset($datos['apellido_materno']) && is_string($datos['apellido_materno']) ? $datos['apellido_materno'] : null;
+
             return Usuario::create([
                 'uuid'                 => $userUuid,
-                'usuario'              => $datos['usuario'],
-                'nombres'              => $datos['nombres'] ?? 'Usuario',
-                'apellido_paterno'     => $datos['apellido_paterno'] ?? 'SSO',
-                'apellido_materno'     => $datos['apellido_materno'] ?? null,
-                'correo'               => $datos['correo'],
+                'usuario'              => $nombreUsuario,
+                'nombres'              => $nombres,
+                'apellido_paterno'     => $apellidoPaterno,
+                'apellido_materno'     => $apellidoMaterno,
+                'correo'               => $correo,
                 'password'             => Hash::make(Str::random(32)),
                 'cat_status'           => $estatusActivo,
                 'sso_managed'          => true,

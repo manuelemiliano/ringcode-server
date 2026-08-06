@@ -66,9 +66,23 @@ class RegistrarSuspensionEnSso implements ShouldQueue
 
     public function handle(): void
     {
+        $baseUrlConfig = config('sso.base_url');
+        $baseUrl = is_string($baseUrlConfig) ? rtrim($baseUrlConfig, '/') : '';
+
+        if ($baseUrl === '') {
+            Log::channel('sso')->error('RegistrarSuspensionEnSso: sso.base_url no está configurado');
+            return;
+        }
+
+        $appKeyConfig = config('sso.app_key');
+        $appKey = is_string($appKeyConfig) ? $appKeyConfig : '';
+
+        $secretConfig = config('sso.webhook_secret');
+        $secret = is_string($secretConfig) ? $secretConfig : '';
+
         $body = [
             'event'   => 'client.user.suspended_local',  // ← scope explícito
-            'app_key' => config('sso.app_key'),
+            'app_key' => $appKey,
             'data'    => [
                 'user_id' => $this->usuarioId,
                 'usuario' => $this->usuarioNombre,
@@ -77,18 +91,18 @@ class RegistrarSuspensionEnSso implements ShouldQueue
             ],
         ];
 
-        $firma = hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), config('sso.webhook_secret'));
+        $firma = hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), $secret);
 
         try {
             $response = Http::withHeaders([
                 'Content-Type'    => 'application/json',
                 'X-SSO-Event'     => 'client.user.suspended_local',
                 'X-SSO-Signature' => 'sha256=' . $firma,
-                'X-SSO-App-Key'   => config('sso.app_key'),
+                'X-SSO-App-Key'   => $appKey,
             ])
             ->timeout($this->timeout)
             ->post(
-                config('sso.base_url') . '/sso/webhook/usuario-suspendido-local',
+                $baseUrl . '/sso/webhook/usuario-suspendido-local',
                 $body
             );
 

@@ -217,13 +217,19 @@ class AuthController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         if (config('sso.mode') === 'remote') {
-            $token = session('sso_access_token');
+            // Aseguramos que el token sea string o null de forma estricta
+            $rawToken = session('sso_access_token');
+            $token = is_string($rawToken) ? $rawToken : null;
             
-            if ($token) {
+            // Aseguramos que la URL base de config sea tratada como string
+            $ssoBaseUrl = config('sso.base_url');
+            $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+
+            if ($token && $baseUrl !== '') {
                 try {
                     $resp = \Illuminate\Support\Facades\Http::withToken($token)
                         ->timeout(5)
-                        ->post(config('sso.base_url') . '/sso/logout', [
+                        ->post($baseUrl . '/sso/logout', [
                             'type' => 'global',
                         ]); 
 
@@ -248,8 +254,7 @@ class AuthController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            //return redirect(config('sso.base_url') . '/login');
-            return redirect(config('sso.base_url') . '/sso/signout?redirect=' . urlencode(url('/')));
+            return redirect($baseUrl . '/sso/signout?redirect=' . urlencode(url('/')));
         }
 
         Auth::logout();

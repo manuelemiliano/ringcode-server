@@ -65,7 +65,10 @@ class ValidateSsoSession
         try {
             $redisLocal = Redis::connection('sso_local');
 
-            if ($redisLocal->exists(config('sso.redis_keys.blacklist', 'sso:blacklist:') . $jti)) {
+            $prefixConfig = config('sso.redis_keys.blacklist');
+            $prefix = is_string($prefixConfig) ? $prefixConfig : 'sso:blacklist:';
+
+            if ($redisLocal->exists($prefix . $jti)) {
                 return $this->noAutenticado('Token revocado.');
             }
         } catch (\Exception $e) {
@@ -134,7 +137,12 @@ class ValidateSsoSession
                     base64_decode(strtr($partes[1], '-_', '+/')),
                     true
                 );
-                return $payload['jti'] ?? null;
+
+                if (is_array($payload) && isset($payload['jti']) && is_string($payload['jti'])) {
+                    return $payload['jti'];
+                }
+
+                return null;
             } catch (\Exception) {
                 return null;
             }
@@ -147,7 +155,7 @@ class ValidateSsoSession
             ->where('id', $tokenHash)
             ->first();
 
-        return $token?->id;
+        return is_string($token?->id) ? $token->id : null;
     }
 
     /**
@@ -167,14 +175,17 @@ class ValidateSsoSession
         $ssoUrl = config('sso.base_url');
         $appKey = config('sso.app_key');
 
-        if ($ssoUrl && $appKey) {
+        if (is_string($ssoUrl) && $ssoUrl !== '' && is_string($appKey) && $appKey !== '') {
             $state = \Illuminate\Support\Str::random(32);
             session(['sso_state' => $state]);
 
+            $redirectUriConfig = config('sso.redirect_uri');
+            $redirectUri = is_string($redirectUriConfig) ? $redirectUriConfig : url('/sso/callback');
+
             $authorizeUrl = $ssoUrl . '/sso/authorize?' . http_build_query([
-                'client_id'    => $appKey,
-                'redirect_uri' => config('sso.redirect_uri', url('/sso/callback')),
-                'state'        => $state,
+                'client_id'     => $appKey,
+                'redirect_uri'  => $redirectUri,
+                'state'         => $state,
                 'response_type' => 'code',
             ]);
 

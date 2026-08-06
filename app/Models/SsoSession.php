@@ -141,9 +141,12 @@ class SsoSession extends Model
                 : 3600; // fallback 1 hora si no sabemos cuándo expira
 
             if ($ttl > 0) {
+                $prefixConfig = config('sso.redis_keys.blacklist');
+                $prefix = is_string($prefixConfig) ? $prefixConfig : 'sso:blacklist:';
+
                 Redis::connection('sso_local')
                     ->setex(
-                        config('sso.redis_keys.blacklist', 'sso:blacklist:') . $this->jti,
+                        $prefix . $this->jti,
                         (int) $ttl,
                         '1'
                     );

@@ -62,21 +62,26 @@ class ProcessSsoRevocation implements ShouldQueue
      */
     private function revocarToken(): void
     {
-        $jti = $this->payload['jti'] ?? null;
+        $rawJti = $this->payload['jti'] ?? null;
 
-        if (! $jti) {
+        if (! is_string($rawJti) || $rawJti === '') {
             Log::channel('sso')->error('ProcessSsoRevocation[token]: falta jti en payload');
             return;
         }
 
+        $jti = $rawJti;
         $sesion = SsoSession::where('jti', $jti)->first();
 
         if ($sesion) {
-            $razon = $this->payload['reason'] ?? 'webhook_revoked';
+            $rawRazon = $this->payload['reason'] ?? null;
+            $razon = is_string($rawRazon) ? $rawRazon : 'webhook_revoked';
+
             $sesion->cerrar($razon);
 
             // Resolver usuario por UUID o por usuario_id de la sesión
-            $userUuid = $this->payload['user_uuid'] ?? null;
+            $rawUserUuid = $this->payload['user_uuid'] ?? null;
+            $userUuid = is_string($rawUserUuid) ? $rawUserUuid : null;
+
             $usuario  = $userUuid
                 ? Usuario::where('uuid', $userUuid)->first()
                 : ($sesion->usuario_id ? Usuario::find($sesion->usuario_id) : null);
@@ -107,12 +112,14 @@ class ProcessSsoRevocation implements ShouldQueue
      */
     private function revocarSesion(): void
     {
-        $userUuid = $this->payload['user_uuid'] ?? null;
+        $rawUserUuid = $this->payload['user_uuid'] ?? null;
 
-        if (! $userUuid) {
+        if (! is_string($rawUserUuid) || $rawUserUuid === '') {
             Log::channel('sso')->error('ProcessSsoRevocation[session]: falta user_uuid en payload');
             return;
         }
+
+        $userUuid = $rawUserUuid;
 
         // Resolver usuario local por UUID
         $usuario = Usuario::where('uuid', $userUuid)->first();
@@ -129,7 +136,8 @@ class ProcessSsoRevocation implements ShouldQueue
             ->activas()
             ->get();
 
-        $razon = $this->payload['reason'] ?? 'session_killed';
+        $rawRazon = $this->payload['reason'] ?? null;
+        $razon = is_string($rawRazon) ? $rawRazon : 'session_killed';
 
         foreach ($sesiones as $sesion) {
             $sesion->cerrar($razon);
@@ -160,8 +168,9 @@ class ProcessSsoRevocation implements ShouldQueue
      */
     private function revocarAcceso(): void
     {
-        $userUuid      = $this->payload['user_uuid'] ?? null;
-        $revocarSesion = $this->payload['revoke_session'] ?? true;
+        $rawUserUuid   = $this->payload['user_uuid'] ?? null;
+        $userUuid      = is_string($rawUserUuid) ? $rawUserUuid : null;
+        $revocarSesion = (bool) ($this->payload['revoke_session'] ?? true);
 
         if (! $userUuid) {
             Log::channel('sso')->error('ProcessSsoRevocation[access]: falta user_uuid en payload');
@@ -216,18 +225,22 @@ class ProcessSsoRevocation implements ShouldQueue
         try {
             $ttl = 7200;
 
-            if (! empty($this->payload['expires_at'])) {
-                $expiresAt = \Carbon\Carbon::parse($this->payload['expires_at']);
+            $expiresAtRaw = $this->payload['expires_at'] ?? null;
+
+            if (is_string($expiresAtRaw) || is_int($expiresAtRaw)) {
+                $expiresAt = \Carbon\Carbon::parse($expiresAtRaw);
                 $calculado = now()->diffInSeconds($expiresAt, false);
                 if ($calculado > 0) {
-                    // Forzamos la conversión a entero aquí
                     $ttl = (int) $calculado; 
                 }
             }
 
+            $prefixConfig = config('sso.redis_keys.blacklist');
+            $prefix = is_string($prefixConfig) ? $prefixConfig : 'sso:blacklist:';
+
             \Illuminate\Support\Facades\Redis::connection('sso_local')
                 ->setex(
-                    config('sso.redis_keys.blacklist', 'sso:blacklist:') . $jti,
+                    $prefix . $jti,
                     $ttl,
                     '1'
                 );

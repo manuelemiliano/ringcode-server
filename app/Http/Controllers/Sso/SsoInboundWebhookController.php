@@ -57,9 +57,13 @@ class SsoInboundWebhookController extends Controller
         }
 
         // ── 2. Parsear payload ────────────────────────────────────────────────
-        $payload  = $request->json()->all();
-        $evento   = $request->header('X-SSO-Event') ?? ($payload['event'] ?? null);
-        $delivery = $request->header('X-SSO-Delivery', uniqid());
+        $payload = $request->json()->all();
+        $rawEventHeader = $request->header('X-SSO-Event');
+        $eventFromPayload = isset($payload['event']) && is_string($payload['event']) ? $payload['event'] : null;
+        $evento = is_string($rawEventHeader) ? $rawEventHeader : $eventFromPayload;
+
+        $rawDelivery = $request->header('X-SSO-Delivery');
+        $delivery = is_string($rawDelivery) ? $rawDelivery : uniqid();
 
         if (! $evento) {
             return response()->json(['error' => 'Evento no especificado.'], 422);
@@ -77,7 +81,9 @@ class SsoInboundWebhookController extends Controller
         $this->marcarComoProcesado($delivery);
 
         // ── 4. Despachar job según evento ─────────────────────────────────────
-        $data = $payload['data'] ?? [];
+        $rawData = $payload['data'] ?? [];
+        /** @var array<string, mixed> $data */
+        $data = is_array($rawData) ? $rawData : [];
 
         match ($evento) {
 
@@ -114,10 +120,12 @@ class SsoInboundWebhookController extends Controller
             ]),
         };
 
+        $userId = isset($data['user_id']) ? $data['user_id'] : null;
+
         Log::channel('sso')->info('Webhook inbound procesado', [
             'event'    => $evento,
             'delivery' => $delivery,
-            'user_id'  => $data['user_id'] ?? null,
+            'user_id'  => $userId,
         ]);
 
         return response()->json(['status' => 'queued']);
@@ -135,19 +143,23 @@ class SsoInboundWebhookController extends Controller
      */
     private function verificarFirma(Request $request): bool
     {
-        $signatureHeader = $request->header('X-SSO-Signature', '');
+        // El cast a (string) asegura el tipo nativo y elimina la necesidad de is_string()
+        $signature = (string) $request->header('X-SSO-Signature', '');
 
-        if (! str_starts_with($signatureHeader, 'sha256=')) {
+        if (! str_starts_with($signature, 'sha256=')) {
             return false;
         }
 
-        $firmaRecibida  = substr($signatureHeader, 7); // quitar 'sha256='
-        $secret         = config('sso.webhook_secret');
+        $firmaRecibida = substr($signature, 7); // quitar 'sha256='
+        
+        $secret = config('sso.webhook_secret');
 
-        if (! $secret) {
+        if (empty($secret)) {
             Log::channel('sso')->error('Webhook: SSO_WEBHOOK_SECRET no configurado');
             return false;
         }
+
+        /** @var string $secret */
 
         // Calcular firma del body RAW (antes de parsear JSON)
         $firmaEsperada = hash_hmac('sha256', $request->getContent(), $secret);

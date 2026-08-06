@@ -52,11 +52,13 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         try {
-            // 1. Buscar usuario por username O email (el campo 'login' puede ser cualquiera)
-            $usuario = $this->resolverUsuario($request->input('login'));
+            // 1. Obtener y asegurar string del login
+            $loginInput = $request->string('login')->toString();
+            $usuario = $this->resolverUsuario($loginInput);
 
-            // 2. Validar existencia y credenciales
-            if (!$usuario || !Hash::check($request->input('password'), $usuario->password)) {
+            // 2. Validar existencia y credenciales asegurando string para el password
+            $passwordInput = $request->string('password')->toString();
+            if (!$usuario || !Hash::check($passwordInput, $usuario->password)) {
                 return $this->respuestaError(
                     'Credenciales incorrectas. Verifica tu usuario y contraseña.',
                     401
@@ -79,11 +81,12 @@ class AuthController extends Controller
             // 5. Determinar habilidades del token según roles del usuario
             $abilities = $this->resolverAbilities($usuario);
 
+            $deviceName = $request->string('device_name')->toString();
+
             // 6. Emitir nuevo token de Sanctum
             $token = $usuario->createToken(
-                name: $request->input('device_name'),
+                name: $deviceName,
                 abilities: $abilities,
-                // Expiración: puede leerse de config o .env para flexibilidad
                 expiresAt: $this->resolverExpiracion(),
             );
 
@@ -278,9 +281,8 @@ class AuthController extends Controller
     {
         $idActivo = Catalogo::where('catalogo', self::CATALOGO_ACTIVO)->value('id');
 
-        if ($idActivo === null) {
-            // Si el catálogo no existe, fallamos de forma segura (negar acceso)
-            Log::critical('[AuthController] Catálogo ' . self::CATALOGO_ACTIVO . ' no encontrado en BD.');
+        if ($idActivo === null || !is_numeric($idActivo)) {
+            Log::critical('[AuthController] Catálogo ' . self::CATALOGO_ACTIVO . ' no encontrado o inválido en BD.');
             return false;
         }
 
@@ -319,7 +321,7 @@ class AuthController extends Controller
     {
         $minutes = config('sanctum.expiration');
 
-        if ($minutes === null) {
+        if ($minutes === null || !is_numeric($minutes)) {
             return null; // Token permanente (hasta logout)
         }
 

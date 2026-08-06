@@ -37,7 +37,7 @@ use App\Models\Usuario;
  */
 class SsoClientController extends Controller
 {
-    // ── INICIO DEL FLUJO ──────────────────────────────────────────────────────
+    // ── INICIO DEL FLUJO ────────────────────────────────重的──────────────────────
 
     /**
      * GET /auth/sso/login
@@ -50,9 +50,15 @@ class SsoClientController extends Controller
         $state = Str::random(40);
         cache()->put('sso_state_' . $state, $state, now()->addMinutes(5));
 
-        $authorizeUrl = config('sso.base_url') . '/sso/authorize?' . http_build_query([
+        $ssoBaseUrl = config('sso.base_url');
+        $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+
+        $appKey = config('sso.app_key');
+        $clientId = is_string($appKey) ? $appKey : '';
+
+        $authorizeUrl = $baseUrl . '/sso/authorize?' . http_build_query([
             'response_type' => 'code',
-            'client_id'     => config('sso.app_key'),
+            'client_id'     => $clientId,
             'redirect_uri'  => route('sso.client.callback'),
             'state'         => $state,
         ]);
@@ -84,30 +90,44 @@ class SsoClientController extends Controller
         }
 
         // ── Verificar state CSRF ──────────────────────────────────────────────
-        $stateRecibido  = $request->input('state', '');
-        $stateAlmacenado = cache()->pull('sso_state_' . $stateRecibido, '');
+        $rawState = $request->input('state', '');
+        $stateRecibido = is_string($rawState) ? $rawState : '';
+        
+        $stateKey = 'sso_state_' . $stateRecibido;
+        $rawStoredState = cache()->pull($stateKey, '');
+        $stateAlmacenado = is_string($rawStoredState) ? $rawStoredState : '';
 
         if (! hash_equals($stateAlmacenado, $stateRecibido)) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'Error de seguridad: state inválido. Intenta de nuevo.']);
         }
 
-        $code = $request->input('code');
+        $rawCode = $request->input('code');
+        $code = is_string($rawCode) ? $rawCode : '';
 
-        if (! $code) {
+        if ($code === '') {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se recibió el código de autorización.']);
         }
 
         // ── Canjear el code por un token ──────────────────────────────────────
+        $ssoBaseUrl = config('sso.base_url');
+        $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+
+        $appKey = config('sso.app_key');
+        $clientId = is_string($appKey) ? $appKey : '';
+
+        $apiSecret = config('sso.api_secret');
+        $clientSecret = is_string($apiSecret) ? $apiSecret : '';
+
         try {
             $respuesta = Http::asForm()
                 ->timeout(10)
-                ->post(config('sso.base_url') . '/sso/token', [
+                ->post($baseUrl . '/sso/token', [
                     'grant_type'    => 'authorization_code',
                     'code'          => $code,
-                    'client_id'     => config('sso.app_key'),
-                    'client_secret' => config('sso.api_secret'),
+                    'client_id'     => $clientId,
+                    'client_secret' => $clientSecret,
                     'redirect_uri'  => route('sso.client.callback'),
                 ]);
         } catch (\Exception $e) {
@@ -117,16 +137,18 @@ class SsoClientController extends Controller
 
         if (! $respuesta->successful()) {
             $error = $respuesta->json('error_description', 'Error al obtener el token.');
-            return redirect()->route('sso.client.error')->withErrors(['sso' => $error]);
+            return redirect()->route('sso.client.error')->withErrors(['sso' => is_string($error) ? $error : 'Error al obtener el token.']);
         }
 
         $tokenData = $respuesta->json();
+        $tokenArray = is_array($tokenData) ? $tokenData : [];
+        $accessToken = isset($tokenArray['access_token']) && is_string($tokenArray['access_token']) ? $tokenArray['access_token'] : '';
 
         // ── Obtener datos del usuario via /sso/userinfo ───────────────────────
         try {
-            $userInfoResp = Http::withToken($tokenData['access_token'])
+            $userInfoResp = Http::withToken($accessToken)
                 ->timeout(10)
-                ->get(config('sso.base_url') . '/sso/userinfo');
+                ->get($baseUrl . '/sso/userinfo');
         } catch (\Exception $e) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudieron obtener los datos del usuario.']);
@@ -137,97 +159,101 @@ class SsoClientController extends Controller
                 ->withErrors(['sso' => 'Error al obtener perfil del usuario.']);
         }
 
-        $userInfo = $userInfoResp->json();
+        $userInfoData = $userInfoResp->json();
+        $userInfo = is_array($userInfoData) ? $userInfoData : [];
+
+        $roleNameVal = isset($userInfo['role_name']) && is_string($userInfo['role_name']) ? $userInfo['role_name'] : '';
+        $subVal = isset($userInfo['sub']) && is_string($userInfo['sub']) ? $userInfo['sub'] : '';
+        $usuarioVal = isset($userInfo['usuario']) && is_string($userInfo['usuario']) ? $userInfo['usuario'] : '';
+        $nombreVal = isset($userInfo['nombre']) && is_string($userInfo['nombre']) ? $userInfo['nombre'] : '';
+        $correoVal = isset($userInfo['correo']) && is_string($userInfo['correo']) ? $userInfo['correo'] : '';
+        $appIdVal = isset($userInfo['app_id']) ? $userInfo['app_id'] : null;
 
         // ── Almacenar token y datos en sesión del aplicativo ──────────────────
-        // El aplicativo cliente NO usa Passport localmente.
-        // Guarda el Bearer token en sesión y lo envía en cada request al SSO/API.
-        // Extraer JTI del JWT para indexar la sesión
-        $jti = $this->extraerJtiDeToken($tokenData['access_token']);
+        $jti = $this->extraerJtiDeToken($accessToken);
 
-        $rolLocal   = Role::where('name', $userInfo['role_name'])->first();
+        $rolLocal   = Role::where('name', $roleNameVal)->first();
         $roleIdLocal = $rolLocal?->id;  // null si el rol no existe localmente todavía
 
+        $expiresIn = isset($tokenArray['expires_in']) && (is_int($tokenArray['expires_in']) || is_float($tokenArray['expires_in'])) ? $tokenArray['expires_in'] : 3600;
 
         // Registrar sesión en BD local (sso_sessions)
         $ssoSession = SsoSession::create([
             'jti'              => $jti ?? \Illuminate\Support\Str::uuid(),
-            'access_token'     => $tokenData['access_token'],   // cast encrypted → cifrado en BD
-            'usuario_id'       => null,      // se reconcilia abajo o via ProcessSsoRoleSync
-            'usuario_sub'      => $userInfo['sub'],
-            'role_name'        => $userInfo['role_name'],
-            'role_id'          => $roleIdLocal,  // ← roles.id LOCAL (null si no existe aún)
+            'access_token'     => $accessToken,
+            'usuario_id'       => null,
+            'usuario_sub'      => $subVal,
+            'role_name'        => $roleNameVal,
+            'role_id'          => $roleIdLocal,
             'activa'           => true,
-            'token_expires_at' => now()->addSeconds($tokenData['expires_in']),
+            'token_expires_at' => now()->addSeconds($expiresIn),
             'ip_address'       => request()->ip(),
             'user_agent'       => request()->userAgent(),
         ]);
 
-        // Guardar también en session() de Laravel para acceso rápido en requests
-        // (evita query a BD en cada request — se usa como caché de primer nivel)
+        // Guardar también en session() de Laravel
         session([
-            'sso_access_token'  => $tokenData['access_token'],
-            'sso_token_expires' => now()->addSeconds($tokenData['expires_in'])->toIso8601String(),
+            'sso_access_token'  => $accessToken,
+            'sso_token_expires' => now()->addSeconds($expiresIn)->toIso8601String(),
             'sso_session_id'    => $ssoSession->id,
             'sso_user'          => [
-                'sub'        => $userInfo['sub'],
-                'usuario'    => $userInfo['usuario'],
-                'nombre'     => $userInfo['nombre'],
-                'correo'     => $userInfo['correo'],
-                'role_id'    => $roleIdLocal,           // ← ID LOCAL, no del SSO
-                'role_name'  => $userInfo['role_name'],
-                'app_id'     => $userInfo['app_id'],
+                'sub'        => $subVal,
+                'usuario'    => $usuarioVal,
+                'nombre'     => $nombreVal,
+                'correo'     => $correoVal,
+                'role_id'    => $roleIdLocal,
+                'role_name'  => $roleNameVal,
+                'app_id'     => $appIdVal,
             ],
         ]);
 
         // ── Provisionar o sincronizar usuario local ───────────────────────────
-        $usuarioLocal = Usuario::where('uuid', $userInfo['sub'])
-            ->orWhere('correo', $userInfo['correo'])
-            ->orWhere('usuario', $userInfo['usuario'])
+        $usuarioLocal = Usuario::where('uuid', $subVal)
+            ->orWhere('correo', $correoVal)
+            ->orWhere('usuario', $usuarioVal)
             ->first();
 
         if (! $usuarioLocal) {
-            // Primera vez — crear el usuario local con datos del SSO
-            $nombreParts = explode(' ', $userInfo['nombre'], 2);
+            $nombreParts = explode(' ', $nombreVal, 2);
             $usuarioLocal = Usuario::create([
-                'uuid'             => $userInfo['sub'],
-                'usuario'          => $userInfo['usuario'],
-                'nombres'          => $nombreParts[0], // Quitamos el ?? innecesario
+                'uuid'             => $subVal,
+                'usuario'          => $usuarioVal,
+                'nombres'          => $nombreParts[0], // Sin operador ?? innecesario
                 'apellido_paterno' => $nombreParts[1] ?? '',
-                'correo'           => $userInfo['correo'],
+                'correo'           => $correoVal,
                 'password'         => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
                 'sso_managed'      => true,
                 'email_verified_at' => now(),
             ]);
         } else {
-            // Ya existe — actualizar uuid si no lo tenía y sincronizar datos
             $usuarioLocal->update([
-                'uuid'        => $userInfo['sub'],
+                'uuid'        => $subVal,
                 'sso_managed' => true,
             ]);
         }
 
         // ── Sincronizar roles en role_user ────────────────────────────────────
-        $rolesDelSso = $userInfo['roles'] ?? [];
+        $rawRolesSso = isset($userInfo['roles']) && is_array($userInfo['roles']) ? $userInfo['roles'] : [];
+        $rolesDelSso = $rawRolesSso;
 
         if (! empty($rolesDelSso)) {
-            // Eliminar solo los roles SSO anteriores
             \DB::table('role_user')
                 ->where('usuario_id', $usuarioLocal->id)
                 ->where('sso_managed', true)
                 ->delete();
 
-            // Insertar todos los roles activos del SSO
             foreach ($rolesDelSso as $rolSso) {
-                $rolLocal = \App\Models\Role::where('name', $rolSso['role_name'])->first();
-                if ($rolLocal) {
-                    \DB::table('role_user')->insertOrIgnore([
-                        'usuario_id'  => $usuarioLocal->id,
-                        'role_id'     => $rolLocal->id,
-                        'sso_managed' => true,
-                        'created_at'  => now(),
-                        'updated_at'  => now(),
-                    ]);
+                if (is_array($rolSso) && isset($rolSso['role_name']) && is_string($rolSso['role_name'])) {
+                    $rolLocal = \App\Models\Role::where('name', $rolSso['role_name'])->first();
+                    if ($rolLocal) {
+                        \DB::table('role_user')->insertOrIgnore([
+                            'usuario_id'  => $usuarioLocal->id,
+                            'role_id'     => $rolLocal->id,
+                            'sso_managed' => true,
+                            'created_at'  => now(),
+                            'updated_at'  => now(),
+                        ]);
+                    }
                 }
             }
         }
@@ -236,11 +262,19 @@ class SsoClientController extends Controller
         $ssoSession->update(['usuario_id' => $usuarioLocal->id]);
 
         // ── Actualizar session() con todos los roles ──────────────────────────
-        session(['sso_user' => array_merge(session('sso_user', []), [
+        $rawExistingSsoUser = session('sso_user', []);
+        $existingSsoUser = is_array($rawExistingSsoUser) ? $rawExistingSsoUser : [];
+        
+        $firstRole = isset($rolesDelSso[0]) && is_array($rolesDelSso[0]) ? $rolesDelSso[0] : [];
+        $firstRoleId = isset($firstRole['role_id']) ? $firstRole['role_id'] : null;
+        $firstRoleName = isset($firstRole['role_name']) && is_string($firstRole['role_name']) ? $firstRole['role_name'] : null;
+
+        session(['sso_user' => array_merge($existingSsoUser, [
             'roles'    => $rolesDelSso,
-            'role_id'  => $rolesDelSso[0]['role_id'] ?? null,
-            'role_name'=> $rolesDelSso[0]['role_name'] ?? null,
+            'role_id'  => $firstRoleId,
+            'role_name'=> $firstRoleName,
         ])]);
+
         // ── Autenticar en Laravel ─────────────────────────────────────────────
         Auth::login($usuarioLocal);
 
@@ -256,15 +290,17 @@ class SsoClientController extends Controller
             return null;
         }
         try {
-            $payload = json_decode(
+            $payloadDecoded = json_decode(
                 base64_decode(strtr($partes[1], '-_', '+/')),
                 true
             );
-            return $payload['jti'] ?? null;
+            $payload = is_array($payloadDecoded) ? $payloadDecoded : [];
+            return isset($payload['jti']) && is_string($payload['jti']) ? $payload['jti'] : null;
         } catch (\Throwable) {
             return null;
         }
     }
+
     // ── LOGOUT ────────────────────────────────────────────────────────────────
 
     /**
@@ -276,14 +312,17 @@ class SsoClientController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         $tipo  = $request->input('type', 'local');
-        $token = session('sso_access_token');
+        $rawToken = session('sso_access_token');
+        $token = is_string($rawToken) ? $rawToken : null;
 
-        if ($token) {
-            // Notificar al SSO del cierre de sesión
+        $ssoBaseUrl = config('sso.base_url');
+        $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+
+        if ($token && $baseUrl !== '') {
             try {
                 Http::withToken($token)
                     ->timeout(5)
-                    ->post(config('sso.base_url') . '/sso/logout', ['type' => $tipo]);
+                    ->post($baseUrl . '/sso/logout', ['type' => $tipo]);
             } catch (\Exception) {
                 // Si el SSO no responde, cerramos sesión local de todas formas
             }
@@ -303,19 +342,6 @@ class SsoClientController extends Controller
      * GET /sso/roles
      *
      * Expone el catálogo completo de roles del aplicativo al SSO.
-     * El SSO llama este endpoint al sincronizar (RefreshAppRoles job).
-     *
-     * Autenticación: API key del SSO en header X-SSO-Key
-     * (el SSO usa su propia app_key para identificarse)
-     *
-     * Respuesta esperada:
-     *   {
-     *     "hash": "sha256...",
-     *     "roles": [
-     *       { "id": 1, "name": "Administrador", "slug": "admin", "permissions": [...] },
-     *       { "id": 2, "name": "Consulta", "slug": "consulta", "permissions": [...] }
-     *     ]
-     *   }
      */
     public function roles(Request $request): JsonResponse
     {
@@ -323,7 +349,6 @@ class SsoClientController extends Controller
             return response()->json(['error' => 'no_autorizado'], 401);
         }
 
-        // Obtener roles del sistema local (usando el modelo Role del esqueleto)
         $roles = \App\Models\Role::with('permissions:id,slug,name')
             ->get()
             ->map(fn (\App\Models\Role $r) => [
@@ -345,10 +370,6 @@ class SsoClientController extends Controller
      * GET /sso/roles/hash
      *
      * Expone solo el hash del catálogo actual.
-     * El SSO lo llama periódicamente para verificar si cambió algo
-     * sin transferir el catálogo completo (CheckAppIntegrity job).
-     *
-     * Respuesta: { "hash": "sha256..." }
      */
     public function rolesHash(Request $request): JsonResponse
     {
@@ -373,19 +394,13 @@ class SsoClientController extends Controller
 
     /**
      * Valida que la request viene del SSO Central.
-     * El SSO envía su app_key en el header X-SSO-Key.
-     * El aplicativo verifica contra SSO_APP_KEY del .env
-     * (que es el app_key del SSO como aplicativo — es bidireccional).
-     *
-     * Por simplicidad en desarrollo, cualquier X-SSO-Key configurada en el
-     * .env del cliente se acepta. En producción se debe implementar con HMAC.
      */
     private function validarSsoKey(Request $request): bool
     {
-        $keyRecibida  = $request->header('X-SSO-Key', '');
-        $keyEsperada  = config('sso.api_secret', '');
+        $keyRecibida = $request->header('X-SSO-Key');
+        $keyEsperada = config('sso.api_secret');
 
-        if (! $keyEsperada || ! $keyRecibida) {
+        if (!is_string($keyRecibida) || !is_string($keyEsperada) || $keyEsperada === '' || $keyRecibida === '') {
             return false;
         }
 
