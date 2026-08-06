@@ -199,7 +199,9 @@ class RoleController extends Controller
         // CORRECCIÓN NIVEL 9: Array access seguro
         // $sortField ya es string validado arriba, así que PHPStan lo acepta como clave válida.
         $dbField = $sortMap[$sortField] ?? 'created_at';
-        $query->orderBy($dbField, $sortOrder);
+        
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($dbField, $direction);
 
         // CORRECCIÓN NIVEL 9: Paginación int segura
         $valSize = $request->input('size') ?? $request->input('pageSize', 10);

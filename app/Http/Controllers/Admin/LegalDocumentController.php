@@ -192,7 +192,8 @@ class LegalDocumentController extends Controller
             $sortOrder = 'desc';
         }
 
-        $query->orderBy($sortField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($sortField, $direction);
 
         // 3. Paginación (FIX NIVEL 9)
         // Validamos is_numeric antes de castear a int

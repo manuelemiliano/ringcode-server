@@ -192,7 +192,7 @@ class SsoClientController extends Controller
             $usuarioLocal = Usuario::create([
                 'uuid'             => $userInfo['sub'],
                 'usuario'          => $userInfo['usuario'],
-                'nombres'          => $nombreParts[0] ?? $userInfo['nombre'],
+                'nombres'          => $nombreParts[0], // Quitamos el ?? innecesario
                 'apellido_paterno' => $nombreParts[1] ?? '',
                 'correo'           => $userInfo['correo'],
                 'password'         => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),

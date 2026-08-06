@@ -72,7 +72,8 @@ class LogAccessController extends Controller
 
         // PHPStan ahora sabe que $sortField es string, por lo que es una key válida (aunque no exista).
         $dbField = $sortMap[$sortField] ?? 'created_at';
-        $query->orderBy($dbField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($dbField, $direction);
 
         // 3. Paginación (FIX NIVEL 9)
         // Validamos is_numeric antes de castear a int.

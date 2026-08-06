@@ -104,6 +104,6 @@ class NotificarCambioRolAlSso implements ShouldQueue
     /** @param array<string, mixed> $body */
     private function firmar(array $body): string
     {
-        return hash_hmac('sha256', json_encode($body), config('sso.webhook_secret'));
+        return hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), config('sso.webhook_secret'));
     }
 }

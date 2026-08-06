@@ -57,7 +57,8 @@ class SystemErrorController extends Controller
         $sortOrder = is_string($rawOrder) ? $rawOrder : 'desc';
 
         // Validamos que sortField y sortOrder sean strings seguros antes de orderBy
-        $query->orderBy($sortField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($sortField, $direction);
 
         // ---------------------------------------------------------
         // 4. PAGINACIÓN (FIX NIVEL 9)

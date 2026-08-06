@@ -220,7 +220,8 @@ class ProcessSsoRevocation implements ShouldQueue
                 $expiresAt = \Carbon\Carbon::parse($this->payload['expires_at']);
                 $calculado = now()->diffInSeconds($expiresAt, false);
                 if ($calculado > 0) {
-                    $ttl = $calculado;
+                    // Forzamos la conversión a entero aquí
+                    $ttl = (int) $calculado; 
                 }
             }
 

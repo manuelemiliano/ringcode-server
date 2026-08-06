@@ -139,15 +139,18 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         try {
-            /** @var \Laravel\Sanctum\PersonalAccessToken $token */
-            $currentToken = $request->user()->currentAccessToken();
+            /** @var Usuario $user */
+            $user = $request->user();
+
+            /** @var \Laravel\Sanctum\PersonalAccessToken $currentToken */
+            $currentToken = $user->currentAccessToken();
             $tokenName    = $currentToken->name;
 
             // Revocar solo el token actual (no cierra otras sesiones/dispositivos)
             $currentToken->delete();
 
             Log::info('[AuthController@logout] Token revocado', [
-                'usuario_id' => $request->user()->id,
+                'usuario_id' => $user->id,
                 'token_name' => $tokenName,
             ]);
 
@@ -218,8 +221,11 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
+        /** @var Usuario $user */
+        $user = $request->user();
+
         /** @var Usuario $usuario */
-        $usuario = $request->user()->loadMissing(['roles.permissions', 'estatus', 'configuraciones.estatus']);
+        $usuario = $user->loadMissing(['roles.permissions', 'estatus', 'configuraciones.estatus']);
 
         return response()->json([
             'success' => true,
@@ -228,7 +234,7 @@ class AuthController extends Controller
             'data'    => [
                 'id'              => $usuario->id,
                 'uuid'            => $usuario->uuid,
-                'usuario'         => $usuario->usuario,
+                'nombre_usuario'  => $usuario->usuario,
                 'nombre_completo' => trim(
                     "{$usuario->nombres} {$usuario->apellido_paterno} " .
                     ($usuario->apellido_materno ?? '')
@@ -245,7 +251,7 @@ class AuthController extends Controller
                     'name'        => $role->name,
                     'permissions' => $role->permissions->pluck('slug'),
                 ]),
-                'token_abilities' => $request->user()->currentAccessToken()->abilities,
+                'token_abilities' => $user->currentAccessToken()->abilities,
                 'usuario'         => UsuarioResource::make($usuario)->resolve(),
             ],
         ], 200);
@@ -299,7 +305,8 @@ class AuthController extends Controller
             $abilities[] = 'role:' . strtolower(str_replace(' ', '_', $role->name));
         }
 
-        return array_unique($abilities);
+        // array_values reindexa el arreglo, asegurando que sea un list<string> válido
+        return array_values(array_unique($abilities));
     }
 
     /**

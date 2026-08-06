@@ -77,7 +77,7 @@ class RegistrarSuspensionEnSso implements ShouldQueue
             ],
         ];
 
-        $firma = hash_hmac('sha256', json_encode($body), config('sso.webhook_secret'));
+        $firma = hash_hmac('sha256', json_encode($body, JSON_THROW_ON_ERROR), config('sso.webhook_secret'));
 
         try {
             $response = Http::withHeaders([

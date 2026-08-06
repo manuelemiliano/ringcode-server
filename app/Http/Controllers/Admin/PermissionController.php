@@ -59,7 +59,8 @@ class PermissionController extends Controller
             $sortField = 'created_at';
         }
 
-        $query->orderBy($sortField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($sortField, $direction);
 
         // 3. Paginación (FIX NIVEL 9)
         // Validamos is_numeric antes de castear a int

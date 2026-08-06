@@ -74,7 +74,8 @@ class UserController extends Controller
             default => 'created_at'
         };
 
-        $query->orderBy($dbField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($dbField, $direction);
 
         // CORRECCIÓN NIVEL 9: Paginación segura
         $valSize = $request->input('size') ?? $request->input('pageSize', 10);

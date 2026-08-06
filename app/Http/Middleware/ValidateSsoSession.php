@@ -143,7 +143,9 @@ class ValidateSsoSession
         // Formato opaco de Passport: buscar por hash del token en oauth_access_tokens
         // Esto es más lento pero necesario si Passport emite tokens opacos
         $tokenHash = hash('sha256', $bearerToken);
-        $token     = \Laravel\Passport\Token::where('id', $tokenHash)->first();
+        $token     = \Illuminate\Support\Facades\DB::table('oauth_access_tokens')
+            ->where('id', $tokenHash)
+            ->first();
 
         return $token?->id;
     }

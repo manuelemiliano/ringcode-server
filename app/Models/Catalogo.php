@@ -13,6 +13,7 @@ use Illuminate\Support\Collection;
 /**
  * @property int $id
  * @property int|null $catalogo_id
+ * @property string $nombre
  * @property string $catalogo
  * @property string $etiqueta
  * @property string $activo

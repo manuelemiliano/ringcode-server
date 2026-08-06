@@ -8,7 +8,7 @@ parameters:
     # Nivel de rigurosidad (0 es laxo, 9 es estricto). 
     # Nivel 5 es ideal para proyectos existentes.
     level: 9
-
+    
     # Ignorar errores comunes de Eloquent si es necesario
     ignoreErrors:
         #- '#Call to an undefined method App\\Models\\User::.*#'

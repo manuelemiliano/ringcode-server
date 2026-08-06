@@ -69,7 +69,8 @@ class CatalogoController extends Controller
         if ($sortField === 'null') {
             $sortField = 'orden';
         }
-        $query->orderBy($sortField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($sortField, $direction);
 
         // 3. Paginación (FIX NIVEL 9)
         // Validamos numeric antes de castear a int.

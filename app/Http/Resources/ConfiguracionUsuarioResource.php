@@ -7,6 +7,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Crypt;
 use App\Models\ConfiguracionSistema;
 
+/**
+ * @mixin \App\Models\ConfiguracionUsuario
+*/
+
 class ConfiguracionUsuarioResource extends JsonResource
 {
     /**
@@ -32,8 +36,8 @@ class ConfiguracionUsuarioResource extends JsonResource
             'clave' => $this->clave,
             'valor' => $valor,
             'estatus' => [
-                'id' => $this->whenLoaded('estatus', fn() => $this->estatus?->id),
-                'nombre' => $this->whenLoaded('estatus', fn() => $this->estatus?->nombre),
+                'id' => $this->whenLoaded('estatus', fn() => $this->estatus->id),
+                'nombre' => $this->whenLoaded('estatus', fn() => $this->estatus->nombre),
             ],
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),

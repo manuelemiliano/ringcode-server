@@ -76,7 +76,8 @@ class AuditController extends Controller
             $sortField = 'created_at';
         }
 
-        $query->orderBy($sortField, $sortOrder);
+        $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy($sortField, $direction);
 
         // --- PAGINACIÓN (FIX NIVEL 9) ---
         // Validamos numeric antes de castear a int
