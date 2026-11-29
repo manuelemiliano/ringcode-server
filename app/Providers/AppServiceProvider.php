@@ -26,6 +26,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // 0. Forzar esquema HTTPS cuando APP_URL usa https:// (p. ej. detrás de Cloudflare en HTTP)
+        $appUrl = config('app.url');
+        if (is_string($appUrl) && str_starts_with($appUrl, 'https://')) {
+            URL::forceScheme('https');
+        }
+
         // 1. UI Composer (Menú lateral)
         try {
             View::composer('*', function ($view) {
