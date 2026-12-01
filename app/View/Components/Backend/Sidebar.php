@@ -38,6 +38,13 @@ class Sidebar extends Component
                 'type' => 'heading',
                 'title' => 'Framework',
             ],
+
+            // DASHBOARD
+            [
+                'title' => 'Dashboard',
+                'icon' => 'ki-element-11',
+                'route' => 'administracion.index',
+            ],
             
             // SECCIÓN: PERSONAL
             [

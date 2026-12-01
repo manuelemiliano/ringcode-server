@@ -12,7 +12,7 @@
       <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
         
        <div class="flex flex-col justify-center gap-2">
-        <h1 class="text-2xl font-semibold leading-none text-mono mb1.5">
+        <h1 class="text-2xl font-semibold leading-none text-mono mb-1.5">
          Configuración del sistema
         </h1>
         <div class="flex items-center gap-2 text-sm font-medium">
@@ -21,7 +21,7 @@
          </span>
          <span class="size-0.75 bg-mono/50 rounded-full">
          </span>
-         <span class="text-primary font-semibold kt-link-underlined kt-link-dashed blue">
+         <span class="text-primary font-semibold kt-link-underlined kt-link-dashed">
           Sea cuidadoso
          </span>
         </div>
@@ -104,9 +104,9 @@
             <div class="p-5 lg:p-7.5 lg:pt-7">
                 <div class="flex flex-col gap-4">
                 <div class="flex flex-col gap-3">
-                <a class="text-base font-medium leading-none text-mono hover:text-primary" href="html/demo1/account/members/team-info.html">
+                <label for="{{ $config->clave }}" class="text-base font-medium leading-none text-mono hover:text-primary cursor-pointer">
                 {{ ucfirst(str_replace('_', ' ', $config->clave)) }}
-                </a>
+                </label>
                 <span class="text-sm text-secondary-foreground leading-5">
                 {{ $config->descripcion }}
                 </span>
@@ -134,7 +134,7 @@
       <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
         
        <div class="flex flex-col justify-center gap-2">
-        <h1 class="text-2xl font-semibold leading-none text-mono mb1.5">
+        <h1 class="text-2xl font-semibold leading-none text-mono mb-1.5">
          Limpiar cache
         </h1>
         <div class="flex items-center gap-2 text-sm font-medium">

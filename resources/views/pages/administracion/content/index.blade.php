@@ -33,6 +33,26 @@
         .dark .entry-callout-bg {
             background-image: url('{{ asset('assets/media/images/2600x1600/2-dark.png') }}');
         }
+        .admin-config-scroll {
+            max-height: 380px;
+            overflow-y: auto;
+        }
+        .admin-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .admin-break-word {
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+        .admin-audit-chart {
+            min-height: 260px;
+        }
+        .admin-config-val {
+            max-width: 160px;
+        }
+        .admin-audit-url {
+            max-width: 260px;
+        }
     </style>
 @endpush
 
@@ -92,7 +112,7 @@
                                 <i class="ki-filled ki-users text-xl"></i>
                             </span>
                             @can('users.view')
-                                <a href="{{ route('admin.users.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Usuarios">
+                                <a href="{{ route('admin.users.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Usuarios">
                                     <i class="ki-filled ki-arrow-up-right text-sm"></i>
                                 </a>
                             @endcan
@@ -110,11 +130,11 @@
                     <!-- KPI 2: Roles -->
                     <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
                         <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-success/10 text-success">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-600">
                                 <i class="ki-filled ki-shield-tick text-xl"></i>
                             </span>
                             @can('roles.view')
-                                <a href="{{ route('admin.roles.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Roles">
+                                <a href="{{ route('admin.roles.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Roles">
                                     <i class="ki-filled ki-arrow-up-right text-sm"></i>
                                 </a>
                             @endcan
@@ -132,11 +152,11 @@
                     <!-- KPI 3: Permisos -->
                     <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
                         <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-warning/10 text-warning">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-yellow-50 dark:bg-yellow-950/30 text-yellow-600">
                                 <i class="ki-filled ki-key-square text-xl"></i>
                             </span>
                             @can('permissions.view')
-                                <a href="{{ route('admin.permissions.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Permisos">
+                                <a href="{{ route('admin.permissions.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Permisos">
                                     <i class="ki-filled ki-arrow-up-right text-sm"></i>
                                 </a>
                             @endcan
@@ -154,11 +174,11 @@
                     <!-- KPI 4: Documentos en MongoDB (Auditoría) -->
                     <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
                         <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-info/10 text-info">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-violet-50 dark:bg-violet-950/30 text-violet-600">
                                 <i class="ki-filled ki-data text-xl"></i>
                             </span>
                             @can('audit.search')
-                                <a href="{{ route('admin.auditoria.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Auditoría">
+                                <a href="{{ route('admin.auditoria.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Auditoría">
                                     <i class="ki-filled ki-arrow-up-right text-sm"></i>
                                 </a>
                             @endcan
@@ -186,7 +206,7 @@
                                         <i class="ki-filled ki-entrance-left text-xl"></i>
                                     </span>
                                     <div class="flex flex-col">
-                                        <span class="text-xs uppercase font-semibold tracking-wider text-secondary-foreground">
+                                        <span class="text-xs uppercase font-semibold text-secondary-foreground">
                                             Control de Acceso y Sesiones
                                         </span>
                                         <h2 class="text-xl font-semibold text-mono">
@@ -202,7 +222,7 @@
 
                             <div class="grid sm:grid-cols-2 gap-4">
                                 <!-- Último logueo global -->
-                                <div class="rounded-lg bg-accent/50 p-4 border border-border/60 flex flex-col gap-1.5">
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5">
                                     <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
                                         <i class="ki-filled ki-calendar-tick text-primary"></i>
                                         Último acceso del sistema
@@ -224,9 +244,9 @@
                                 </div>
 
                                 <!-- Último logueo del usuario actual -->
-                                <div class="rounded-lg bg-accent/50 p-4 border border-border/60 flex flex-col gap-1.5">
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5">
                                     <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
-                                        <i class="ki-filled ki-profile-circle text-success"></i>
+                                        <i class="ki-filled ki-profile-circle text-green-600"></i>
                                         Tu última sesión ({{ auth()->user()->usuario ?? 'Actual' }})
                                     </span>
                                     @if(!empty($lastLogin['currentUser']))
@@ -310,7 +330,7 @@
                         <div class="flex items-center gap-1 mb-1">
                             <div class="bg-green-500 h-2 rounded-xs" style="width: {{ max(5, $usersActivePct) }}%" title="Usuarios activos: {{ $usersActivePct }}%"></div>
                             <div class="bg-violet-500 h-2 rounded-xs" style="width: {{ max(5, $extPct) }}%" title="Extensiones PHP: {{ $extPct }}%"></div>
-                            <div class="bg-amber-500 h-2 rounded-xs" style="width: {{ max(5, $users2faPct) }}%" title="Cobertura 2FA: {{ $users2faPct }}%"></div>
+                            <div class="bg-yellow-500 h-2 rounded-xs" style="width: {{ max(5, $users2faPct) }}%" title="Cobertura 2FA: {{ $users2faPct }}%"></div>
                         </div>
 
                         <div class="flex items-center flex-wrap gap-3 text-xs text-secondary-foreground">
@@ -323,7 +343,7 @@
                                 <span>PHP Ext. ({{ $extOk }}/{{ $extTotal }})</span>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <span class="rounded-full size-2 bg-amber-500"></span>
+                                <span class="rounded-full size-2 bg-yellow-500"></span>
                                 <span>2FA ({{ $users2faPct }}%)</span>
                             </div>
                         </div>
@@ -415,7 +435,7 @@
                         </div>
                     </div>
                     <div class="kt-card-content flex flex-col justify-between grow px-4 py-3">
-                        <div id="audit_activity_chart" class="w-full min-h-[260px]"></div>
+                        <div id="audit_activity_chart" class="w-full admin-audit-chart"></div>
                     </div>
                 </div>
             </div>
@@ -458,7 +478,7 @@
                         @if(count($legalDocuments) > 0)
                             <div class="flex flex-col gap-3">
                                 @foreach($legalDocuments as $doc)
-                                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-border/60 last:border-b-0 last:pb-0">
+                                    <div class="flex items-center justify-between gap-2 @if(!$loop->last) pb-2.5 border-b border-border @endif">
                                         <div class="flex flex-col min-w-0">
                                             <span class="text-sm font-medium text-mono truncate" title="{{ $doc['nombre'] }}">
                                                 {{ $doc['nombre'] }}
@@ -487,7 +507,7 @@
                                 @endforeach
                             </div>
                         @else
-                            <div class="flex flex-col items-center justify-center text-center py-6 gap-2 text-secondary-foreground">
+                            <div class="flex flex-col items-center justify-center text-center py-5 gap-2 text-secondary-foreground">
                                 <i class="ki-filled ki-document text-3xl text-muted-foreground"></i>
                                 <span class="text-sm font-medium text-foreground">Sin documentos legales registrados</span>
                                 <span class="text-xs">Crea avisos de privacidad o términos de uso desde el módulo legal.</span>
@@ -557,7 +577,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="4" class="text-center text-sm text-muted-foreground py-6">
+                                            <td colspan="4" class="text-center text-sm text-muted-foreground py-5">
                                                 No hay catálogos registrados.
                                             </td>
                                         </tr>
@@ -572,9 +592,9 @@
         <!-- FIN FILA 3 -->
 
         <!-- FILA 4: Parámetros requeridos por README.md + Configuración del Framework y Requisitos del Servidor -->
-        <div class="grid lg:grid-cols-12 gap-5 lg:gap-7.5 items-stretch">
+        <div class="grid lg:grid-cols-5 gap-5 lg:gap-7.5 items-stretch">
             <!-- Parámetros README.md -->
-            <div class="lg:col-span-7">
+            <div class="lg:col-span-3">
                 <div class="kt-card h-full">
                     <div class="kt-card-header flex-wrap gap-2">
                         <div class="flex flex-col">
@@ -589,24 +609,24 @@
                             .env / config
                         </span>
                     </div>
-                    <div class="kt-card-content p-5 lg:p-6 flex flex-col gap-5">
+                    <div class="kt-card-content p-5 lg:p-7.5 flex flex-col gap-5">
                         @foreach($readmeParams as $groupTitle => $items)
                             <div class="flex flex-col gap-2">
-                                <span class="text-xs font-semibold uppercase tracking-wider text-secondary-foreground">
+                                <span class="text-xs font-semibold uppercase text-secondary-foreground">
                                     {{ $groupTitle }}
                                 </span>
-                                <div class="kt-scrollable-x-auto border border-border rounded-lg">
-                                    <table class="kt-table kt-table-border text-sm">
+                                <div class="kt-scrollable-x-auto border border-border rounded-lg overflow-hidden">
+                                    <table class="kt-table kt-table-border border-0 text-sm">
                                         <tbody>
                                             @foreach($items as $param)
                                                 <tr>
-                                                    <td class="w-[170px] font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                                                    <td class="w-[170px] admin-mono text-xs font-semibold text-foreground whitespace-nowrap">
                                                         {{ $param['key'] }}
                                                     </td>
                                                     <td class="text-xs text-secondary-foreground whitespace-nowrap">
                                                         {{ $param['label'] }}
                                                     </td>
-                                                    <td class="text-xs text-mono break-all">
+                                                    <td class="text-xs text-mono admin-break-word">
                                                         {{ $param['value'] }}
                                                     </td>
                                                     <td class="w-[90px] text-end whitespace-nowrap">
@@ -640,7 +660,7 @@
             </div>
 
             <!-- Configuración Interna del Framework + Extensiones PHP / Permisos -->
-            <div class="lg:col-span-5 flex flex-col gap-5 lg:gap-7.5">
+            <div class="lg:col-span-2 flex flex-col gap-5 lg:gap-7.5">
                 <!-- Configuración del Sistema (BD) -->
                 <div class="kt-card">
                     <div class="kt-card-header flex-wrap gap-2">
@@ -653,29 +673,29 @@
                             </span>
                         </div>
                         @can('system.config')
-                            <a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('admin.config.index') }}">
+                            <a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('admin.config.index') }}">
                                 Editar
                             </a>
                         @endcan
                     </div>
-                    <div class="kt-card-content p-5 flex flex-col gap-4 max-h-[380px] overflow-y-auto">
+                    <div class="kt-card-content p-5 flex flex-col gap-4 admin-config-scroll">
                         @forelse($frameworkConfig as $category => $settings)
                             <div class="flex flex-col gap-1.5">
-                                <span class="text-xs font-semibold uppercase tracking-wider text-primary">
+                                <span class="text-xs font-semibold uppercase text-primary">
                                     {{ $category }}
                                 </span>
-                                <div class="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60 px-3">
+                                <div class="flex flex-col divide-y divide-border rounded-lg border border-border px-3">
                                     @foreach($settings as $setting)
                                         <div class="flex items-center justify-between gap-3 py-2 text-xs">
                                             <div class="flex flex-col min-w-0">
                                                 <span class="font-medium text-foreground truncate" title="{{ $setting['label'] }}">
                                                     {{ $setting['label'] }}
                                                 </span>
-                                                <span class="font-mono text-[11px] text-muted-foreground">
+                                                <span class="admin-mono text-[11px] text-muted-foreground">
                                                     {{ $setting['clave'] }}
                                                 </span>
                                             </div>
-                                            <span class="shrink-0 font-semibold text-mono text-right max-w-[160px] truncate" title="{{ $setting['valor'] }}">
+                                            <span class="shrink-0 font-semibold text-mono text-right admin-config-val truncate" title="{{ $setting['valor'] }}">
                                                 @if($setting['tipo'] === 'boolean')
                                                     <span class="kt-badge kt-badge-xs kt-badge-outline {{ $setting['valor'] === 'Activo' ? 'kt-badge-success' : 'kt-badge-secondary' }}">
                                                         {{ $setting['valor'] }}
@@ -715,7 +735,7 @@
                         </div>
                         <div class="border-b border-input"></div>
                         <div class="flex flex-col gap-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-secondary-foreground">
+                            <span class="text-xs font-semibold uppercase text-secondary-foreground">
                                 Permisos de Escritura
                             </span>
                             @foreach($serverRequirements['paths'] as $dir)
@@ -782,10 +802,10 @@
                                         </td>
                                         <td>
                                             <div class="flex items-center gap-2 text-xs">
-                                                <span class="font-mono font-bold {{ $event['metodo'] === 'GET' ? 'text-primary' : ($event['metodo'] === 'POST' ? 'text-success' : 'text-warning') }}">
+                                                <span class="admin-mono font-semibold {{ $event['metodo'] === 'GET' ? 'text-primary' : ($event['metodo'] === 'POST' ? 'text-green-600' : 'text-yellow-600') }}">
                                                     {{ $event['metodo'] }}
                                                 </span>
-                                                <span class="text-secondary-foreground truncate max-w-[260px]" title="{{ $event['url'] }}">
+                                                <span class="text-secondary-foreground truncate admin-audit-url" title="{{ $event['url'] }}">
                                                     {{ $event['url'] }}
                                                 </span>
                                             </div>
