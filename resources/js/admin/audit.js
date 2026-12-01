@@ -165,7 +165,15 @@ var KTAuditTable = (function () {
         document.getElementById('btn_clear_filters')?.addEventListener('click', function () {
             ['filter_correlation_id', 'filter_modulo', 'filter_permiso', 'filter_canal', 'filter_ip', 'filter_legal_hold', 'filter_date_from', 'filter_date_to'].forEach(function (id) {
                 var el = document.getElementById(id);
-                if (el) el.value = '';
+                if (el) {
+                    el.value = '';
+                    if (el.tagName === 'SELECT' && typeof window.KTSelect !== 'undefined') {
+                        var inst = window.KTSelect.getInstance(el);
+                        if (inst && typeof inst.update === 'function') {
+                            inst.update();
+                        }
+                    }
+                }
             });
             var searchInput = document.querySelector('[data-kt-datatable-search="#kt_datatable_audit"]');
             if (searchInput) searchInput.value = '';
