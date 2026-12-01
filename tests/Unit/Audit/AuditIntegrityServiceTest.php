@@ -7,7 +7,11 @@ namespace Tests\Unit\Audit;
 use App\Services\Audit\AuditIntegrityService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Mockery;
+use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
+use MongoDB\Collection;
+use MongoDB\Model\BSONDocument;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -165,5 +169,154 @@ class AuditIntegrityServiceTest extends TestCase
         $this->assertSame(AuditIntegrityService::GENESIS_HASH, $firstInt['prev_hash']);
         $this->assertSame($firstInt['hash'], $secondInt['prev_hash']);
         $this->assertTrue($this->service->verifyChain($stored)['valid']);
+    }
+
+    #[Test]
+    public function firma_resiste_truncado_de_microsegundos_bson_y_serializacion_to_array_de_eloquent(): void
+    {
+        // Fecha PHP real con microsegundos no múltiplos de 1000 y zona horaria local (-06:00)
+        $created = Carbon::parse('2026-12-01 13:36:56.032432', 'America/Mexico_City');
+        $retention = $created->copy()->addDays(1825);
+
+        $signed = $this->service->signDocument([
+            'event_uuid' => 'evt-micros',
+            'accion' => ['permiso' => 'audit.search', 'status' => 200],
+            'legal_hold' => false,
+            'retencion_hasta' => $retention,
+            'created_at' => $created,
+        ], AuditIntegrityService::GENESIS_HASH);
+
+        // 1. Lectura directa desde MongoDB (BSON UTCDateTime trunca .032432 -> .032000)
+        $fromMongo = [
+            '_id' => new ObjectId(),
+            'event_uuid' => 'evt-micros',
+            'accion' => new BSONDocument(['permiso' => 'audit.search', 'status' => 200]),
+            'legal_hold' => false,
+            'retencion_hasta' => new UTCDateTime($retention),
+            'created_at' => new UTCDateTime($created),
+            'updated_at' => new UTCDateTime($created),
+            'integridad' => new BSONDocument(is_array($signed['integridad']) ? $signed['integridad'] : []),
+        ];
+
+        $this->assertTrue($this->service->verifyDocument($fromMongo));
+
+        // 2. Serialización Eloquent $log->toArray() (fechas como string ISO-8601 con 6 decimales terminados en 000Z)
+        $fromEloquentToArray = [
+            'id' => '6b0f21dbb688ce2d5c08ff35',
+            'event_uuid' => 'evt-micros',
+            'accion' => ['permiso' => 'audit.search', 'status' => 200],
+            'legal_hold' => true, // Activar Legal Hold no debe romper la firma forense
+            'retencion_hasta' => $retention->copy()->utc()->format('Y-m-d\TH:i:s.v') . '000Z',
+            'created_at' => $created->copy()->utc()->format('Y-m-d\TH:i:s.v') . '000Z',
+            'updated_at' => $created->copy()->utc()->format('Y-m-d\TH:i:s.v') . '000Z',
+            'integridad' => $signed['integridad'],
+        ];
+
+        $this->assertTrue($this->service->verifyDocument($fromEloquentToArray));
+    }
+
+    #[Test]
+    public function normaliza_documentos_bson_anidados_en_verificacion_y_recuperacion_de_ultimo_hash(): void
+    {
+        $ts1 = Carbon::parse('2026-12-01 19:36:56.032432', 'UTC');
+        $ts2 = Carbon::parse('2026-12-01 19:36:57.519876', 'UTC');
+
+        $signed1 = $this->service->signDocument([
+            'event_uuid' => 'evt-bson-1',
+            'datos' => ['payload' => ['ok' => true]],
+            'created_at' => $ts1,
+        ], AuditIntegrityService::GENESIS_HASH);
+
+        /** @var array<string, mixed> $int1 */
+        $int1 = $signed1['integridad'];
+        /** @var string $hash1 */
+        $hash1 = $int1['hash'];
+
+        $signed2 = $this->service->signDocument([
+            'event_uuid' => 'evt-bson-2',
+            'datos' => ['payload' => ['ok' => false]],
+            'created_at' => $ts2,
+        ], $hash1);
+
+        /** @var array<string, mixed> $int2 */
+        $int2 = $signed2['integridad'];
+        /** @var string $hash2 */
+        $hash2 = $int2['hash'];
+
+        // Documentos con sub-documentos BSONDocument anidados (como entrega ext-mongodb)
+        $bsonDoc1 = new BSONDocument([
+            '_id' => new ObjectId(),
+            'event_uuid' => 'evt-bson-1',
+            'datos' => new BSONDocument(['payload' => new BSONDocument(['ok' => true])]),
+            'created_at' => new UTCDateTime($ts1),
+            'integridad' => new BSONDocument($int1),
+        ]);
+
+        $bsonDoc2 = new BSONDocument([
+            '_id' => new ObjectId(),
+            'event_uuid' => 'evt-bson-2',
+            'datos' => new BSONDocument(['payload' => new BSONDocument(['ok' => false])]),
+            'created_at' => new UTCDateTime($ts2),
+            'integridad' => new BSONDocument($int2),
+        ]);
+
+        // 1. Verificar cadena cuando `integridad` y `datos` vienen como BSONDocument
+        $report = $this->service->verifyChain([$bsonDoc1->getArrayCopy(), $bsonDoc2->getArrayCopy()]);
+
+        $this->assertTrue($report['valid']);
+        $this->assertSame(2, $report['checked']);
+        $this->assertSame(2, $report['signed_count']);
+        $this->assertSame(0, $report['unsigned_count']);
+        $this->assertSame([], $report['invalid_hashes']);
+        $this->assertSame([], $report['broken_links']);
+
+        // 2. Recuperar el último hash desde MongoDB con caché fría (BSONDocument devuelto por findOne)
+        $this->service->forgetCachedLastHash();
+        $collection = Mockery::mock(Collection::class);
+        $collection->shouldReceive('findOne')
+            ->once()
+            ->andReturn($bsonDoc2);
+
+        $this->assertSame($hash2, $this->service->resolveLastHash($collection));
+    }
+
+    #[Test]
+    public function reconstruye_orden_de_cadena_concurrente_y_sigue_detectando_eliminaciones(): void
+    {
+        // doc1 se despachó 10ms después que doc2 pero adquirió el lock primero
+        $doc1 = $this->service->signDocument([
+            'event_uuid' => 'evt-c1',
+            'created_at' => Carbon::parse('2026-12-01 19:36:56.110000', 'UTC'),
+        ], AuditIntegrityService::GENESIS_HASH);
+        /** @var array<string, mixed> $int1 */
+        $int1 = $doc1['integridad'];
+        /** @var string $h1 */
+        $h1 = $int1['hash'];
+
+        $doc2 = $this->service->signDocument([
+            'event_uuid' => 'evt-c2',
+            'created_at' => Carbon::parse('2026-12-01 19:36:56.100000', 'UTC'),
+        ], $h1);
+        /** @var array<string, mixed> $int2 */
+        $int2 = $doc2['integridad'];
+        /** @var string $h2 */
+        $h2 = $int2['hash'];
+
+        $doc3 = $this->service->signDocument([
+            'event_uuid' => 'evt-c3',
+            'created_at' => Carbon::parse('2026-12-01 19:36:56.200000', 'UTC'),
+        ], $h2);
+
+        // 1. Llegando ordenados por created_at ([doc2, doc1, doc3]) la reconstrucción encadena sin falsos positivos
+        $ordered = $this->service->orderDocumentsByChain([$doc2, $doc1, $doc3]);
+        $reportOk = $this->service->verifyChain($ordered);
+        $this->assertTrue($reportOk['valid']);
+        $this->assertSame([], $reportOk['broken_links']);
+
+        // 2. Si se elimina doc2 en medio, sigue reportando enlace roto en evt-c3
+        $orderedWithGap = $this->service->orderDocumentsByChain([$doc1, $doc3]);
+        $reportGap = $this->service->verifyChain($orderedWithGap);
+        $this->assertFalse($reportGap['valid']);
+        $this->assertSame(['evt-c3'], $reportGap['broken_links']);
     }
 }

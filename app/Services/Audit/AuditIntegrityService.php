@@ -27,7 +27,8 @@ class AuditIntegrityService
     private const CHAIN_LOCK_KEY = 'audit_integrity_chain_lock';
 
     /**
-     * Campos excluidos del cálculo canónico porque son generados por MongoDB o forman parte de la firma.
+     * Campos excluidos del cálculo canónico porque son generados por MongoDB,
+     * forman parte de la firma o son metadatos mutables de gobierno (auditados aparte).
      *
      * @var list<string>
      */
@@ -36,6 +37,7 @@ class AuditIntegrityService
         'id',
         'integridad',
         'updated_at',
+        'legal_hold',
     ];
 
     /**
@@ -135,8 +137,8 @@ class AuditIntegrityService
      */
     public function verifyDocument(array $document): bool
     {
-        $integridad = $document['integridad'] ?? null;
-        if (! is_array($integridad)) {
+        $integridad = $this->extractIntegrityBlock($document);
+        if ($integridad === null) {
             return false;
         }
 
@@ -178,8 +180,8 @@ class AuditIntegrityService
             $checked++;
             $docId = $this->extractDocumentIdentifier($doc, $checked);
 
-            $integridad = $doc['integridad'] ?? null;
-            if (! is_array($integridad)) {
+            $integridad = $this->extractIntegrityBlock($doc);
+            if ($integridad === null) {
                 $unsignedCount++;
 
                 continue;
@@ -277,7 +279,113 @@ class AuditIntegrityService
             $documents[] = $this->normalizeMongoDocument($rawDoc);
         }
 
-        return $this->verifyChain($documents);
+        return $this->verifyChain($this->orderDocumentsByChain($documents));
+    }
+
+    /**
+     * Reconstruye el orden real de encadenamiento criptográfico (`prev_hash -> hash`)
+     * para tolerar eventos concurrentes de Horizon cuyo `created_at` de despacho HTTP
+     * difiere unos milisegundos del orden en que adquirieron el lock de firmado.
+     *
+     * Cualquier eliminación intermedia o bifurcación genera una raíz huérfana adicional
+     * que `verifyChain()` seguirá reportando estrictamente en `broken_links`.
+     *
+     * @param list<array<string, mixed>> $documents
+     * @return list<array<string, mixed>>
+     */
+    public function orderDocumentsByChain(array $documents): array
+    {
+        $unsigned = [];
+        /** @var array<int, array<string, mixed>> $signed */
+        $signed = [];
+        /** @var array<string, int> $indexByHash */
+        $indexByHash = [];
+        /** @var array<string, list<int>> $childrenByPrev */
+        $childrenByPrev = [];
+
+        foreach ($documents as $doc) {
+            $integridad = $this->extractIntegrityBlock($doc);
+            if ($integridad === null) {
+                $unsigned[] = $doc;
+
+                continue;
+            }
+
+            $hash = is_string($integridad['hash'] ?? null) ? $integridad['hash'] : '';
+            $prevHash = is_string($integridad['prev_hash'] ?? null) ? $integridad['prev_hash'] : '';
+
+            $idx = count($signed);
+            $signed[$idx] = $doc;
+
+            if ($hash !== '' && ! isset($indexByHash[$hash])) {
+                $indexByHash[$hash] = $idx;
+            }
+            $childrenByPrev[$prevHash][] = $idx;
+        }
+
+        if ($signed === []) {
+            return $unsigned;
+        }
+
+        $roots = [];
+        foreach ($signed as $idx => $doc) {
+            $integridad = $this->extractIntegrityBlock($doc);
+            $prevHash = is_string($integridad['prev_hash'] ?? null) ? $integridad['prev_hash'] : '';
+
+            if ($prevHash === self::GENESIS_HASH) {
+                array_unshift($roots, $idx);
+            } elseif (! isset($indexByHash[$prevHash])) {
+                $roots[] = $idx;
+            }
+        }
+
+        /** @var array<int, bool> $visited */
+        $visited = [];
+        $orderedSigned = [];
+
+        $walkFrom = function (int $startIdx) use (&$visited, &$orderedSigned, $signed, $childrenByPrev): void {
+            $currentIdx = $startIdx;
+
+            while (! isset($visited[$currentIdx])) {
+                $visited[$currentIdx] = true;
+                $doc = $signed[$currentIdx];
+                $orderedSigned[] = $doc;
+
+                $integridad = $this->extractIntegrityBlock($doc);
+                $hash = is_string($integridad['hash'] ?? null) ? $integridad['hash'] : '';
+                if ($hash === '' || ! isset($childrenByPrev[$hash])) {
+                    break;
+                }
+
+                $nextIdx = null;
+                foreach ($childrenByPrev[$hash] as $candidateIdx) {
+                    if (! isset($visited[$candidateIdx])) {
+                        $nextIdx = $candidateIdx;
+
+                        break;
+                    }
+                }
+
+                if ($nextIdx === null) {
+                    break;
+                }
+
+                $currentIdx = $nextIdx;
+            }
+        };
+
+        foreach ($roots as $rootIdx) {
+            $walkFrom($rootIdx);
+        }
+
+        // Agregar cualquier documento restante (bifurcaciones o ciclos) para que verifyChain() lo detecte
+        foreach (array_keys($signed) as $idx) {
+            if (! isset($visited[$idx])) {
+                $walkFrom($idx);
+            }
+        }
+
+        return array_merge($unsigned, $orderedSigned);
     }
 
     /**
@@ -307,18 +415,22 @@ class AuditIntegrityService
 
     private function canonicalizeValue(mixed $value): mixed
     {
+        if (is_string($value)) {
+            return $this->normalizeIsoUtcString($value);
+        }
+
         if ($value === null || is_scalar($value)) {
             return $value;
         }
 
         if ($value instanceof UTCDateTime) {
-            return $value->toDateTime()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z');
+            return $value->toDateTime()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
         }
 
         if ($value instanceof \DateTimeInterface) {
             return \DateTimeImmutable::createFromInterface($value)
                 ->setTimezone(new \DateTimeZone('UTC'))
-                ->format('Y-m-d\TH:i:s.u\Z');
+                ->format('Y-m-d\TH:i:s.v\Z');
         }
 
         if ($value instanceof \BackedEnum) {
@@ -346,6 +458,44 @@ class AuditIntegrityService
         return null;
     }
 
+    /**
+     * Normaliza fechas ISO-8601 UTC con precisión de microsegundos (ej. salida de Eloquent `toArray()`)
+     * a precisión de milisegundos, consistente con `MongoDB\BSON\UTCDateTime`.
+     */
+    private function normalizeIsoUtcString(string $value): string
+    {
+        if (preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3})\d{3}Z$/', $value, $matches) === 1) {
+            return $matches[1] . 'Z';
+        }
+
+        return $value;
+    }
+
+    /**
+     * Extrae el bloque `integridad` soportando tanto arreglos PHP como instancias `BSONDocument`.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>|null
+     */
+    private function extractIntegrityBlock(array $document): ?array
+    {
+        $integridad = $document['integridad'] ?? null;
+
+        if ($integridad instanceof \MongoDB\Model\BSONDocument) {
+            /** @var array<string, mixed> $copy */
+            $copy = $integridad->getArrayCopy();
+
+            return $copy;
+        }
+
+        if (is_array($integridad)) {
+            /** @var array<string, mixed> $integridad */
+            return $integridad;
+        }
+
+        return null;
+    }
+
     private function fetchLastHashFromMongo(?Collection $collection = null): ?string
     {
         try {
@@ -363,8 +513,8 @@ class AuditIntegrityService
             }
 
             $normalized = $this->normalizeMongoDocument($last);
-            $integridad = $normalized['integridad'] ?? null;
-            if (is_array($integridad) && is_string($integridad['hash'] ?? null) && $integridad['hash'] !== '') {
+            $integridad = $this->extractIntegrityBlock($normalized);
+            if ($integridad !== null && is_string($integridad['hash'] ?? null) && $integridad['hash'] !== '') {
                 return $integridad['hash'];
             }
         } catch (\Throwable) {
@@ -376,30 +526,52 @@ class AuditIntegrityService
     }
 
     /**
+     * Convierte recursivamente documentos/arreglos BSON en arreglos PHP preservando `UTCDateTime` y escalares.
+     *
      * @return array<string, mixed>
      */
     private function normalizeMongoDocument(mixed $raw): array
     {
-        if ($raw instanceof \MongoDB\Model\BSONDocument) {
-            /** @var array<string, mixed> $copy */
-            $copy = $raw->getArrayCopy();
+        $converted = $this->unwrapBsonValue($raw);
+        if (! is_array($converted)) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $typed */
+        $typed = $converted;
+
+        return $typed;
+    }
+
+    private function unwrapBsonValue(mixed $value): mixed
+    {
+        if ($value instanceof \MongoDB\Model\BSONDocument || $value instanceof \MongoDB\Model\BSONArray) {
+            $copy = $value->getArrayCopy();
+            foreach ($copy as $key => $item) {
+                $copy[$key] = $this->unwrapBsonValue($item);
+            }
 
             return $copy;
         }
 
-        if (is_array($raw)) {
-            /** @var array<string, mixed> $raw */
-            return $raw;
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                $value[$key] = $this->unwrapBsonValue($item);
+            }
+
+            return $value;
         }
 
-        if (is_object($raw)) {
-            /** @var array<string, mixed> $cast */
-            $cast = get_object_vars($raw);
+        if ($value instanceof \stdClass) {
+            $vars = get_object_vars($value);
+            foreach ($vars as $key => $item) {
+                $vars[$key] = $this->unwrapBsonValue($item);
+            }
 
-            return $cast;
+            return $vars;
         }
 
-        return [];
+        return $value;
     }
 
     /**

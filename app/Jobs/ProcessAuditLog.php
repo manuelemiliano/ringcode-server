@@ -407,7 +407,18 @@ class ProcessAuditLog implements ShouldQueue
         return 'web';
     }
 
+    /**
+     * Resuelve `created_at` en UTC truncado a precisión de milisegundos
+     * para garantizar paridad exacta con `MongoDB\BSON\UTCDateTime`.
+     */
     private function resolveCreatedAt(mixed $raw): Carbon
+    {
+        $dt = $this->parseCreatedAt($raw)->copy()->utc();
+
+        return $dt->setMicroseconds(intdiv($dt->microsecond, 1000) * 1000);
+    }
+
+    private function parseCreatedAt(mixed $raw): Carbon
     {
         if ($raw instanceof Carbon) {
             return $raw;
