@@ -159,6 +159,67 @@ class SessionAndAuthMiddlewareTest extends TestCase
     }
 
     #[Test]
+    public function check_session_lock_bloquea_en_servidor_cuando_expira_inactividad_en_html_y_json(): void
+    {
+        ConfiguracionSistema::create([
+            'clave' => 'security_idle_timeout',
+            'valor' => '1',
+            'tipo_dato' => 'number',
+            'categoria' => 'Seguridad',
+        ]);
+        ConfiguracionSistema::create([
+            'clave' => 'security_idle_warning',
+            'valor' => '30',
+            'tipo_dato' => 'number',
+            'categoria' => 'Seguridad',
+        ]);
+        Cache::flush();
+
+        $middleware = new CheckSessionLock();
+        $next = static fn (): Response => new Response('ok', 200);
+
+        // 1. Actividad reciente (dentro de 90s) -> permite paso y actualiza marca
+        session([
+            'is_locked' => false,
+            CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 30,
+        ]);
+        $resActive = $middleware->handle($this->requestWithRouteName('/admin', 'administracion.index'), $next);
+        $this->assertSame(200, $resActive->getStatusCode());
+        $this->assertFalse((bool) session('is_locked'));
+        $this->assertGreaterThanOrEqual(time() - 2, (int) session(CheckSessionLock::SESSION_LAST_ACTIVITY_KEY));
+
+        // 2. Inactividad excedida (>= 90s) en petición HTML -> bloquea sesión y redirige a /bloqueo
+        session([
+            'is_locked' => false,
+            CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 120,
+        ]);
+        $resExpiredHtml = $middleware->handle($this->requestWithRouteName('/admin/usuarios', 'admin.users.index'), $next);
+        $this->assertSame(302, $resExpiredHtml->getStatusCode());
+        $this->assertSame(route('system.lock.show'), $resExpiredHtml->headers->get('Location'));
+        $this->assertTrue((bool) session('is_locked'));
+
+        // 3. Inactividad excedida en petición JSON/AJAX -> responde 423 Locked con URL de bloqueo
+        session([
+            'is_locked' => false,
+            CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 120,
+        ]);
+        $jsonReq = $this->requestWithRouteName('/admin/usuarios', 'admin.users.index');
+        $jsonReq->headers->set('Accept', 'application/json');
+        $resExpiredJson = $middleware->handle($jsonReq, $next);
+        $this->assertSame(423, $resExpiredJson->getStatusCode());
+        $this->assertTrue((bool) session('is_locked'));
+        $payload = json_decode((string) $resExpiredJson->getContent(), true);
+        $this->assertIsArray($payload);
+        $this->assertSame('locked', $payload['status'] ?? null);
+        $this->assertSame(route('system.lock.show'), $payload['redirect'] ?? null);
+
+        // 4. Sanitización de URL de redirección evita open redirect
+        $this->assertSame('/admin/users', CheckSessionLock::sanitizeRedirectUrl('/admin/users'));
+        $this->assertSame(route('administracion.index'), CheckSessionLock::sanitizeRedirectUrl('https://evil.example.com/phish'));
+        $this->assertSame(route('administracion.index'), CheckSessionLock::sanitizeRedirectUrl('//evil.example.com/phish'));
+    }
+
+    #[Test]
     public function check_system_maintenance_retorna_503_salvo_super_admin_y_login(): void
     {
         $middleware = new CheckSystemMaintenance();

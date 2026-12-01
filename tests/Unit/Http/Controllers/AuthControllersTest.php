@@ -367,6 +367,48 @@ class AuthControllersTest extends TestCase
         $resUnlockOk = $lockCtrl->unlock(Request::create('/unlock', 'POST', ['password' => 'ClaveLock#1']));
         $this->assertFalse((bool) session('is_locked'));
         $this->assertStringEndsWith('/admin/users', (string) $resUnlockOk->getTargetUrl());
+        $this->assertGreaterThanOrEqual(time() - 2, (int) session(\App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY));
+
+        // keepAlive renueva actividad si está vigente y rechaza con 423 si expiró inactividad
+        ConfiguracionSistema::create([
+            'clave' => 'security_idle_timeout',
+            'valor' => '1',
+            'tipo_dato' => 'number',
+            'categoria' => 'Seguridad',
+        ]);
+        ConfiguracionSistema::create([
+            'clave' => 'security_idle_warning',
+            'valor' => '30',
+            'tipo_dato' => 'number',
+            'categoria' => 'Seguridad',
+        ]);
+        Cache::flush();
+
+        session([
+            'is_locked' => false,
+            \App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 20,
+        ]);
+        $resAlive = $lockCtrl->keepAlive(Request::create('/api/system/keep-alive', 'POST', ['current_url' => '/admin/users']));
+        $this->assertSame(200, $resAlive->getStatusCode());
+        $this->assertFalse((bool) session('is_locked'));
+
+        session([
+            'is_locked' => false,
+            \App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 120,
+        ]);
+        $resExpired = $lockCtrl->keepAlive(Request::create('/api/system/keep-alive', 'POST', ['current_url' => '/admin/users']));
+        $this->assertSame(423, $resExpired->getStatusCode());
+        $this->assertTrue((bool) session('is_locked'));
+
+        // show() también fuerza bloqueo si la sesión ya expiró en servidor aunque is_locked sea false
+        session([
+            'is_locked' => false,
+            \App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time() - 120,
+        ]);
+        $this->assertSame('auth.lock-screen', $lockCtrl->show()->name());
+        $this->assertTrue((bool) session('is_locked'));
+        session(['is_locked' => false]);
+        session()->forget(\App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY);
 
         // LegalAcceptanceController
         $tipo = Catalogo::create(['catalogo' => 'DOC_TIPO_L', 'etiqueta' => 'Legal', 'activo' => 'true', 'orden' => 1]);

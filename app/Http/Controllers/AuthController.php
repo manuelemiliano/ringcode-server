@@ -135,6 +135,10 @@ class AuthController extends Controller
             $this->activarUsuarioEnBD($user);
 
             $request->session()->regenerate();
+            $request->session()->put([
+                'is_locked' => false,
+                \App\Http\Middleware\CheckSessionLock::SESSION_LAST_ACTIVITY_KEY => time(),
+            ]);
 
             LoginModel::updateOrCreate(
                 ['session_id' => session()->getId()],

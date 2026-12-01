@@ -69,8 +69,9 @@ Route::middleware(['auth'])->group(function () {
     // Rutas Públicas (para el Middleware de Bloqueo) pero protegidas por Auth
     Route::get('/bloqueo', [LockScreenController::class, 'show'])->name('system.lock.show');
     Route::post('/bloqueo', [LockScreenController::class, 'unlock'])->name('system.lock.unlock');
-    // Ruta AJAX para que el JS active el bloqueo
+    // Rutas AJAX para gestión de bloqueo por inactividad y keep-alive validado en servidor
     Route::post('/api/system/lock', [LockScreenController::class, 'lock'])->name('api.system.lock');
+    Route::post('/api/system/keep-alive', [LockScreenController::class, 'keepAlive'])->name('api.system.keep_alive');
 
     // Rutas de Cambio Forzoso (Dentro de Auth pero fuera del middleware de bloqueo)
     Route::get('/password/change-required', [ForcePasswordChangeController::class, 'show'])->name('password.force.show');
