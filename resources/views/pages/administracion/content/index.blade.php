@@ -8,6 +8,10 @@
     $readmeParams = $dashboard['readmeParams'] ?? [];
     $frameworkConfig = $dashboard['frameworkConfig'] ?? [];
     $serverRequirements = $dashboard['serverRequirements'] ?? ['extensions' => [], 'extensions_ok' => 0, 'extensions_total' => 0, 'paths' => []];
+    $configAudit = $dashboard['configAudit'] ?? ['available' => false, 'error' => null, 'context' => [], 'summary' => [], 'sections' => []];
+    $configAuditSummary = $configAudit['summary'] ?? ['total' => 0, 'ok' => 0, 'warning' => 0, 'error' => 0, 'status' => 'warning'];
+    $configAuditContext = $configAudit['context'] ?? [];
+    $configAuditSections = $configAudit['sections'] ?? [];
 
     $usersTotal = (int) ($kpis['users_total'] ?? 0);
     $usersActive = (int) ($kpis['users_active'] ?? 0);
@@ -26,12 +30,6 @@
         }
         .dark .channel-stats-bg {
             background-image: url('{{ asset('assets/media/images/2600x1600/bg-3-dark.png') }}');
-        }
-        .entry-callout-bg {
-            background-image: url('{{ asset('assets/media/images/2600x1600/2.png') }}');
-        }
-        .dark .entry-callout-bg {
-            background-image: url('{{ asset('assets/media/images/2600x1600/2-dark.png') }}');
         }
         .admin-config-scroll {
             max-height: 380px;
@@ -197,8 +195,8 @@
 
             <!-- Hero Card: Último Logueo, Sesiones Activas y Salud de Servicios -->
             <div class="lg:col-span-2">
-                <div class="kt-card h-full">
-                    <div class="kt-card-content p-7.5 lg:p-10 bg-[length:80%] rtl:[background-position:-70%_25%] [background-position:175%_25%] bg-no-repeat entry-callout-bg flex flex-col justify-between gap-6">
+                <div class="kt-card h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                    <div class="kt-card-content p-7.5 lg:p-10 flex flex-col justify-between gap-6">
                         <div class="flex flex-col gap-4">
                             <div class="flex items-center justify-between flex-wrap gap-3">
                                 <div class="flex items-center gap-2.5">
@@ -753,7 +751,178 @@
         </div>
         <!-- FIN FILA 4 -->
 
-        <!-- FILA 5: Últimos Eventos de Auditoría (MongoDB) -->
+        <!-- FILA 5: Auditoría de Archivos de Configuración e Infraestructura (Nginx, Supervisor, MinIO, .env) -->
+        <div class="kt-card min-w-full">
+            <div class="kt-card-header flex-wrap gap-3">
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-center flex-wrap gap-2">
+                        <h3 class="kt-card-title">
+                            Auditoría de Infraestructura y Rutas (README.md)
+                        </h3>
+                        @php
+                            $auditOverallStatus = $configAuditSummary['status'] ?? 'warning';
+                            $auditOverallBadge = match ($auditOverallStatus) {
+                                'ok' => 'kt-badge-success',
+                                'error' => 'kt-badge-destructive',
+                                default => 'kt-badge-warning',
+                            };
+                            $auditOverallLabel = match ($auditOverallStatus) {
+                                'ok' => 'Todo Correcto',
+                                'error' => 'Con Errores',
+                                default => 'Requiere Revisión',
+                            };
+                        @endphp
+                        @if(!empty($configAudit['available']))
+                            <span class="kt-badge kt-badge-sm kt-badge-outline {{ $auditOverallBadge }}">
+                                <span class="kt-badge-dot"></span>
+                                {{ $auditOverallLabel }}
+                            </span>
+                        @endif
+                    </div>
+                    <span class="text-xs text-secondary-foreground">
+                        Inspección de Nginx, Supervisor (Horizon/Reverb), MinIO y servicios base respecto a
+                        <code class="admin-mono text-foreground">{{ $configAuditContext['project_path'] ?? base_path() }}</code>
+                        · Host: <code class="admin-mono text-foreground">{{ $configAuditContext['app_host'] ?? '-' }}</code>
+                        @if(!empty($configAuditContext['checked_at']))
+                            · Verificado: {{ $configAuditContext['checked_at'] }}
+                        @endif
+                    </span>
+                </div>
+                <div class="flex items-center flex-wrap gap-2">
+                    @if(!empty($configAudit['available']))
+                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-success">
+                            {{ (int) ($configAuditSummary['ok'] ?? 0) }} OK
+                        </span>
+                        @if((int) ($configAuditSummary['warning'] ?? 0) > 0)
+                            <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-warning">
+                                {{ (int) $configAuditSummary['warning'] }} Revisar
+                            </span>
+                        @endif
+                        @if((int) ($configAuditSummary['error'] ?? 0) > 0)
+                            <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-destructive">
+                                {{ (int) $configAuditSummary['error'] }} Error
+                            </span>
+                        @endif
+                    @endif
+                    <a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('administracion.index', ['refresh_audit' => 1]) }}">
+                        <i class="ki-filled ki-arrows-circle text-sm"></i>
+                        Re-verificar
+                    </a>
+                </div>
+            </div>
+
+            <div class="kt-card-content p-5 lg:p-7.5">
+                @if(!empty($configAudit['available']) && count($configAuditSections) > 0)
+                    <div class="grid lg:grid-cols-2 gap-5">
+                        @foreach($configAuditSections as $sec)
+                            @php
+                                $secStatus = $sec['status'] ?? 'warning';
+                                $secBadge = match ($secStatus) {
+                                    'ok' => 'kt-badge-success',
+                                    'error' => 'kt-badge-destructive',
+                                    default => 'kt-badge-warning',
+                                };
+                                $secLabel = match ($secStatus) {
+                                    'ok' => 'Correcto',
+                                    'error' => 'Incorrecto',
+                                    default => 'Revisar',
+                                };
+                                $secIconBg = match ($secStatus) {
+                                    'ok' => 'bg-green-50 dark:bg-green-950/30 text-green-600',
+                                    'error' => 'bg-destructive/5 text-destructive',
+                                    default => 'bg-yellow-50 dark:bg-yellow-950/30 text-yellow-600',
+                                };
+                                $svcInfo = $sec['service'] ?? null;
+                            @endphp
+                            <div class="rounded-lg border border-border bg-background flex flex-col overflow-hidden">
+                                <!-- Encabezado del módulo auditado -->
+                                <div class="flex items-center justify-between flex-wrap gap-2 px-4 py-3 bg-accent/50 border-b border-border">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="inline-flex items-center justify-center size-8 rounded-lg shrink-0 {{ $secIconBg }}">
+                                            <i class="ki-filled {{ $sec['icon'] ?? 'ki-wrench' }} text-base"></i>
+                                        </span>
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-sm font-semibold text-mono truncate">
+                                                {{ $sec['title'] ?? 'Módulo' }}
+                                            </span>
+                                            <span class="admin-mono text-[11px] text-muted-foreground truncate" title="{{ $sec['config_path'] ?? '' }}">
+                                                {{ $sec['config_path'] ?? '-' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        @if(is_array($svcInfo))
+                                            <span class="kt-badge kt-badge-xs kt-badge-outline {{ !empty($svcInfo['active']) ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                                                <span class="kt-badge-dot"></span>
+                                                {{ $svcInfo['status_label'] ?? (!empty($svcInfo['active']) ? 'Activo' : 'Inactivo') }}
+                                            </span>
+                                        @endif
+                                        <span class="kt-badge kt-badge-xs kt-badge-outline {{ $secBadge }}">
+                                            {{ $secLabel }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Lista de comprobaciones -->
+                                <div class="flex flex-col divide-y divide-border px-4">
+                                    @foreach(($sec['checks'] ?? []) as $chk)
+                                        @php
+                                            $chkStatus = $chk['status'] ?? 'warning';
+                                            $chkBadge = match ($chkStatus) {
+                                                'ok' => 'kt-badge-success',
+                                                'error' => 'kt-badge-destructive',
+                                                default => 'kt-badge-warning',
+                                            };
+                                            $chkLabel = match ($chkStatus) {
+                                                'ok' => 'Correcto',
+                                                'error' => 'Incorrecto',
+                                                default => 'Revisar',
+                                            };
+                                        @endphp
+                                        <div class="flex items-start justify-between gap-3 py-2.5 text-xs">
+                                            <div class="flex flex-col gap-0.5 min-w-0">
+                                                <span class="font-medium text-foreground">
+                                                    {{ $chk['label'] ?? '-' }}
+                                                </span>
+                                                @if(!empty($chk['actual']))
+                                                    <span class="admin-mono text-[11px] text-mono admin-break-word">
+                                                        {{ $chk['actual'] }}
+                                                    </span>
+                                                @endif
+                                                @if($chkStatus !== 'ok' && !empty($chk['expected']))
+                                                    <span class="text-[11px] text-secondary-foreground admin-break-word">
+                                                        Esperado: <code class="admin-mono text-foreground">{{ $chk['expected'] }}</code>
+                                                    </span>
+                                                @endif
+                                                @if(!empty($chk['detail']))
+                                                    <span class="text-[11px] text-muted-foreground admin-break-word">
+                                                        {{ $chk['detail'] }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <span class="kt-badge kt-badge-xs kt-badge-outline shrink-0 {{ $chkBadge }}">
+                                                {{ $chkLabel }}
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="rounded-lg border border-border bg-accent/50 p-4 flex items-center gap-3 text-sm text-secondary-foreground">
+                        <i class="ki-filled ki-information-2 text-xl text-yellow-600 shrink-0"></i>
+                        <div class="flex flex-col gap-0.5">
+                            <span class="font-medium text-foreground">No fue posible ejecutar el auditor de configuraciones del servidor</span>
+                            <span class="text-xs text-muted-foreground">{{ $configAudit['error'] ?? 'Verifique que python3 esté disponible y con permisos de lectura.' }}</span>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+        <!-- FIN FILA 5 -->
+
+        <!-- FILA 6: Últimos Eventos de Auditoría (MongoDB) -->
         @if(count($auditChart['recent']) > 0)
             <div class="kt-card kt-card-grid min-w-full">
                 <div class="kt-card-header flex-wrap gap-2">

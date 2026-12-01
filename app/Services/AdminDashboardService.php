@@ -19,6 +19,10 @@ use Illuminate\Support\Facades\Redis;
 
 class AdminDashboardService
 {
+    public function __construct(
+        private readonly ?FrameworkConfigInspectorService $configInspector = null
+    ) {}
+
     /**
      * Construye todos los indicadores, catálogos, documentos, parámetros y salud del sistema
      * para el dashboard principal de administración.
@@ -101,6 +105,9 @@ class AdminDashboardService
         // 10. Resumen de salud de servicios
         $servicesHealth = $this->buildServicesHealth($sqlConnected, $mongoData, $redisConnected);
 
+        // 11. Auditoría de archivos de configuración del servidor (Nginx, Supervisor, MinIO, .env)
+        $configAudit = ($this->configInspector ?? app(FrameworkConfigInspectorService::class))->inspect();
+
         return [
             'kpis' => [
                 'users_total' => $usersTotal,
@@ -138,6 +145,7 @@ class AdminDashboardService
             'readmeParams' => $readmeParams,
             'frameworkConfig' => $frameworkConfig,
             'serverRequirements' => $serverRequirements,
+            'configAudit' => $configAudit,
         ];
     }
 
