@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Backend;
 
+use App\Services\Branding\LogoService;
 use Illuminate\View\Component;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -14,10 +15,18 @@ class Sidebar extends Component
     public array $menu;
     public string $currentRoute;
 
+    /**
+     * URLs de los logotipos parametrizables (light / dark).
+     *
+     * @var array<string, string>
+     */
+    public array $logos;
+
     public function __construct()
     {
         $this->currentRoute = Route::currentRouteName() ?? '';
         $this->menu = $this->defineMenu();
+        $this->logos = app(LogoService::class)->urls();
     }
 
     public function render()
@@ -131,7 +140,18 @@ class Sidebar extends Component
                     ['title' => 'Registro de accesos', 'route' => 'admin.logs.index', 'permission' => 'audit.view'],
                     ['title' => 'Catálogos', 'route' => 'admin.catalogos.index', 'permission' => 'catalogos.view'],
                 ]
-            ]
+            ],
+
+            // SECCIÓN: PARAMETRIZACIÓN
+            [
+                'title' => 'Parametrización',
+                'icon' => 'ki-brush',
+                'active_prefixes' => ['admin.parametrizacion'],
+                'any_permission' => ['parametrizacion.view', 'parametrizacion.logos.edit'],
+                'submenu' => [
+                    ['title' => 'Logotipos', 'route' => 'admin.parametrizacion.logos.index', 'permission' => 'parametrizacion.view'],
+                ]
+            ],
         ];
     }
 }

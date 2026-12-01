@@ -383,6 +383,20 @@ Hacer publica la carpeta de avatares
 ```
 mc anonymous set download local/framedev-bucket/avatars
 ```
+
+Hacer pública la carpeta de logotipos e identidad gráfica (Parametrización)
+
+El prefijo `branding/` dentro del bucket `framedev-bucket` almacena los logotipos parametrizables del sistema (tema claro y oscuro) de forma centralizada para entornos distribuidos. Se crea automáticamente al subir el primer logotipo desde el módulo de **Parametrización → Logotipos**, o puede inicializar la política de lectura pública de inmediato con:
+
+```bash
+mc anonymous set download local/framedev-bucket/branding
+```
+
+Para verificar que los permisos públicos (`readonly`) se aplicaron correctamente en el bucket:
+
+```bash
+mc anonymous list local/framedev-bucket
+```
 # 11. Modificar el archivo .env
 
 ```

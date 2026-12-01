@@ -4,11 +4,11 @@
     
     <div class="kt-sidebar-header hidden lg:flex items-center relative justify-between px-3 lg:px-6 shrink-0" id="sidebar_header">
         <a class="dark:hidden" href="{{ route('administracion.index') }}">
-            <img class="default-logo min-h-[34px] max-w-none" src="{{ asset('assets/media/app/default-logo.svg') }}">
+            <img class="default-logo min-h-[34px] max-w-none" style="height: 34px; width: auto;" src="{{ $logos['light'] ?? asset('assets/media/app/default-logo.svg') }}" alt="{{ config('app.name') }}">
             <img class="small-logo min-h-[34px] max-w-none" src="{{ asset('assets/media/app/mini-logo.svg') }}">
         </a>
         <a class="hidden dark:block" href="{{ route('administracion.index') }}">
-            <img class="default-logo min-h-[34px] max-w-none" src="{{ asset('assets/media/app/default-logo-dark.svg') }}">
+            <img class="default-logo min-h-[34px] max-w-none" style="height: 34px; width: auto;" src="{{ $logos['dark'] ?? asset('assets/media/app/default-logo-dark.svg') }}" alt="{{ config('app.name') }}">
             <img class="small-logo min-h-[34px] max-w-none" src="{{ asset('assets/media/app/mini-logo.svg') }}">
         </a>
         <button class="kt-btn kt-btn-outline kt-btn-icon size-[30px] absolute start-full top-2/4 -translate-x-2/4 -translate-y-2/4 rtl:translate-x-2/4" 

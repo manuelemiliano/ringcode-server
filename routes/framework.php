@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AuditRetentionController;
 use App\Http\Controllers\Admin\CatalogoController;
 use App\Http\Controllers\Admin\LegalDocumentController;
 use App\Http\Controllers\Admin\LogAccessController;
+use App\Http\Controllers\Admin\ParametrizacionController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SystemConfigController;
@@ -194,6 +195,21 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::post('/configuracion/cache', [SystemConfigController::class, 'clearSystemCache'])
     ->middleware('can:system.config') // Mismo permiso que editar config
     ->name('admin.config.cache');    
+
+    // Parametrización (identidad gráfica y características configurables)
+    Route::prefix('parametrizacion')->name('admin.parametrizacion.')->controller(ParametrizacionController::class)->group(function () {
+        Route::get('/logotipos', 'logos')
+            ->middleware('can:parametrizacion.view')
+            ->name('logos.index');
+        Route::post('/logotipos/{slot}', 'updateLogo')
+            ->middleware('can:parametrizacion.logos.edit')
+            ->whereIn('slot', ['light', 'dark'])
+            ->name('logos.update');
+        Route::delete('/logotipos/{slot}', 'resetLogo')
+            ->middleware('can:parametrizacion.logos.edit')
+            ->whereIn('slot', ['light', 'dark'])
+            ->name('logos.reset');
+    });
 
     // Auditorías en MongoDB (rutas legadas preservadas)
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {

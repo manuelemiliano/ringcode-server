@@ -254,5 +254,19 @@ class SystemConfigSeeder extends Seeder
             ConfiguracionSistema::updateOrCreate(['clave' => $s['clave']], $s);
         }
 
+        // --- GRUPO: PARAMETRIZACIÓN (Logotipos) ---
+        // firstOrCreate: re-ejecutar el seeder nunca debe borrar un logotipo ya personalizado.
+        // Valor vacío = se usa el logotipo de fábrica definido en config/branding.php.
+        /** @var array<string, array<string, mixed>> $logos */
+        $logos = config('branding.logos', []);
+        foreach ($logos as $logo) {
+            ConfiguracionSistema::firstOrCreate(['clave' => $logo['config_key']], [
+                'valor' => '',
+                'categoria' => \App\Services\Branding\LogoService::CATEGORIA,
+                'tipo_dato' => 'file',
+                'descripcion' => $logo['label'].' (ruta en MinIO/S3: '.config('branding.directory', 'branding').').',
+            ]);
+        }
+
     }
 }

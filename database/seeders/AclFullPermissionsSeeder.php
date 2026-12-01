@@ -120,6 +120,22 @@ class AclFullPermissionsSeeder extends Seeder
             $allPermissionIds[] = $perm->id;
         }
 
+        // --- MÓDULO: PARAMETRIZACIÓN (Identidad gráfica y características configurables) ---
+        $parametrizacionPermissions = [
+            'parametrizacion.view' => ['name' => 'Ver Parametrización', 'desc' => 'Acceso al menú de Parametrización y consulta de los valores vigentes (logotipos, etc.).'],
+            'parametrizacion.logos.edit' => ['name' => 'Modificar logotipos del sistema', 'desc' => 'Cargar o restablecer los logotipos del menú lateral (tema claro y oscuro).'],
+        ];
+
+        foreach ($parametrizacionPermissions as $slug => $data) {
+            $perm = Permission::firstOrCreate(['slug' => $slug], [
+                'name' => $data['name'],
+                'description' => $data['desc'],
+                'module' => 'Parametrización',
+                'auditable' => true,
+            ]);
+            $allPermissionIds[] = $perm->id;
+        }
+
         // 2. Sincronizar todos los permisos al Super Admin
         $rolAdmin->permissions()->syncWithoutDetaching($allPermissionIds);
 

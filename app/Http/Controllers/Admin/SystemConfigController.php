@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSistema;
 use App\Services\Audit\AuditPolicyResolver;
+use App\Services\Branding\LogoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -39,7 +40,10 @@ class SystemConfigController extends Controller
      */
     public function index(): View
     {
-        $groupedConfigs = ConfiguracionSistema::all()->groupBy('categoria');
+        // La categoría de Parametrización (archivos/logotipos) tiene su propio módulo.
+        $groupedConfigs = ConfiguracionSistema::where('categoria', '!=', LogoService::CATEGORIA)
+            ->get()
+            ->groupBy('categoria');
         $pageTitle = 'Variables del sistema';
 
         return view('admin.config.index', compact('groupedConfigs', 'pageTitle'));
@@ -52,7 +56,8 @@ class SystemConfigController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        $configs = ConfiguracionSistema::all();
+        // Excluimos Parametrización: sus valores no viajan en este formulario y se vaciarían.
+        $configs = ConfiguracionSistema::where('categoria', '!=', LogoService::CATEGORIA)->get();
 
         /** @var ConfiguracionSistema $config */
         foreach ($configs as $config) {
