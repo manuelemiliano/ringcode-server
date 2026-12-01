@@ -106,4 +106,24 @@ class AuditMongoIndexManagerTest extends TestCase
             ->expectsOutputToContain('idx_audit_correlation_id')
             ->assertSuccessful();
     }
+
+    #[Test]
+    public function expone_nombres_de_coleccion_conexion_e_indices_existentes(): void
+    {
+        config()->set('audit.mongodb.collection', 'custom_audit_logs');
+        config()->set('audit.mongodb.connection', 'custom_mongo');
+
+        $manager = new AuditMongoIndexManager();
+        $this->assertSame('custom_audit_logs', $manager->collectionName());
+        $this->assertSame('custom_mongo', $manager->connectionName());
+
+        $indexInfo = Mockery::mock(IndexInfo::class);
+        $indexInfo->shouldReceive('getName')->andReturn('_id_');
+
+        $collection = Mockery::mock(Collection::class);
+        $collection->shouldReceive('listIndexes')->twice()->andReturn(new ArrayIterator([$indexInfo]));
+
+        $this->assertSame(['_id_'], $manager->existingIndexNames($collection));
+        $this->assertSame([], $manager->dropManagedIndexes($collection));
+    }
 }

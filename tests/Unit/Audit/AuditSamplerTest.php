@@ -37,4 +37,21 @@ class AuditSamplerTest extends TestCase
         $this->assertTrue($highRollSampler->shouldSample(100, 'GET'));
         $this->assertFalse($lowRollSampler->shouldSample(0, 'GET'));
     }
+
+    #[Test]
+    public function maneja_metodos_en_minusculas_limites_exactos_y_generador_por_defecto(): void
+    {
+        $exactBoundary = new AuditSampler(static fn (): int => 50);
+
+        $this->assertTrue($exactBoundary->shouldSample(50, 'get'));
+        $this->assertFalse($exactBoundary->shouldSample(49, 'get'));
+        $this->assertTrue($exactBoundary->shouldSample(50, ' head '));
+        $this->assertTrue($exactBoundary->shouldSample(0, 'options'));
+        $this->assertFalse($exactBoundary->shouldSample(-10, 'GET'));
+        $this->assertTrue($exactBoundary->shouldSample(150, 'GET'));
+
+        $defaultSampler = new AuditSampler();
+        $this->assertTrue($defaultSampler->shouldSample(100, 'GET'));
+        $this->assertFalse($defaultSampler->shouldSample(0, 'GET'));
+    }
 }

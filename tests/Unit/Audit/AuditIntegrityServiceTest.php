@@ -319,4 +319,47 @@ class AuditIntegrityServiceTest extends TestCase
         $this->assertFalse($reportGap['valid']);
         $this->assertSame(['evt-c3'], $reportGap['broken_links']);
     }
+
+    #[Test]
+    public function deshabilitado_persiste_sin_firmar_y_verify_document_rechaza_sin_integridad(): void
+    {
+        config()->set('audit.integrity.enabled', false);
+        $this->assertFalse($this->service->isEnabled());
+
+        $persisted = null;
+        $result = $this->service->signAndPersist(['event_uuid' => 'evt-plain'], static function (array $doc) use (&$persisted): void {
+            $persisted = $doc;
+        });
+
+        $this->assertArrayNotHasKey('integridad', $result);
+        $this->assertSame($result, $persisted);
+        $this->assertFalse($this->service->verifyDocument($result));
+    }
+
+    #[Test]
+    public function verify_chain_maneja_documentos_sin_firma_y_coleccion_vacia(): void
+    {
+        $emptyReport = $this->service->verifyChain([]);
+        $this->assertTrue($emptyReport['valid']);
+        $this->assertSame(0, $emptyReport['checked']);
+
+        $unsigned = ['event_uuid' => 'legacy-1', 'accion' => ['permiso' => 'x']];
+        $signed = $this->service->signDocument(['event_uuid' => 'signed-1'], AuditIntegrityService::GENESIS_HASH);
+
+        $report = $this->service->verifyChain([$unsigned, $signed]);
+        $this->assertTrue($report['valid']);
+        $this->assertSame(2, $report['checked']);
+        $this->assertSame(1, $report['signed_count']);
+        $this->assertSame(1, $report['unsigned_count']);
+    }
+
+    #[Test]
+    public function resolve_last_hash_retorna_genesis_cuando_coleccion_esta_vacia(): void
+    {
+        $this->service->forgetCachedLastHash();
+        $collection = Mockery::mock(Collection::class);
+        $collection->shouldReceive('findOne')->once()->andReturn(null);
+
+        $this->assertSame(AuditIntegrityService::GENESIS_HASH, $this->service->resolveLastHash($collection));
+    }
 }

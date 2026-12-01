@@ -98,4 +98,43 @@ class AuditFallbackStorageTest extends TestCase
         $this->assertSame(1, $summary['remaining']);
         $this->assertSame(1, $this->storage->countPending());
     }
+
+    #[Test]
+    public function reporta_estado_habilitado_directorio_y_cero_pendientes_cuando_no_existe_carpeta(): void
+    {
+        $this->assertTrue($this->storage->isEnabled());
+        $this->assertSame($this->tempDir, $this->storage->directory());
+        $this->assertSame([], $this->storage->listPendingFiles());
+        $this->assertSame(0, $this->storage->countPending());
+
+        config()->set('audit.fallback.enabled', false);
+        $this->assertFalse($this->storage->isEnabled());
+    }
+
+    #[Test]
+    public function replay_respeta_el_limite_de_lote(): void
+    {
+        $this->storage->store(['event_uuid' => 'evt-1', 'created_at' => now()]);
+        $this->storage->store(['event_uuid' => 'evt-2', 'created_at' => now()]);
+        $this->storage->store(['event_uuid' => 'evt-3', 'created_at' => now()]);
+
+        $summary = $this->storage->replayPending(2, static function (array $doc): void {
+            // OK
+        });
+
+        $this->assertSame(2, $summary['replayed']);
+        $this->assertSame(0, $summary['failed']);
+        $this->assertSame(1, $summary['remaining']);
+    }
+
+    #[Test]
+    public function read_document_lanza_excepcion_ante_archivo_inexistente_o_corrupto(): void
+    {
+        mkdir($this->tempDir, 0750, true);
+        $corruptPath = $this->tempDir . '/corrupt.audit.enc';
+        file_put_contents($corruptPath, 'no-es-cifrado-valido');
+
+        $this->expectException(\Illuminate\Contracts\Encryption\DecryptException::class);
+        $this->storage->readDocument($corruptPath);
+    }
 }

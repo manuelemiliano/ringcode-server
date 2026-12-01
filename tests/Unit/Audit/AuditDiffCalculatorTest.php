@@ -180,4 +180,79 @@ class AuditDiffCalculatorTest extends TestCase
         $this->assertSame(['rol' => 'Auditor'], $result->despues);
         $this->assertSame(['rol'], $result->camposModificados);
     }
+
+    #[Test]
+    public function devuelve_resultado_vacio_cuando_no_hay_cambios_reales_ni_snapshots(): void
+    {
+        $result = $this->calculator->calculate(
+            rawChanges: [],
+            manualBefore: null,
+            manualAfter: null,
+            policy: $this->makePolicy(),
+            sanitizer: $this->sanitizer,
+        );
+
+        $this->assertFalse($result->hasChanges());
+        $this->assertSame([], $result->antes);
+        $this->assertSame([], $result->despues);
+        $this->assertSame([], $result->camposModificados);
+        $this->assertSame([], $result->entidades);
+    }
+
+    #[Test]
+    public function conserva_cambio_en_campo_enmascarado_cuando_valor_enmascarado_coincide_pero_el_real_cambio(): void
+    {
+        $result = $this->calculator->calculate(
+            rawChanges: [
+                [
+                    'entity' => 'Usuario',
+                    'entity_id' => 7,
+                    'event' => 'updated',
+                    'before' => ['correo' => 'carlos.uno@empresa.com', 'activo' => true],
+                    'after' => ['correo' => 'carlos.dos@empresa.com', 'activo' => '1'],
+                ],
+            ],
+            manualBefore: null,
+            manualAfter: null,
+            policy: $this->makePolicy(),
+            sanitizer: $this->sanitizer,
+        );
+
+        // 'activo' true vs '1' es equivalente y se omite; 'correo' ambos enmascaran a c***@empresa.com pero cambió
+        $this->assertTrue($result->hasChanges());
+        $this->assertSame(['correo' => 'c***@empresa.com'], $result->antes);
+        $this->assertSame(['correo' => 'c***@empresa.com'], $result->despues);
+        $this->assertSame(['correo'], $result->camposModificados);
+    }
+
+    #[Test]
+    public function actualiza_evento_de_entidad_a_deleted_si_primero_se_crea_o_actualiza_y_luego_se_elimina(): void
+    {
+        $result = $this->calculator->calculate(
+            rawChanges: [
+                [
+                    'entity' => 'Role',
+                    'entity_id' => 5,
+                    'event' => 'updated',
+                    'before' => ['name' => 'Viejo'],
+                    'after' => ['name' => 'Nuevo'],
+                ],
+                [
+                    'entity' => 'Role',
+                    'entity_id' => 5,
+                    'event' => 'deleted',
+                    'before' => ['name' => 'Nuevo'],
+                    'after' => [],
+                ],
+            ],
+            manualBefore: null,
+            manualAfter: null,
+            policy: $this->makePolicy(),
+            sanitizer: $this->sanitizer,
+        );
+
+        $this->assertSame([
+            ['tipo' => 'Role', 'id' => 5, 'evento' => 'deleted'],
+        ], $result->entidades);
+    }
 }

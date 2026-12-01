@@ -227,4 +227,50 @@ class AuditSanitizerTest extends TestCase
         $l3 = $l2['l3'];
         $this->assertSame('[MAX_DEPTH_TRUNCATED]', $l3['_truncated']);
     }
+
+    #[Test]
+    public function sanitize_url_retorna_sin_cambios_si_no_tiene_query_ni_credenciales(): void
+    {
+        $policy = $this->makePolicy();
+
+        $empty = $this->sanitizer->sanitizeUrl('', $policy);
+        $this->assertSame(['url' => '', 'redacted_fields' => []], $empty);
+
+        $plain = $this->sanitizer->sanitizeUrl('https://manuti.local/admin/usuarios/10', $policy);
+        $this->assertSame('https://manuti.local/admin/usuarios/10', $plain['url']);
+        $this->assertSame([], $plain['redacted_fields']);
+    }
+
+    #[Test]
+    public function sanitiza_snapshots_objetos_cabeceras_en_arreglo_y_json_invalido(): void
+    {
+        $policy = $this->makePolicy(
+            mode: AuditCaptureMode::DiffAntesDespues,
+            denylist: ['secret'],
+            maskedFields: ['correo'],
+        );
+
+        $snapshot = $this->sanitizer->sanitizeSnapshot([
+            'correo' => 'juan@ejemplo.com',
+            'secret' => 'omitir',
+            'objeto' => new \stdClass(),
+            'json_roto' => '{"correo": "roto@ejemplo.com"',
+        ], $policy);
+
+        $this->assertArrayNotHasKey('secret', $snapshot->data);
+        $this->assertSame('j***@ejemplo.com', $snapshot->data['correo']);
+        $this->assertSame('[object:stdClass]', $snapshot->data['objeto']);
+        $this->assertIsString($snapshot->data['json_roto']);
+        $this->assertStringContainsString('r***@ejemplo.com', $snapshot->data['json_roto']);
+
+        $headers = $this->sanitizer->sanitizeHeaders([
+            'X-Emails' => ['uno@ejemplo.com', 'dos@ejemplo.com'],
+            'X-Ignored-Object' => new \stdClass(),
+            'X-Numeric' => 42,
+        ], $policy);
+
+        $this->assertSame(['u***@ejemplo.com', 'd***@ejemplo.com'], $headers->data['X-Emails']);
+        $this->assertArrayNotHasKey('X-Ignored-Object', $headers->data);
+        $this->assertSame(42, $headers->data['X-Numeric']);
+    }
 }
