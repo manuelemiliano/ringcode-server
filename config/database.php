@@ -100,6 +100,21 @@ return [
                 'database' => env('DB_MONGO_AUTH_DATABASE', 'admin'),
             ],
         ],
+
+        // Conexión opcional con permisos elevados exclusivos para purga (privacy:prune-logs),
+        // permitiendo restringir la conexión principal 'mongodb' únicamente a insert y find.
+        'mongodb_prune' => [
+            'driver' => 'mongodb',
+            'dsn' => env('MONGODB_PRUNE_DSN', env('MONGODB_DSN')),
+            'host' => env('DB_MONGO_PRUNE_HOST', env('DB_MONGO_HOST')),
+            'port' => env('DB_MONGO_PRUNE_PORT', env('DB_MONGO_PORT')),
+            'database' => env('DB_MONGO_PRUNE_DATABASE', env('DB_MONGO_DATABASE')),
+            'username' => env('DB_MONGO_PRUNE_USERNAME', env('DB_MONGO_USERNAME')),
+            'password' => env('DB_MONGO_PRUNE_PASSWORD', env('DB_MONGO_PASSWORD')),
+            'options' => [
+                'database' => env('DB_MONGO_PRUNE_AUTH_DATABASE', env('DB_MONGO_AUTH_DATABASE', 'admin')),
+            ],
+        ],
         
         'pgsql' => [
             'driver' => 'pgsql',

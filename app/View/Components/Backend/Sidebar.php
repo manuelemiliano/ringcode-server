@@ -63,7 +63,8 @@ class Sidebar extends Component
                 'any_permission' => [
                     'roles.view', 'permissions.view', 'system.config', 'legal.view',
                     'users.view', 'horizon.view', 'sessions.manage', 'audit.search',
-                    'audit.view', 'catalogos.view', 'system.errors', 'architecture.view',
+                    'audit.view', 'audit.policies.manage', 'audit.retention.manage',
+                    'catalogos.view', 'system.errors', 'architecture.view',
                 ],
                 'submenu' => [
                     // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
@@ -91,7 +92,34 @@ class Sidebar extends Component
                     ['title' => 'Control de Usuarios', 'route' => 'admin.users.index', 'permission' => 'users.view'],
                     ['title' => 'Laravel Horizon', 'route' => 'horizon.index', 'permission' => 'horizon.view'],
                     ['title' => 'Control de Sesiones', 'route' => 'admin.sessions.index', 'permission' => 'sessions.manage'],
-                    ['title' => 'Auditoría', 'route' => 'admin.auditoria.index', 'permission' => 'audit.search'],
+                    // SUB-NIVEL: SEGURIDAD Y AUDITORÍA UNIVERSAL
+                    [
+                        'title' => 'Auditoría Universal',
+                        'active_prefixes' => ['admin.auditoria'],
+                        'any_permission' => ['audit.view', 'audit.search', 'audit.policies.manage', 'audit.retention.manage'],
+                        'submenu' => [
+                            [
+                                'title' => 'Tablero y Salud',
+                                'route' => 'admin.auditoria.dashboard',
+                                'permission' => 'audit.view',
+                            ],
+                            [
+                                'title' => 'Explorador Forense',
+                                'route' => 'admin.auditoria.bitacora',
+                                'permission' => 'audit.search',
+                            ],
+                            [
+                                'title' => 'Políticas de Captura',
+                                'route' => 'admin.auditoria.politicas.index',
+                                'permission' => 'audit.policies.manage',
+                            ],
+                            [
+                                'title' => 'Retención y Legal Hold',
+                                'route' => 'admin.auditoria.retencion.index',
+                                'permission' => 'audit.retention.manage',
+                            ],
+                        ],
+                    ],
                     ['title' => 'Errores del Sistema', 'route' => 'admin.errors.index', 'permission' => 'system.errors'],
                     ['title' => 'Registro de accesos', 'route' => 'admin.logs.index', 'permission' => 'audit.view'],
                     ['title' => 'Catálogos', 'route' => 'admin.catalogos.index', 'permission' => 'catalogos.view'],

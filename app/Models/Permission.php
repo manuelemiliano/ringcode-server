@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Observers\PermissionObserver;
+use App\Traits\TracksAuditChanges;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -19,10 +22,11 @@ use Illuminate\Support\Collection;
  * @property \Carbon\Carbon|null $updated_at
  * @property-read Collection<int, \App\Models\Role> $roles
  */
+#[ObservedBy([PermissionObserver::class])]
 class Permission extends Model
 {
     /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
-    use HasFactory;
+    use HasFactory, TracksAuditChanges;
 
     protected $table = 'permissions';
 

@@ -24,6 +24,11 @@ Schedule::command('privacy:prune-logs')
     ->dailyAt('03:00')
     ->onOneServer(); // Bloqueo atómico activo
 
+// 1b. Re-inyección automática de respaldo cifrado en disco cuando MongoDB se recupera
+Schedule::command('audit:replay-fallback')
+    ->everyFiveMinutes()
+    ->onOneServer();
+
 // 2. Sistema de Backup (Lógica dinámica)
 Schedule::call(function () {
     // 1. Leemos configuración

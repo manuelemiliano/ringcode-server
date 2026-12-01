@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\TracksAuditChanges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,7 +28,7 @@ use Illuminate\Support\Collection;
  */
 class Documento extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, TracksAuditChanges;
 
     protected $table = 'documentos';
 

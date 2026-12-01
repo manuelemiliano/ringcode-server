@@ -29,18 +29,31 @@
            <h3 class="kt-card-title">
             {{ $permission->exists ? 'Editar Permiso:' : 'Nuevo Permiso' }}
            </h3>
-           <div class="flex items-center gap-2">
+           <div class="flex items-center gap-3">
             <label class="kt-label">
              <input type="checkbox" 
                     name="auditable" 
                     id="chk_audit" 
                     class="kt-switch kt-switch-sm" 
                     {{ old('auditable', $permission->auditable) ? 'checked' : '' }}
-                    type="checkbox" 
                     value="1"
                 />
              Auditar
             </label>
+            @can('audit.policies.manage')
+                @php
+                    $policyLinkUrl = ($permission->exists && isset($auditPolicy) && $auditPolicy instanceof \App\Models\AuditPolicy)
+                        ? route('admin.auditoria.politicas.edit', $auditPolicy->id)
+                        : route('admin.auditoria.politicas.index', $permission->exists ? ['permission_slug' => $permission->slug] : []);
+                @endphp
+                <a id="link_configure_audit_policy"
+                   href="{{ $policyLinkUrl }}"
+                   class="kt-btn kt-btn-xs kt-btn-outline {{ old('auditable', $permission->auditable) ? '' : 'hidden' }}"
+                   title="Configurar política dinámica de captura para este permiso">
+                    <i class="ki-filled ki-setting-2"></i>
+                    Configurar política de captura
+                </a>
+            @endcan
            </div>
           </div>
           <div class="kt-card-content lg:py-7.5 py-5">
@@ -162,5 +175,15 @@
             document.getElementById('slug_input').value = val;
         @endif
     });
+    // Sincronizar enlace directo a Política de Captura según switch Auditable
+    const chkAudit = document.getElementById('chk_audit');
+    const policyLink = document.getElementById('link_configure_audit_policy');
+    if (chkAudit && policyLink) {
+        const syncPolicyLink = function () {
+            policyLink.classList.toggle('hidden', !chkAudit.checked);
+        };
+        chkAudit.addEventListener('change', syncPolicyLink);
+        syncPolicyLink();
+    }
 </script>
 @endsection

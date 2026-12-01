@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ConfiguracionSistema;
+use App\Services\Audit\AuditPolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -19,8 +20,9 @@ class SystemConfigController extends Controller
      */
     public function clearSystemCache(): RedirectResponse
     {
-        // 1. Limpiar datos de configuración en Redis (Lo más importante)
+        // 1. Limpiar datos de configuración y políticas de auditoría en Redis (Lo más importante)
         Cache::forget('global_site_config');
+        app(AuditPolicyResolver::class)->flushCache();
 
         // 2. Limpiar caché de Vistas (Blade compilado)
         Artisan::call('view:clear');

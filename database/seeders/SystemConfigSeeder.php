@@ -165,6 +165,46 @@ class SystemConfigSeeder extends Seeder
                 'tipo_dato' => 'number',
                 'descripcion' => 'Días de retención de logs. Los registros más antiguos serán eliminados permanentemente.'
             ],
+            [
+                'clave' => 'audit_enabled',
+                'valor' => 'true',
+                'categoria' => 'Cumplimiento Normativo',
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Habilita o deshabilita globalmente la política por defecto del motor de auditoría.'
+            ],
+            [
+                'clave' => 'audit_default_capture_mode',
+                'valor' => 'payload_filtered',
+                'categoria' => 'Cumplimiento Normativo',
+                'tipo_dato' => 'string',
+                'descripcion' => 'Modo de captura global por defecto (metadata_only, payload_filtered, diff_antes_despues, full_sanitized).'
+            ],
+            [
+                'clave' => 'audit_default_denylist',
+                'valor' => json_encode([
+                    'password',
+                    'password_confirmation',
+                    'current_password',
+                    '_token',
+                    '_method',
+                    'secret',
+                    'token',
+                    'access_token',
+                    'refresh_token',
+                    'authorization',
+                    'api_key',
+                ]),
+                'categoria' => 'Cumplimiento Normativo',
+                'tipo_dato' => 'array',
+                'descripcion' => 'Campos excluidos globalmente por defecto en los registros de auditoría.'
+            ],
+            [
+                'clave' => 'audit_default_sampling_rate',
+                'valor' => '100',
+                'categoria' => 'Cumplimiento Normativo',
+                'tipo_dato' => 'number',
+                'descripcion' => 'Porcentaje de muestreo global por defecto para eventos de auditoría (1 a 100).'
+            ],
             // --- GRUPO: RESPALDOS Y RECUPERACIÓN ---
             [
                 'clave' => 'backup_enabled',

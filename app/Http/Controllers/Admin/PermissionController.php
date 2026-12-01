@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditPolicy;
 use App\Models\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -136,8 +137,9 @@ class PermissionController extends Controller
     {
         $modules = Permission::select('module')->distinct()->pluck('module');
         $pageTitle = 'Editar permiso';
+        $auditPolicy = AuditPolicy::query()->forPermission($permission->slug)->first();
 
-        return view('admin.permissions.form', compact('permission', 'modules', 'pageTitle'));
+        return view('admin.permissions.form', compact('permission', 'modules', 'pageTitle', 'auditPolicy'));
     }
 
     /**

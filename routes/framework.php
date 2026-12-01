@@ -3,6 +3,8 @@
 // routes/framework.php
 use App\Http\Controllers\Admin\ActiveSessionController;
 use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\AuditPolicyController;
+use App\Http\Controllers\Admin\AuditRetentionController;
 use App\Http\Controllers\Admin\CatalogoController;
 use App\Http\Controllers\Admin\LegalDocumentController;
 use App\Http\Controllers\Admin\LogAccessController;
@@ -192,17 +194,74 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     ->middleware('can:system.config') // Mismo permiso que editar config
     ->name('admin.config.cache');    
 
-    // Auditorías en MongoDB
+    // Auditorías en MongoDB (rutas legadas preservadas)
     Route::controller(AuditController::class)->prefix('auditoria')->name('admin.auditoria.')->group(function () {
         Route::get('/', 'index')->middleware('can:audit.search')->name('index');
         Route::get('/api', 'data')->middleware('can:audit.search')->name('data');
-    }); 
+    });
 
+    // Módulo Completo de Auditoría Universal (/administracion/auditoria/*)
+    Route::prefix('administracion/auditoria')->name('admin.auditoria.')->group(function () {
+        // 1. Tablero Ejecutivo y Salud de Auditoría
+        Route::get('/dashboard', [AuditController::class, 'dashboard'])
+            ->middleware('can:audit.view')
+            ->name('dashboard');
+        Route::post('/dashboard/verify-integrity', [AuditController::class, 'verifyIntegrity'])
+            ->middleware('can:audit.view')
+            ->name('dashboard.verify_integrity');
+        Route::post('/dashboard/replay-fallback', [AuditController::class, 'replayFallback'])
+            ->middleware('can:audit.view')
+            ->name('dashboard.replay_fallback');
 
-    // Auditorías en MongoDB
+        // 2. Explorador Forense Unificado & 3. Inspector de Evento y Comparador Diff
+        Route::get('/bitacora', [AuditController::class, 'index'])
+            ->middleware('can:audit.search')
+            ->name('bitacora');
+        Route::get('/bitacora/data', [AuditController::class, 'data'])
+            ->middleware('can:audit.search')
+            ->name('bitacora.data');
+        Route::get('/bitacora/exportar', [AuditController::class, 'export'])
+            ->middleware('can:audit.search')
+            ->name('bitacora.export');
+        Route::get('/bitacora/{id}/json', [AuditController::class, 'inspectJson'])
+            ->middleware('can:audit.search')
+            ->name('show.json');
+        Route::get('/bitacora/{id}', [AuditController::class, 'show'])
+            ->middleware('can:audit.search')
+            ->name('show');
+
+        // 4. Gestor de Políticas de Auditoría (CRUD + Buscador AJAX + Sandbox)
+        Route::prefix('politicas')->name('politicas.')->controller(AuditPolicyController::class)->middleware('can:audit.policies.manage')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/api', 'data')->name('data');
+            Route::get('/permisos-auditables', 'searchPermissions')->name('permissions.search');
+            Route::post('/sandbox', 'sandbox')->name('sandbox');
+            Route::get('/crear', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{policy}/editar', 'edit')->name('edit');
+            Route::put('/{policy}', 'update')->name('update');
+            Route::patch('/{policy}/toggle', 'toggleActive')->name('toggle');
+            Route::delete('/{policy}', 'destroy')->name('destroy');
+        });
+
+        // 5. Gobierno de Retención y Legal Hold
+        Route::prefix('retencion')->name('retencion.')->controller(AuditRetentionController::class)->middleware('can:audit.retention.manage')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/preview', 'preview')->name('preview');
+            Route::post('/legal-hold', 'toggleLegalHold')->name('legal_hold');
+            Route::post('/purgar', 'executePrune')->name('prune');
+        });
+    });
+
+    // Alias API propuesto en documentación (/api/administracion/auditoria/data)
+    Route::get('/api/administracion/auditoria/data', [AuditController::class, 'data'])
+        ->middleware('can:audit.search')
+        ->name('admin.auditoria.api.data');
+
+    // Timeline de Auditoría de Usuario
     Route::controller(AuditController::class)->prefix('admin/auditoria')->name('admin.auditoria.')->group(function () {
         Route::get('/timeline/{userId}', 'userTimeline')->middleware('can:audit.search')->name('timeline');
-    }); 
+    });
 
     // Módulo de Catálogos
     Route::controller(CatalogoController::class)->prefix('catalogos')->name('admin.catalogos.')->group(function () {

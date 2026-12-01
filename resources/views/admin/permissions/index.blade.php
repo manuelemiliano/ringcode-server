@@ -181,6 +181,7 @@
      data-api-url="{{ route('admin.permissions.data') }}"
      data-edit-url="{{ route('admin.permissions.edit', 0) }}"
      data-destroy-url="{{ route('admin.permissions.destroy', 0) }}"
+     data-policies-url="{{ auth()->user()?->can('audit.policies.manage') ? route('admin.auditoria.politicas.index') : '' }}"
 ></div>
 
 @push('scripts')

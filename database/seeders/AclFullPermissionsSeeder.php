@@ -103,9 +103,11 @@ class AclFullPermissionsSeeder extends Seeder
         // --- MÓDULO: SEGURIDAD Y AUDITORÍA ---
         $securityPermissions = [
             'sessions.manage' => ['name' => 'Gestionar Sesiones Activas', 'module' => 'Seguridad'],
-            'audit.view' => ['name' => 'Ver Bitácora de Accesos', 'module' => 'Auditoría'],
-            'audit.search' => ['name' => 'Búsqueda avanzada en Auditoría', 'module' => 'Auditoría'],
-            'audit.export' => ['name' => 'Exportar Logs', 'module' => 'Auditoría'],
+            'audit.view' => ['name' => 'Ver Bitácora de Accesos y Tablero de Auditoría', 'module' => 'Auditoría'],
+            'audit.search' => ['name' => 'Búsqueda avanzada e Inspección en Auditoría', 'module' => 'Auditoría'],
+            'audit.export' => ['name' => 'Exportar Logs de Auditoría', 'module' => 'Auditoría'],
+            'audit.policies.manage' => ['name' => 'Gestionar Políticas de Auditoría', 'module' => 'Auditoría'],
+            'audit.retention.manage' => ['name' => 'Gestionar Retención y Legal Hold', 'module' => 'Auditoría'],
             'api.tokens.manage' => ['name' => 'Gestionar API Keys', 'module' => 'Seguridad'],
         ];
 

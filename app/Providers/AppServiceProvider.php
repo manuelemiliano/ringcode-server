@@ -4,8 +4,20 @@ namespace App\Providers;
 
 use App\Models\ConfiguracionSistema;
 use App\Models\Usuario;
+use App\Services\Audit\AuditChangeCollector;
+use App\Services\Audit\AuditDashboardService;
+use App\Services\Audit\AuditDiffCalculator;
+use App\Services\Audit\AuditFallbackStorage;
+use App\Services\Audit\AuditIntegrityService;
+use App\Services\Audit\AuditMongoIndexManager;
+use App\Services\Audit\AuditPolicyResolver;
+use App\Services\Audit\AuditRetentionService;
+use App\Services\Audit\AuditSampler;
+use App\Services\Audit\AuditSanitizer;
+use App\Services\Audit\CorrelationContext;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -19,7 +31,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(AuditPolicyResolver::class);
+        $this->app->singleton(AuditMongoIndexManager::class);
+        $this->app->singleton(AuditSanitizer::class);
+        $this->app->singleton(AuditSampler::class);
+        $this->app->singleton(AuditDiffCalculator::class);
+        $this->app->singleton(CorrelationContext::class);
+        $this->app->singleton(AuditIntegrityService::class);
+        $this->app->singleton(AuditFallbackStorage::class);
+        $this->app->singleton(AuditRetentionService::class);
+        $this->app->singleton(AuditDashboardService::class);
+        $this->app->scoped(AuditChangeCollector::class);
     }
 
     /**
@@ -32,6 +54,13 @@ class AppServiceProvider extends ServiceProvider
         if (is_string($appUrl) && str_starts_with($appUrl, 'https://')) {
             URL::forceScheme('https');
         }
+
+        // 0b. Propagación automática de correlation_id en payloads de colas (Horizon / Redis)
+        Queue::createPayloadUsing(static function (): array {
+            $correlationId = app(CorrelationContext::class)->current();
+
+            return $correlationId !== null ? ['correlation_id' => $correlationId] : [];
+        });
 
         // 1. UI Composer (Menú lateral)
         try {

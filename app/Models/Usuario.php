@@ -18,6 +18,8 @@ use App\Models\Role;
 use App\Models\DocumentoAceptacion;
 use App\Models\LostPassword;
 use App\Models\PasswordHistory;
+use App\Services\Audit\AuditChangeCollector;
+use App\Traits\TracksAuditChanges;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -44,7 +46,7 @@ use Laravel\Sanctum\HasApiTokens;
 class Usuario extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UsuarioFactory> */
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, TracksAuditChanges;
 
     protected $table = 'usuarios';
 
@@ -217,36 +219,64 @@ class Usuario extends Authenticatable
             return;
         }
 
+        $encrypted = $this->isEncryptedKey($clave);
+
         // Lógica de Encriptación
         $valorFinal = $valor;
-        if ($this->isEncryptedKey($clave) && !empty($valor)) {
+        if ($encrypted && ! empty($valor)) {
             $valorFinal = Crypt::encryptString($valor);
         }
 
         // 1. Buscar activo
         /** @var ConfiguracionUsuario|null $actual */
         $actual = $this->configuraciones()
-                       ->where('clave', $clave)
-                       ->where('cat_status', $idActivo)
-                       ->first();
+            ->where('clave', $clave)
+            ->where('cat_status', $idActivo)
+            ->first();
 
-        // 2. Versionado
+        // Valor lógico previo en memoria para captura Antes/Después (sin queries extra)
+        $previousLogicalValue = null;
         if ($actual instanceof ConfiguracionUsuario) {
-            // Comparar
-            if ($actual->valor !== $valorFinal) {
-                // AQUÍ ESTABA EL ERROR: Ahora $idHistorico es int garantizado
-                $actual->cat_status = $idHistorico; 
-                $actual->save();
-            } else {
-                return; // Sin cambios
+            $previousLogicalValue = $actual->valor;
+            if ($encrypted && $actual->valor !== '') {
+                try {
+                    $previousLogicalValue = Crypt::decryptString($actual->valor);
+                } catch (\Throwable) {
+                    $previousLogicalValue = '[ENCRYPTED]';
+                }
+            }
+
+            if ($previousLogicalValue === $valor) {
+                return; // Sin cambios reales
             }
         }
 
-        // 3. Crear Nuevo
-        $this->configuraciones()->create([
-            'clave' => $clave,
-            'valor' => $valorFinal, // Guardamos el hash o el texto plano
-            'cat_status' => $idActivo
-        ]);
+        $collector = app(AuditChangeCollector::class);
+
+        // 2. Versionado y creación (pausando tracking de fila cruda EAV para emitir un único diff semántico limpio)
+        $collector->withoutRecording(function () use ($actual, $idHistorico, $clave, $valorFinal, $idActivo): void {
+            if ($actual instanceof ConfiguracionUsuario) {
+                $actual->cat_status = $idHistorico;
+                $actual->save();
+            }
+
+            $this->configuraciones()->create([
+                'clave' => $clave,
+                'valor' => $valorFinal ?? '',
+                'cat_status' => $idActivo,
+            ]);
+        });
+
+        // 3. Registrar transición semántica EAV en memoria si la política activa requiere diff
+        if ($collector->isRecording()) {
+            $collector->recordAttributeChange(
+                entity: $this->auditEntityName(),
+                entityId: $this->resolveAuditEntityId(),
+                attribute: 'eav.' . $clave,
+                before: $previousLogicalValue,
+                after: $valor,
+                event: $actual instanceof ConfiguracionUsuario ? 'updated' : 'created',
+            );
+        }
     }
 }

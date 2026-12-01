@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 // Aseguramos que el modelo Permission sea visible (aunque esté en el mismo namespace)
-use App\Models\Permission; 
+use App\Models\Permission;
+use App\Traits\TracksAuditChanges;
 
 /**
  * @property int $id
@@ -25,7 +26,7 @@ use App\Models\Permission;
 class Role extends Model
 {
     /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, TracksAuditChanges;
 
     protected $table = 'roles';
 

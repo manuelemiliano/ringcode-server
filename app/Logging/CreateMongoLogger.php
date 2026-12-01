@@ -6,8 +6,9 @@ use Monolog\Logger;
 use Monolog\Handler\MongoDBHandler;
 use Monolog\Handler\RotatingFileHandler;
 use Monolog\Handler\FallbackGroupHandler;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\DB;
 use MongoDB\Client;
 use Monolog\LogRecord;
 
@@ -70,10 +71,17 @@ class CreateMongoLogger
             // No podemos hacer $record['extra']['x'] = y.
             // Debemos devolver una copia nueva usando ->with().
             
-            return $record->with(extra: array_merge($record->extra, [
+            $extra = [
                 'env' => App::environment(),
                 'server_ip' => request()->server('SERVER_ADDR') ?? 'cli',
-            ]));
+            ];
+
+            $correlationId = Context::get('correlation_id');
+            if (is_string($correlationId) && $correlationId !== '') {
+                $extra['correlation_id'] = $correlationId;
+            }
+
+            return $record->with(extra: array_merge($record->extra, $extra));
         });
 
         return $logger;

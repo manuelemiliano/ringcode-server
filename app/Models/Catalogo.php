@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\TracksAuditChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -28,7 +29,7 @@ use Illuminate\Support\Collection;
 class Catalogo extends Model
 {
     /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, TracksAuditChanges;
 
     protected $table = 'catalogos';
 

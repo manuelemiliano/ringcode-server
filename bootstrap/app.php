@@ -65,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)
+        $middleware->prepend(\App\Http\Middleware\CorrelationIdMiddleware::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->web(append: [

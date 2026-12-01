@@ -1,76 +1,109 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
+use App\Jobs\ProcessAuditLog;
+use App\Services\Audit\AuditRetentionService;
+use App\Services\Audit\CorrelationContext;
 use Illuminate\Console\Command;
-use App\Models\ConfiguracionSistema;
-use App\Models\LoginLog;
-use App\Models\AuditLog;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class PruneSystemLogs extends Command
 {
     /**
      * El nombre y firma del comando en consola.
      */
-    protected $signature = 'privacy:prune-logs';
+    protected $signature = 'privacy:prune-logs
+                            {--dry-run : Muestra el conteo de registros elegibles sin eliminar datos}';
 
     /**
      * Descripción para php artisan list.
      */
-    protected $description = 'Elimina logs de auditoría y acceso antiguos para cumplir con políticas de retención.';
+    protected $description = 'Elimina logs vencidos respetando retencion_hasta por documento y protegiendo registros bajo Legal Hold.';
 
     /**
      * Ejecuta la consola.
-     * @return int
      */
-    public function handle()
-    {
-        $this->info('Iniciando proceso de depuración de logs...');
+    public function handle(
+        AuditRetentionService $retentionService,
+        CorrelationContext $correlationContext,
+    ): int {
+        $correlationId = $correlationContext->ensure();
+        $isDryRun = (bool) $this->option('dry-run');
 
-        // 1. Obtener configuración
-        // FIX NIVEL 9: Validar mixed antes de castear
-        $valRetencion = ConfiguracionSistema::getValor('security_log_retention_days', 1825);
-        $diasRetencion = is_numeric($valRetencion) ? (int) $valRetencion : 1825;
+        $this->info($isDryRun
+            ? 'Iniciando vista previa (--dry-run) de depuración de logs...'
+            : 'Iniciando proceso de depuración granular de logs...');
 
-        if ($diasRetencion <= 0) {
-            $this->error('Configuración de retención inválida (0 o menos). Abortando para evitar borrado total.');
-            return 1;
+        try {
+            if ($isDryRun) {
+                $preview = $retentionService->previewPrune();
+
+                $this->comment('Corte global de respaldo: ' . $preview['fallback_cutoff']->toDateTimeString() . " ({$preview['retention_days']} días)");
+                $this->line(" -> SQL (login_logs) elegibles             : {$preview['sql_login_logs_eligible']}");
+                $this->line(" -> MongoDB (audit_logs) elegibles         : {$preview['mongo_eligible']}");
+                $this->line(" -> MongoDB protegidos por Legal Hold      : {$preview['mongo_legal_hold_protected']}");
+                $this->info('Vista previa finalizada sin modificar registros.');
+
+                return self::SUCCESS;
+            }
+
+            $result = $retentionService->executePrune();
+        } catch (\InvalidArgumentException $e) {
+            $this->error($e->getMessage() . ' Abortando para evitar borrado total.');
+
+            return self::FAILURE;
+        } catch (\Throwable $e) {
+            $this->error('Error durante la depuración de logs: ' . $e->getMessage());
+
+            return self::FAILURE;
         }
 
-        // 2. Calcular Fecha de Corte
-        $fechaCorte = Carbon::now()->subDays($diasRetencion);
-        $this->comment("Eliminando registros anteriores a: " . $fechaCorte->toDateString());
+        $this->comment('Corte global de respaldo: ' . $result['fallback_cutoff']->toDateTimeString() . " ({$result['retention_days']} días)");
+        $this->info(" -> {$result['deleted_sql']} registros eliminados de SQL (login_logs).");
+        $this->info(" -> {$result['deleted_mongo']} documentos eliminados de MongoDB (respetando retencion_hasta).");
+        $this->info(" -> {$result['mongo_legal_hold_protected']} documentos vencidos preservados por Legal Hold.");
 
-        // 3. Depuración en MariaDB (Login Logs)
-        $this->info("Limpiando MariaDB (login_log)...");
-        
-        // FIX NIVEL 9: Capturamos retorno mixed de delete()
-        $rawDeletedSQL = LoginLog::where('created_at', '<', $fechaCorte)->delete();
-        // Validamos que sea numérico antes de usarlo en strings
-        $deletedSQL = is_numeric($rawDeletedSQL) ? (int) $rawDeletedSQL : 0;
-        
-        $this->info(" -> $deletedSQL registros eliminados de SQL.");
+        Log::info(
+            sprintf(
+                'Privacy Prune: %d logs SQL y %d logs Mongo eliminados (%d protegidos por Legal Hold). Corte respaldo: %s.',
+                $result['deleted_sql'],
+                $result['deleted_mongo'],
+                $result['mongo_legal_hold_protected'],
+                $result['fallback_cutoff']->toIso8601String(),
+            ),
+            ['correlation_id' => $correlationId],
+        );
 
-        // 4. Depuración en MongoDB (Auditoría)
-        $this->info("Limpiando MongoDB (auditoria)...");
-        
-        // FIX NIVEL 9: Capturamos retorno mixed de delete() para Mongo
-        $rawDeletedMongo = AuditLog::where('created_at', '<', $fechaCorte)->delete();
-        $deletedMongo = is_numeric($rawDeletedMongo) ? (int) $rawDeletedMongo : 0;
-        
-        $this->info(" -> $deletedMongo documentos eliminados de NoSQL.");
-
-        // 5. Auditoría del proceso
-        // Ahora $deletedSQL y $deletedMongo son enteros garantizados, seguros para interpolar.
-        \Illuminate\Support\Facades\Log::info("Privacy Prune: Se eliminaron $deletedSQL logs SQL y $deletedMongo logs Mongo anteriores a $fechaCorte.");
+        // Registrar auditoría de la purga ejecutada (cumplimiento ISO 27001 / SOC 2)
+        ProcessAuditLog::dispatch([
+            'correlation_id' => $correlationId,
+            'canal' => 'cli',
+            'usuario_id' => null,
+            'usuario_nombre' => 'SYSTEM (Retention)',
+            'permiso' => 'audit.retention.pruned',
+            'event_key' => 'audit.retention.pruned',
+            'modulo' => 'Auditoría',
+            'name' => 'Depuración programada de bitácoras',
+            'url' => 'CLI',
+            'metodo' => 'COMMAND',
+            'ip' => '127.0.0.1',
+            'user_agent' => 'Artisan',
+            'status' => 200,
+            'payload' => [
+                'deleted_sql' => $result['deleted_sql'],
+                'deleted_mongo' => $result['deleted_mongo'],
+                'mongo_legal_hold_protected' => $result['mongo_legal_hold_protected'],
+                'retention_days_global' => $result['retention_days'],
+                'fallback_cutoff' => $result['fallback_cutoff']->toIso8601String(),
+            ],
+            'created_at' => now(),
+        ]);
 
         $this->info('Proceso completado exitosamente.');
-        return 0;
+
+        return self::SUCCESS;
     }
 }
-
-/*
-ejecutar manualmente con:
-php artisan privacy:prune-logs
-*/

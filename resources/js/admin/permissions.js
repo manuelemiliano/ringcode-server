@@ -5,6 +5,7 @@ const configEl = document.getElementById('permissions-config');
 const API_URL = configEl ? configEl.dataset.apiUrl : '';
 const EDIT_URL_TEMPLATE = configEl ? configEl.dataset.editUrl : '';
 const DESTROY_URL_TEMPLATE = configEl ? configEl.dataset.destroyUrl : '';
+const POLICIES_URL = configEl ? (configEl.dataset.policiesUrl || '') : '';
 
 var KTPermissionsTable = (function () {
     var init = function () {
@@ -41,10 +42,14 @@ var KTPermissionsTable = (function () {
                 module: { title: 'Módulo' },
                 auditable: {
                     title: 'Auditable',
-                    render: function (val) {
-                        return val 
-                            ? '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Sí</span>'
-                            : '<span class="text-gray-300 text-xs">No</span>';
+                    render: function (val, row) {
+                        if (!val) {
+                            return '<span class="text-gray-300 text-xs">No</span>';
+                        }
+                        var policyBtn = POLICIES_URL
+                            ? `<a href="${POLICIES_URL}?permission_slug=${encodeURIComponent(row.slug)}" class="ms-2 text-[11px] text-primary hover:underline" title="Configurar política de captura">Configurar política</a>`
+                            : '';
+                        return `<div class="flex items-center flex-wrap gap-1"><span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Sí</span>${policyBtn}</div>`;
                     }
                 },
                 actions: {

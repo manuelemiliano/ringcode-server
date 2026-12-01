@@ -11,6 +11,7 @@ export default defineConfig({
 
                 // --- NUEVOS MÓDULOS ADMINISTRATIVOS ---
                 'resources/js/admin/audit.js',
+                'resources/js/admin/audit-policies.js',
                 'resources/js/admin/catalogos.js',
                 'resources/js/admin/logs.js',
                 'resources/js/admin/sessions.js',

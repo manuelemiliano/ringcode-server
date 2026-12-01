@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Observers\ConfiguracionSistemaObserver;
+use App\Traits\TracksAuditChanges;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -15,8 +18,11 @@ use Illuminate\Support\Facades\Cache;
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  */
+#[ObservedBy([ConfiguracionSistemaObserver::class])]
 class ConfiguracionSistema extends Model
 {
+    use TracksAuditChanges;
+
     protected $table = 'configuracion_sistema';
 
     protected $fillable = ['clave', 'valor', 'descripcion', 'tipo_dato', 'categoria'];
