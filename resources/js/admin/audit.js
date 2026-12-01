@@ -39,6 +39,7 @@ var KTAuditTable = (function () {
 
         // 2. LISTENER USUARIO
         const filterUserSelect = document.getElementById('filter_user');
+        const dateInput = document.getElementById('kt_daterangepicker_1');
         if (filterUserSelect) {
             filterUserSelect.addEventListener('change', function () {
                 const userId = this.value;
@@ -46,7 +47,7 @@ var KTAuditTable = (function () {
                     console.log('Filtro Usuario:', userId);
                     datatable.search('uid:' + userId);
                     // Limpiar los otros filtros visualmente
-                    if (document.getElementById('kt_daterangepicker_1')) document.getElementById('kt_daterangepicker_1').value = '';
+                    if (dateInput) dateInput.value = '';
                 } else {
                     datatable.search('');
                 }

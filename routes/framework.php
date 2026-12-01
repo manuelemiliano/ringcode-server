@@ -123,11 +123,11 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session'])->group(funct
         ->name('legal.accept');
 });
 
-// Dashboard
-Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
-
 // Rutas Protegidas (Administración)
 Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.force', 'password.expired', 'session.lock','2fa.check'])->group(function () {
+
+    // Dashboard
+    Route::get('/administracion', [AdministracionController::class, 'index'])->name('administracion.index');
 
 
     // Vista principal del panel de arquitectura

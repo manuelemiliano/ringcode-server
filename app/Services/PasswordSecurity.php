@@ -39,6 +39,70 @@ class PasswordSecurity
     }
 
     /**
+     * Obtiene las políticas activas de contraseña para mostrarlas en las vistas.
+     *
+     * @return array{min_length: int, uppercase: bool, lowercase: bool, numbers: bool, symbols: bool}
+     */
+    public static function getPolicies(): array
+    {
+        return [
+            'min_length' => self::getIntConfig('security_password_min_length', 8),
+            'uppercase' => (bool) ConfiguracionSistema::getValor('security_require_uppercase', false),
+            'lowercase' => (bool) ConfiguracionSistema::getValor('security_require_lowercase', false),
+            'numbers' => (bool) ConfiguracionSistema::getValor('security_require_numbers', false),
+            'symbols' => (bool) ConfiguracionSistema::getValor('security_require_symbols', false),
+        ];
+    }
+
+    /**
+     * Obtiene el límite configurado del historial de contraseñas.
+     *
+     * @param int $default
+     * @return int
+     */
+    public static function getHistoryLimit(int $default = 3): int
+    {
+        return self::getIntConfig('security_history_limit', $default);
+    }
+
+    /**
+     * Valida que la nueva contraseña no coincida con la actual ni con el historial,
+     * registra el historial y actualiza la contraseña del usuario.
+     *
+     * @param Usuario $user
+     * @param string $newPassword
+     * @param bool $clearForceFlag
+     * @return string|null Mensaje de error si falla alguna validación; null si se actualizó correctamente.
+     */
+    public static function applyPasswordChange(Usuario $user, string $newPassword, bool $clearForceFlag = false): ?string
+    {
+        if (Hash::check($newPassword, $user->password)) {
+            return 'La nueva contraseña debe ser diferente a la contraseña actual.';
+        }
+
+        if (! self::checkHistory($user, $newPassword)) {
+            $limit = self::getHistoryLimit();
+
+            return "No puedes repetir tus últimas {$limit} contraseñas.";
+        }
+
+        self::storeHistory($user, $user->password);
+
+        $attributes = [
+            'password' => Hash::make($newPassword),
+            'password_changed_at' => now(),
+        ];
+
+        if ($clearForceFlag) {
+            $attributes['must_change_password'] = false;
+        }
+
+        $user->update($attributes);
+
+        return null;
+    }
+
+    /**
      * Valida que la nueva contraseña no esté en el historial.
      * @param Usuario $user
      * @param string $newPassword

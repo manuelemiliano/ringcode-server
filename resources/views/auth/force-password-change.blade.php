@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @include('layouts.backend.partials.head')
  <body class="antialiased flex h-full text-base text-foreground bg-background">
 @include('layouts.backend.partials.thememode')
@@ -10,7 +10,7 @@
   <div class="grid lg:grid-cols-2 grow">
    <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
     <div class="kt-card max-w-[370px] w-full">
-     <form action="{{ route('password.force.update') }}" method="POST" class="kt-card-content flex flex-col gap-5 p-10" method="post">
+     <form action="{{ route('password.force.update') }}" method="POST" class="kt-card-content flex flex-col gap-5 p-10">
       @csrf
       <div class="text-center">
        <h3 class="text-lg font-medium text-mono">
@@ -46,7 +46,7 @@
         Nueva Contraseña
        </label>
        <label class="kt-input" data-kt-toggle-password="true">
-        <input type="password" name="password" required placeholder="Ingrese su nuena contraseña" value=""/>
+        <input type="password" name="password" required placeholder="Ingrese su nueva contraseña" value=""/>
         <div class="kt-btn kt-btn-sm kt-btn-ghost kt-btn-icon bg-transparent! -me-1.5" data-kt-toggle-password-trigger="true">
          <span class="kt-toggle-password-active:hidden">
           <i class="ki-filled ki-eye text-muted-foreground">
@@ -157,7 +157,7 @@
         <span class="text-secondary-foreground">
         ¿Desea elegirla en otro momento?
         </span>
-        <button type="submit" class="font-medium kt-link" href="html/demo1/authentication/classic/sign-in.html">
+        <button type="submit" class="font-medium kt-link">
         Cerrar sesión
         </button>
         </div><br><br>

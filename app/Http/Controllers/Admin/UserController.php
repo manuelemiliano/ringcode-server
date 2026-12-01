@@ -17,6 +17,7 @@ use App\Events\UserConfigUpdated;
 use App\Events\UserSessionTerminated;
 use App\Events\ActiveSessionsChanged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Jobs\Sso\RegistrarSuspensionEnSso;
 
 class UserController extends Controller
@@ -221,7 +222,14 @@ class UserController extends Controller
             DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
 
             // B. Kill-switch WebSocket LOCAL — solo este aplicativo (sin cambios)
-            UserSessionTerminated::dispatch($user->id);
+            try {
+                UserSessionTerminated::dispatch($user->id);
+            } catch (\Throwable $e) {
+                Log::warning('No se pudo emitir UserSessionTerminated por Reverb al actualizar estatus.', [
+                    'user_id' => $user->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
 
             // C. Actualizar Dashboard (sin cambios)
             ActiveSessionsChanged::dispatch('kill', "Estatus Crítico Asignado: {$user->usuario}");
@@ -266,7 +274,14 @@ class UserController extends Controller
         ]);
     
         DB::table('login')->where('usuario_id', $user->id)->update(['open' => false]);
-        UserSessionTerminated::dispatch($user->id);
+        try {
+            UserSessionTerminated::dispatch($user->id);
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo emitir UserSessionTerminated por Reverb al resetear 2FA.', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
         ActiveSessionsChanged::dispatch('kill', "2FA Reseteado: {$user->usuario} (Expulsado)");
     
         return back()->with('success', 'Autenticación 2FA reseteada para este usuario.');

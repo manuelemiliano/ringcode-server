@@ -18,6 +18,11 @@ class CheckForcedPasswordChange
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // En modo SSO las contraseñas se gestionan en el servidor SSO central
+        if (config('sso.mode') === 'remote') {
+            return $next($request);
+        }
+
         /** @var \App\Models\Usuario|null $user */
         $user = Auth::user();
 

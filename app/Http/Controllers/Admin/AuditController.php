@@ -55,8 +55,8 @@ class AuditController extends Controller
             else {
                 $query->where(function ($q) use ($search) {
                     /** @var \Illuminate\Database\Eloquent\Builder<AuditLog> $q */
-                    // $search es string seguro aquí
-                    $regex = new \MongoDB\BSON\Regex($search, 'i');
+                    // $search es string seguro aquí; escapamos caracteres especiales de regex
+                    $regex = new \MongoDB\BSON\Regex(preg_quote($search), 'i');
                     $q->where('usuario_nombre', 'regex', $regex)
                         ->orWhere('permiso', 'regex', $regex)
                         ->orWhere('url', 'regex', $regex)
@@ -67,23 +67,37 @@ class AuditController extends Controller
 
         // --- ORDENAMIENTO ---
         $rawSortField = $request->input('sortField');
-        $sortField = is_string($rawSortField) ? $rawSortField : 'created_at';
-        
+        $sortField = is_string($rawSortField) ? trim($rawSortField) : '';
+
         $rawSortOrder = $request->input('sortOrder');
-        $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
-        
-        if ($sortField === 'null') {
+        $sortOrder = is_string($rawSortOrder) ? trim($rawSortOrder) : '';
+
+        if ($sortField === '' || $sortField === 'null') {
             $sortField = 'created_at';
         }
 
+        if ($sortOrder === '' || $sortOrder === 'null') {
+            $sortOrder = 'desc';
+        }
+
+        $dbSortField = match ($sortField) {
+            'date', 'created_at' => 'created_at',
+            'usuario', 'usuario_nombre' => 'usuario_nombre',
+            'permiso' => 'permiso',
+            'nombre', 'name' => 'name',
+            'details', 'metodo' => 'metodo',
+            'status' => 'status',
+            default => 'created_at',
+        };
+
         $direction = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
-        $query->orderBy($sortField, $direction);
+        $query->orderBy($dbSortField, $direction);
 
         // --- PAGINACIÓN (FIX NIVEL 9) ---
-        // Validamos numeric antes de castear a int
-        $rawSize = $request->input('pageSize') ?? 10;
-        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
-        
+        // KTDataTable envía 'size'; soportamos 'pageSize' como respaldo y acotamos el rango
+        $rawSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($rawSize) ? max(1, min((int) $rawSize, 100)) : 10;
+
         $logs = $query->paginate($perPage);
 
         // --- TRANSFORMACIÓN ---

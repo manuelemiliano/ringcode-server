@@ -10,6 +10,7 @@ use App\Models\Login as LoginModel;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Session;
@@ -117,8 +118,15 @@ class AuthController extends Controller
                 } catch (\Exception $e) {
                     // Ignorado por diseño
                 }
-                    // C. WEBSOCKET KILL SWITCH
+                // C. WEBSOCKET KILL SWITCH
+                try {
                     UserSessionTerminated::dispatch($user->id);
+                } catch (\Throwable $e) {
+                    Log::warning('No se pudo emitir UserSessionTerminated por Reverb durante login.', [
+                        'user_id' => $user->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
 
                 $huboSesionCerrada = true;
             }
@@ -140,6 +148,11 @@ class AuthController extends Controller
             );
 
             ActiveSessionsChanged::dispatch('login', "Nuevo acceso: {$user->usuario}", $user->id);
+
+            if ($user->must_change_password) {
+                return redirect()->route('password.force.show')
+                    ->with('warning', 'El administrador requiere que cambies tu contraseña por seguridad.');
+            }
 
             /** @var RedirectResponse $redirect */
             $redirect = redirect()->intended('administracion');

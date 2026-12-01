@@ -31,6 +31,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $remember_token
  * @property int $cat_status
  * @property \Carbon\Carbon|null $password_changed_at
+ * @property bool $must_change_password
  * @property \Carbon\Carbon|null $email_verified_at
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at

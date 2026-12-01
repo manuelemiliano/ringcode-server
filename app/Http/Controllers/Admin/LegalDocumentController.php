@@ -184,11 +184,11 @@ class LegalDocumentController extends Controller
         $rawSortOrder = $request->input('sortOrder') ?? $request->input('sort.order', 'desc');
         $sortOrder = is_string($rawSortOrder) ? $rawSortOrder : 'desc';
 
-        if ($sortField === 'null') {
+        if ($sortField === 'null' || $sortField === '') {
             $sortField = 'created_at';
         }
 
-        if ($sortOrder === 'null') {
+        if ($sortOrder === 'null' || $sortOrder === '') {
             $sortOrder = 'desc';
         }
 
@@ -196,10 +196,10 @@ class LegalDocumentController extends Controller
         $query->orderBy($sortField, $direction);
 
         // 3. Paginación (FIX NIVEL 9)
-        // Validamos is_numeric antes de castear a int
-        $rawSize = $request->input('pageSize') ?? 10;
-        $perPage = is_numeric($rawSize) ? (int) $rawSize : 10;
-        
+        // KTDataTable envía 'size'; soportamos 'pageSize' como respaldo y acotamos el rango
+        $rawSize = $request->input('size') ?? $request->input('pageSize', 10);
+        $perPage = is_numeric($rawSize) ? max(1, min((int) $rawSize, 100)) : 10;
+
         $docs = $query->paginate($perPage);
 
         $data = $docs->getCollection()->transform(function ($doc) {

@@ -7,6 +7,7 @@ use App\Events\UserSessionTerminated;
 use App\Http\Controllers\Controller;
 use App\Models\Login as LoginModel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Illuminate\View\View; // Importar para el retorno
@@ -63,7 +64,14 @@ class ActiveSessionController extends Controller
 
             $sesionModel->update(['open' => false]);
 
-            UserSessionTerminated::dispatch($usuario->id);
+            try {
+                UserSessionTerminated::dispatch($usuario->id);
+            } catch (\Throwable $e) {
+                Log::warning('No se pudo emitir UserSessionTerminated por Reverb al cerrar sesión activa.', [
+                    'user_id' => $usuario->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
             
             ActiveSessionsChanged::dispatch('kill', "Expulsado: {$usuario->usuario}");
         } else {

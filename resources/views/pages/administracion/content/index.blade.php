@@ -1,0 +1,897 @@
+@php
+    $kpis = $dashboard['kpis'] ?? [];
+    $lastLogin = $dashboard['lastLogin'] ?? ['system' => null, 'currentUser' => null];
+    $auditChart = $dashboard['auditChart'] ?? ['connected' => false, 'labels' => [], 'series' => [], 'recent' => []];
+    $catalogs = $dashboard['catalogs'] ?? [];
+    $legalDocuments = $dashboard['legalDocuments'] ?? [];
+    $servicesHealth = $dashboard['servicesHealth'] ?? [];
+    $readmeParams = $dashboard['readmeParams'] ?? [];
+    $frameworkConfig = $dashboard['frameworkConfig'] ?? [];
+    $serverRequirements = $dashboard['serverRequirements'] ?? ['extensions' => [], 'extensions_ok' => 0, 'extensions_total' => 0, 'paths' => []];
+
+    $usersTotal = (int) ($kpis['users_total'] ?? 0);
+    $usersActive = (int) ($kpis['users_active'] ?? 0);
+    $usersActivePct = $usersTotal > 0 ? (int) round(($usersActive / $usersTotal) * 100) : 0;
+    $users2faPct = $usersTotal > 0 ? (int) round((((int) ($kpis['users_2fa'] ?? 0)) / $usersTotal) * 100) : 0;
+
+    $extTotal = max(1, (int) ($serverRequirements['extensions_total'] ?? 1));
+    $extOk = (int) ($serverRequirements['extensions_ok'] ?? 0);
+    $extPct = (int) round(($extOk / $extTotal) * 100);
+@endphp
+
+@push('custom_css')
+    <style>
+        .channel-stats-bg {
+            background-image: url('{{ asset('assets/media/images/2600x1600/bg-3.png') }}');
+        }
+        .dark .channel-stats-bg {
+            background-image: url('{{ asset('assets/media/images/2600x1600/bg-3-dark.png') }}');
+        }
+        .entry-callout-bg {
+            background-image: url('{{ asset('assets/media/images/2600x1600/2.png') }}');
+        }
+        .dark .entry-callout-bg {
+            background-image: url('{{ asset('assets/media/images/2600x1600/2-dark.png') }}');
+        }
+    </style>
+@endpush
+
+<!-- Header Container -->
+<div class="kt-container-fixed">
+    <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
+        <div class="flex flex-col justify-center gap-2">
+            <h1 class="text-xl font-medium leading-none text-mono">
+                Dashboard de Administración
+            </h1>
+            <div class="flex items-center flex-wrap gap-2 text-sm font-normal text-secondary-foreground">
+                <span>{{ config('app.name') }}</span>
+                <span class="text-muted-foreground">·</span>
+                <span class="kt-badge kt-badge-sm kt-badge-outline {{ config('app.env') === 'production' ? 'kt-badge-success' : 'kt-badge-warning' }}">
+                    {{ strtoupper((string) config('app.env')) }}
+                </span>
+                <span class="text-muted-foreground">·</span>
+                <span>PHP {{ PHP_VERSION }} / Laravel {{ app()->version() }}</span>
+            </div>
+        </div>
+        <div class="flex items-center flex-wrap gap-2.5">
+            @can('audit.search')
+                <a class="kt-btn kt-btn-outline" href="{{ route('admin.auditoria.index') }}">
+                    <i class="ki-filled ki-document text-base"></i>
+                    Auditoría
+                </a>
+            @endcan
+            @can('system.config')
+                <a class="kt-btn kt-btn-outline" href="{{ route('admin.config.index') }}">
+                    <i class="ki-filled ki-setting-2 text-base"></i>
+                    Configuración
+                </a>
+            @endcan
+            @can('edicion.perfil')
+                <a class="kt-btn kt-btn-primary" href="{{ route('profile.edit') }}">
+                    <i class="ki-filled ki-user text-base"></i>
+                    Mi Perfil
+                </a>
+            @endcan
+        </div>
+    </div>
+</div>
+<!-- End Header Container -->
+
+<!-- Main Content Container -->
+<div class="kt-container-fixed pb-10">
+    <div class="grid gap-5 lg:gap-7.5">
+
+        <!-- FILA 1: 4 KPIs (Usuarios, Roles, Permisos, Auditoría Mongo) + Hero Último Logueo & Salud -->
+        <div class="grid lg:grid-cols-3 gap-y-5 lg:gap-7.5 items-stretch">
+            <div class="lg:col-span-1">
+                <div class="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">
+                    <!-- KPI 1: Usuarios -->
+                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-5">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-primary/10 text-primary">
+                                <i class="ki-filled ki-users text-xl"></i>
+                            </span>
+                            @can('users.view')
+                                <a href="{{ route('admin.users.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Usuarios">
+                                    <i class="ki-filled ki-arrow-up-right text-sm"></i>
+                                </a>
+                            @endcan
+                        </div>
+                        <div class="flex flex-col gap-1 pb-4 px-5">
+                            <span class="text-3xl font-semibold text-mono">
+                                {{ number_format($usersTotal) }}
+                            </span>
+                            <span class="text-sm font-normal text-secondary-foreground">
+                                Usuarios ({{ number_format($usersActive) }} activos)
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KPI 2: Roles -->
+                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-5">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-success/10 text-success">
+                                <i class="ki-filled ki-shield-tick text-xl"></i>
+                            </span>
+                            @can('roles.view')
+                                <a href="{{ route('admin.roles.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Roles">
+                                    <i class="ki-filled ki-arrow-up-right text-sm"></i>
+                                </a>
+                            @endcan
+                        </div>
+                        <div class="flex flex-col gap-1 pb-4 px-5">
+                            <span class="text-3xl font-semibold text-mono">
+                                {{ number_format((int) ($kpis['roles_total'] ?? 0)) }}
+                            </span>
+                            <span class="text-sm font-normal text-secondary-foreground">
+                                Roles configurados
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KPI 3: Permisos -->
+                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-5">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-warning/10 text-warning">
+                                <i class="ki-filled ki-key-square text-xl"></i>
+                            </span>
+                            @can('permissions.view')
+                                <a href="{{ route('admin.permissions.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Permisos">
+                                    <i class="ki-filled ki-arrow-up-right text-sm"></i>
+                                </a>
+                            @endcan
+                        </div>
+                        <div class="flex flex-col gap-1 pb-4 px-5">
+                            <span class="text-3xl font-semibold text-mono">
+                                {{ number_format((int) ($kpis['permissions_total'] ?? 0)) }}
+                            </span>
+                            <span class="text-sm font-normal text-secondary-foreground">
+                                Permisos del sistema
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- KPI 4: Documentos en MongoDB (Auditoría) -->
+                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-5">
+                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-info/10 text-info">
+                                <i class="ki-filled ki-data text-xl"></i>
+                            </span>
+                            @can('audit.search')
+                                <a href="{{ route('admin.auditoria.index') }}" class="kt-btn kt-btn-xs kt-btn-icon kt-btn-ghost" title="Ver Auditoría">
+                                    <i class="ki-filled ki-arrow-up-right text-sm"></i>
+                                </a>
+                            @endcan
+                        </div>
+                        <div class="flex flex-col gap-1 pb-4 px-5">
+                            <span class="text-3xl font-semibold text-mono">
+                                {{ number_format((int) ($kpis['audit_total'] ?? 0)) }}
+                            </span>
+                            <span class="text-sm font-normal text-secondary-foreground">
+                                Docs. Auditoría MongoDB
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hero Card: Último Logueo, Sesiones Activas y Salud de Servicios -->
+            <div class="lg:col-span-2">
+                <div class="kt-card h-full">
+                    <div class="kt-card-content p-7.5 lg:p-10 bg-[length:80%] rtl:[background-position:-70%_25%] [background-position:175%_25%] bg-no-repeat entry-callout-bg flex flex-col justify-between gap-6">
+                        <div class="flex flex-col gap-4">
+                            <div class="flex items-center justify-between flex-wrap gap-3">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="inline-flex items-center justify-center size-10 rounded-full bg-primary/10 text-primary">
+                                        <i class="ki-filled ki-entrance-left text-xl"></i>
+                                    </span>
+                                    <div class="flex flex-col">
+                                        <span class="text-xs uppercase font-semibold tracking-wider text-secondary-foreground">
+                                            Control de Acceso y Sesiones
+                                        </span>
+                                        <h2 class="text-xl font-semibold text-mono">
+                                            Último logueo registrado
+                                        </h2>
+                                    </div>
+                                </div>
+                                <span class="kt-badge kt-badge-outline kt-badge-primary">
+                                    <span class="kt-badge-dot"></span>
+                                    {{ number_format((int) ($kpis['active_sessions'] ?? 0)) }} sesión(es) activa(s)
+                                </span>
+                            </div>
+
+                            <div class="grid sm:grid-cols-2 gap-4">
+                                <!-- Último logueo global -->
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border/60 flex flex-col gap-1.5">
+                                    <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
+                                        <i class="ki-filled ki-calendar-tick text-primary"></i>
+                                        Último acceso del sistema
+                                    </span>
+                                    @if(!empty($lastLogin['system']))
+                                        <span class="text-lg font-semibold text-mono">
+                                            {{ $lastLogin['system']['fecha'] }}
+                                        </span>
+                                        <span class="text-xs text-secondary-foreground">
+                                            Usuario: <strong class="text-foreground">{{ $lastLogin['system']['usuario'] }}</strong>
+                                            ({{ $lastLogin['system']['nombre'] }})
+                                        </span>
+                                        <span class="text-xs text-muted-foreground">
+                                            IP: {{ $lastLogin['system']['ip'] }} · {{ $lastLogin['system']['human'] }}
+                                        </span>
+                                    @else
+                                        <span class="text-sm text-muted-foreground">Sin registros de acceso todavía</span>
+                                    @endif
+                                </div>
+
+                                <!-- Último logueo del usuario actual -->
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border/60 flex flex-col gap-1.5">
+                                    <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
+                                        <i class="ki-filled ki-profile-circle text-success"></i>
+                                        Tu última sesión ({{ auth()->user()->usuario ?? 'Actual' }})
+                                    </span>
+                                    @if(!empty($lastLogin['currentUser']))
+                                        <span class="text-lg font-semibold text-mono">
+                                            {{ $lastLogin['currentUser']['fecha'] }}
+                                        </span>
+                                        <span class="text-xs text-secondary-foreground">
+                                            IP: <strong class="text-foreground">{{ $lastLogin['currentUser']['ip'] }}</strong>
+                                        </span>
+                                        <span class="text-xs text-muted-foreground">
+                                            {{ $lastLogin['currentUser']['human'] }}
+                                        </span>
+                                    @else
+                                        <span class="text-sm text-muted-foreground">Sesión activa actual</span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <!-- Estado en vivo de los servicios del framework -->
+                            <div class="flex items-center flex-wrap gap-2 pt-1">
+                                @foreach($servicesHealth as $svc)
+                                    <span class="kt-badge kt-badge-sm kt-badge-outline {{ $svc['ok'] ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                                        <span class="kt-badge-dot"></span>
+                                        {{ $svc['name'] }}: {{ $svc['detail'] }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                    <div class="kt-card-footer justify-center flex-wrap gap-6">
+                        @can('sessions.manage')
+                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.sessions.index') }}">
+                                Gestionar Sesiones Activas
+                            </a>
+                        @endcan
+                        @can('audit.view')
+                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.logs.index') }}">
+                                Ver Registro de Accesos
+                            </a>
+                        @endcan
+                        @can('system.errors')
+                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.errors.index') }}">
+                                Monitor de Errores ({{ number_format((int) ($kpis['system_errors_total'] ?? 0)) }})
+                            </a>
+                        @endcan
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- FIN FILA 1 -->
+
+        <!-- FILA 2: Highlights de Seguridad/Módulos + Gráfica de Actividad de Auditoría MongoDB -->
+        <div class="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <!-- Highlights Card -->
+            <div class="lg:col-span-1">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Resumen Operativo
+                        </h3>
+                        <span class="kt-badge kt-badge-sm kt-badge-outline {{ $auditChart['connected'] ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                            {{ $auditChart['connected'] ? 'MongoDB OK' : 'MongoDB Off' }}
+                        </span>
+                    </div>
+                    <div class="kt-card-content flex flex-col gap-4 p-5 lg:p-7.5 lg:pt-4">
+                        <div class="flex flex-col gap-0.5">
+                            <span class="text-sm font-normal text-secondary-foreground">
+                                Documentos en MongoDB (Auditoría + Errores)
+                            </span>
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-3xl font-semibold text-mono">
+                                    {{ number_format((int) ($kpis['audit_total'] ?? 0) + (int) ($kpis['system_errors_total'] ?? 0)) }}
+                                </span>
+                                <span class="kt-badge kt-badge-outline kt-badge-success kt-badge-sm">
+                                    +{{ number_format((int) ($kpis['audit_today'] ?? 0)) }} hoy
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Barra segmentada estilo Highlights -->
+                        <div class="flex items-center gap-1 mb-1">
+                            <div class="bg-green-500 h-2 rounded-xs" style="width: {{ max(5, $usersActivePct) }}%" title="Usuarios activos: {{ $usersActivePct }}%"></div>
+                            <div class="bg-violet-500 h-2 rounded-xs" style="width: {{ max(5, $extPct) }}%" title="Extensiones PHP: {{ $extPct }}%"></div>
+                            <div class="bg-amber-500 h-2 rounded-xs" style="width: {{ max(5, $users2faPct) }}%" title="Cobertura 2FA: {{ $users2faPct }}%"></div>
+                        </div>
+
+                        <div class="flex items-center flex-wrap gap-3 text-xs text-secondary-foreground">
+                            <div class="flex items-center gap-1.5">
+                                <span class="rounded-full size-2 bg-green-500"></span>
+                                <span>Usuarios activos ({{ $usersActivePct }}%)</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="rounded-full size-2 bg-violet-500"></span>
+                                <span>PHP Ext. ({{ $extOk }}/{{ $extTotal }})</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="rounded-full size-2 bg-amber-500"></span>
+                                <span>2FA ({{ $users2faPct }}%)</span>
+                            </div>
+                        </div>
+
+                        <div class="border-b border-input"></div>
+
+                        <div class="grid gap-3">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="ki-filled ki-category text-base text-muted-foreground"></i>
+                                    <span class="text-sm font-normal text-mono">Catálogos (Padres / Total)</span>
+                                </div>
+                                <span class="text-sm font-medium text-foreground">
+                                    {{ number_format((int) ($kpis['catalogs_root_total'] ?? 0)) }} / {{ number_format((int) ($kpis['catalogs_items_total'] ?? 0)) }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="ki-filled ki-file-added text-base text-muted-foreground"></i>
+                                    <span class="text-sm font-normal text-mono">Documentos Legales</span>
+                                </div>
+                                <span class="text-sm font-medium text-foreground">
+                                    {{ number_format((int) ($kpis['legal_total'] ?? 0)) }}
+                                    <span class="text-xs text-muted-foreground">({{ number_format((int) ($kpis['legal_published'] ?? 0)) }} pub.)</span>
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="ki-filled ki-information-2 text-base text-muted-foreground"></i>
+                                    <span class="text-sm font-normal text-mono">Errores del Sistema (Mongo)</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-medium text-foreground">
+                                        {{ number_format((int) ($kpis['system_errors_total'] ?? 0)) }}
+                                    </span>
+                                    @if((int) ($kpis['system_errors_24h'] ?? 0) > 0)
+                                        <span class="kt-badge kt-badge-xs kt-badge-outline kt-badge-destructive">
+                                            {{ (int) $kpis['system_errors_24h'] }} / 24h
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="ki-filled ki-lock-2 text-base text-muted-foreground"></i>
+                                    <span class="text-sm font-normal text-mono">Cambio de contraseña pendiente</span>
+                                </div>
+                                <span class="kt-badge kt-badge-sm kt-badge-outline {{ (int) ($kpis['users_must_change_password'] ?? 0) > 0 ? 'kt-badge-warning' : 'kt-badge-success' }}">
+                                    {{ number_format((int) ($kpis['users_must_change_password'] ?? 0)) }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <i class="ki-filled ki-shield-cross text-base text-muted-foreground"></i>
+                                    <span class="text-sm font-normal text-mono">Accesos fallidos (24h)</span>
+                                </div>
+                                <span class="kt-badge kt-badge-sm kt-badge-outline {{ (int) ($kpis['failed_logins_24h'] ?? 0) > 0 ? 'kt-badge-destructive' : 'kt-badge-success' }}">
+                                    {{ number_format((int) ($kpis['failed_logins_24h'] ?? 0)) }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfica de Auditoría MongoDB (últimos 7 días) -->
+            <div class="lg:col-span-2">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header flex-wrap gap-2">
+                        <div class="flex flex-col">
+                            <h3 class="kt-card-title">
+                                Actividad de Auditoría (MongoDB)
+                            </h3>
+                            <span class="text-xs text-secondary-foreground">
+                                Registros en la colección <code>audit_logs</code> durante los últimos 7 días
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-primary">
+                                Últimos 7 días: {{ number_format((int) ($kpis['audit_last_7_days'] ?? 0)) }}
+                            </span>
+                            <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info">
+                                Total colección: {{ number_format((int) ($kpis['audit_total'] ?? 0)) }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="kt-card-content flex flex-col justify-between grow px-4 py-3">
+                        <div id="audit_activity_chart" class="w-full min-h-[260px]"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- FIN FILA 2 -->
+
+        <!-- FILA 3: Documentos Legales + Relación de Catálogos -->
+        <div class="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <!-- Documentos Legales -->
+            <div class="lg:col-span-1">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Documentos Legales
+                        </h3>
+                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-primary">
+                            {{ number_format((int) ($kpis['legal_total'] ?? 0)) }} total
+                        </span>
+                    </div>
+                    <div class="kt-card-content lg:p-7.5 lg:pt-5 p-5 flex flex-col gap-5">
+                        <div class="grid grid-cols-2 gap-3 rounded-lg bg-accent/50 p-4">
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Publicados</span>
+                                <span class="text-lg font-semibold text-mono">{{ number_format((int) ($kpis['legal_published'] ?? 0)) }}</span>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Obligatorios</span>
+                                <span class="text-lg font-semibold text-mono">{{ number_format((int) ($kpis['legal_mandatory'] ?? 0)) }}</span>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Borradores</span>
+                                <span class="text-lg font-semibold text-mono">{{ number_format((int) ($kpis['legal_drafts'] ?? 0)) }}</span>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Aceptaciones</span>
+                                <span class="text-lg font-semibold text-mono">{{ number_format((int) ($kpis['legal_acceptances'] ?? 0)) }}</span>
+                            </div>
+                        </div>
+
+                        @if(count($legalDocuments) > 0)
+                            <div class="flex flex-col gap-3">
+                                @foreach($legalDocuments as $doc)
+                                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-border/60 last:border-b-0 last:pb-0">
+                                        <div class="flex flex-col min-w-0">
+                                            <span class="text-sm font-medium text-mono truncate" title="{{ $doc['nombre'] }}">
+                                                {{ $doc['nombre'] }}
+                                            </span>
+                                            <span class="text-xs text-secondary-foreground">
+                                                {{ $doc['tipo'] }} ·
+                                                @if($doc['version_publicada'])
+                                                    v{{ $doc['version_publicada'] }}
+                                                @elseif($doc['ultima_version'])
+                                                    v{{ $doc['ultima_version'] }} (borrador)
+                                                @else
+                                                    Sin versión
+                                                @endif
+                                                · {{ $doc['roles_count'] }} rol(es)
+                                            </span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            @if($doc['obligatorio'])
+                                                <span class="kt-badge kt-badge-xs kt-badge-outline kt-badge-warning">Obligatorio</span>
+                                            @endif
+                                            <span class="kt-badge kt-badge-xs kt-badge-outline {{ $doc['version_publicada'] ? 'kt-badge-success' : 'kt-badge-secondary' }}">
+                                                {{ $doc['estatus'] }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="flex flex-col items-center justify-center text-center py-6 gap-2 text-secondary-foreground">
+                                <i class="ki-filled ki-document text-3xl text-muted-foreground"></i>
+                                <span class="text-sm font-medium text-foreground">Sin documentos legales registrados</span>
+                                <span class="text-xs">Crea avisos de privacidad o términos de uso desde el módulo legal.</span>
+                            </div>
+                        @endif
+                    </div>
+                    @can('legal.view')
+                        <div class="kt-card-footer justify-center">
+                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.legal.index') }}">
+                                Ir a Documentos Legales
+                            </a>
+                        </div>
+                    @endcan
+                </div>
+            </div>
+
+            <!-- Relación de Catálogos -->
+            <div class="lg:col-span-2">
+                <div class="kt-card kt-card-grid h-full min-w-full">
+                    <div class="kt-card-header flex-wrap gap-2">
+                        <div class="flex flex-col">
+                            <h3 class="kt-card-title">
+                                Relación de Catálogos
+                            </h3>
+                            <span class="text-xs text-secondary-foreground">
+                                {{ number_format((int) ($kpis['catalogs_root_total'] ?? 0)) }} catálogos raíz · {{ number_format((int) ($kpis['catalogs_items_total'] ?? 0)) }} registros totales ({{ number_format((int) ($kpis['catalogs_active_total'] ?? 0)) }} activos)
+                            </span>
+                        </div>
+                        @can('catalogos.view')
+                            <a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('admin.catalogos.index') }}">
+                                Administrar Catálogos
+                            </a>
+                        @endcan
+                    </div>
+                    <div class="kt-card-table">
+                        <div class="kt-scrollable-x-auto">
+                            <table class="kt-table kt-table-border">
+                                <thead>
+                                    <tr>
+                                        <th class="min-w-[180px]">Clave</th>
+                                        <th class="min-w-[200px]">Etiqueta</th>
+                                        <th class="w-[120px] text-center">Elementos</th>
+                                        <th class="w-[100px] text-center">Estatus</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($catalogs as $cat)
+                                        <tr>
+                                            <td>
+                                                <code class="text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">
+                                                    {{ $cat['catalogo'] }}
+                                                </code>
+                                            </td>
+                                            <td class="text-sm font-medium text-mono">
+                                                {{ $cat['etiqueta'] }}
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info">
+                                                    {{ number_format((int) $cat['hijos_count']) }}
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="kt-badge kt-badge-sm kt-badge-outline {{ $cat['activo'] ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                                                    {{ $cat['activo'] ? 'Activo' : 'Inactivo' }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center text-sm text-muted-foreground py-6">
+                                                No hay catálogos registrados.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- FIN FILA 3 -->
+
+        <!-- FILA 4: Parámetros requeridos por README.md + Configuración del Framework y Requisitos del Servidor -->
+        <div class="grid lg:grid-cols-12 gap-5 lg:gap-7.5 items-stretch">
+            <!-- Parámetros README.md -->
+            <div class="lg:col-span-7">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header flex-wrap gap-2">
+                        <div class="flex flex-col">
+                            <h3 class="kt-card-title">
+                                Parámetros del Framework (README.md)
+                            </h3>
+                            <span class="text-xs text-secondary-foreground">
+                                Variables de entorno e infraestructura requeridas (credenciales ocultas por seguridad)
+                            </span>
+                        </div>
+                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info">
+                            .env / config
+                        </span>
+                    </div>
+                    <div class="kt-card-content p-5 lg:p-6 flex flex-col gap-5">
+                        @foreach($readmeParams as $groupTitle => $items)
+                            <div class="flex flex-col gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-secondary-foreground">
+                                    {{ $groupTitle }}
+                                </span>
+                                <div class="kt-scrollable-x-auto border border-border rounded-lg">
+                                    <table class="kt-table kt-table-border text-sm">
+                                        <tbody>
+                                            @foreach($items as $param)
+                                                <tr>
+                                                    <td class="w-[170px] font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                                                        {{ $param['key'] }}
+                                                    </td>
+                                                    <td class="text-xs text-secondary-foreground whitespace-nowrap">
+                                                        {{ $param['label'] }}
+                                                    </td>
+                                                    <td class="text-xs text-mono break-all">
+                                                        {{ $param['value'] }}
+                                                    </td>
+                                                    <td class="w-[90px] text-end whitespace-nowrap">
+                                                        @php
+                                                            $badgeStyle = match ($param['status']) {
+                                                                'success' => 'kt-badge-success',
+                                                                'warning' => 'kt-badge-warning',
+                                                                'destructive' => 'kt-badge-destructive',
+                                                                default => 'kt-badge-info',
+                                                            };
+                                                            $statusText = match ($param['status']) {
+                                                                'success' => 'OK',
+                                                                'warning' => 'Revisar',
+                                                                'destructive' => 'Error',
+                                                                default => 'Info',
+                                                            };
+                                                        @endphp
+                                                        <span class="kt-badge kt-badge-xs kt-badge-outline {{ $badgeStyle }}">
+                                                            {{ $statusText }}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+
+            <!-- Configuración Interna del Framework + Extensiones PHP / Permisos -->
+            <div class="lg:col-span-5 flex flex-col gap-5 lg:gap-7.5">
+                <!-- Configuración del Sistema (BD) -->
+                <div class="kt-card">
+                    <div class="kt-card-header flex-wrap gap-2">
+                        <div class="flex flex-col">
+                            <h3 class="kt-card-title">
+                                Configuración del Sistema
+                            </h3>
+                            <span class="text-xs text-secondary-foreground">
+                                Parámetros activos en <code>configuracion_sistema</code>
+                            </span>
+                        </div>
+                        @can('system.config')
+                            <a class="kt-btn kt-btn-xs kt-btn-outline" href="{{ route('admin.config.index') }}">
+                                Editar
+                            </a>
+                        @endcan
+                    </div>
+                    <div class="kt-card-content p-5 flex flex-col gap-4 max-h-[380px] overflow-y-auto">
+                        @forelse($frameworkConfig as $category => $settings)
+                            <div class="flex flex-col gap-1.5">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-primary">
+                                    {{ $category }}
+                                </span>
+                                <div class="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60 px-3">
+                                    @foreach($settings as $setting)
+                                        <div class="flex items-center justify-between gap-3 py-2 text-xs">
+                                            <div class="flex flex-col min-w-0">
+                                                <span class="font-medium text-foreground truncate" title="{{ $setting['label'] }}">
+                                                    {{ $setting['label'] }}
+                                                </span>
+                                                <span class="font-mono text-[11px] text-muted-foreground">
+                                                    {{ $setting['clave'] }}
+                                                </span>
+                                            </div>
+                                            <span class="shrink-0 font-semibold text-mono text-right max-w-[160px] truncate" title="{{ $setting['valor'] }}">
+                                                @if($setting['tipo'] === 'boolean')
+                                                    <span class="kt-badge kt-badge-xs kt-badge-outline {{ $setting['valor'] === 'Activo' ? 'kt-badge-success' : 'kt-badge-secondary' }}">
+                                                        {{ $setting['valor'] }}
+                                                    </span>
+                                                @else
+                                                    {{ $setting['valor'] }}
+                                                @endif
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @empty
+                            <span class="text-sm text-muted-foreground">No hay parámetros registrados en configuración.</span>
+                        @endforelse
+                    </div>
+                </div>
+
+                <!-- Requisitos del Servidor (Extensiones PHP + Permisos de Directorio) -->
+                <div class="kt-card grow">
+                    <div class="kt-card-header">
+                        <h3 class="kt-card-title">
+                            Requisitos del Servidor (README)
+                        </h3>
+                        <span class="kt-badge kt-badge-sm kt-badge-outline {{ $extOk === $extTotal ? 'kt-badge-success' : 'kt-badge-warning' }}">
+                            {{ $extOk }}/{{ $extTotal }} ext. PHP
+                        </span>
+                    </div>
+                    <div class="kt-card-content p-5 flex flex-col gap-4">
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach($serverRequirements['extensions'] as $ext)
+                                <span class="kt-badge kt-badge-xs kt-badge-outline {{ $ext['loaded'] ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                                    <i class="ki-filled {{ $ext['loaded'] ? 'ki-check' : 'ki-cross' }} text-[10px]"></i>
+                                    {{ $ext['name'] }}
+                                </span>
+                            @endforeach
+                        </div>
+                        <div class="border-b border-input"></div>
+                        <div class="flex flex-col gap-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-secondary-foreground">
+                                Permisos de Escritura
+                            </span>
+                            @foreach($serverRequirements['paths'] as $dir)
+                                <div class="flex items-center justify-between text-xs">
+                                    <code class="text-foreground">{{ $dir['label'] }}</code>
+                                    <span class="kt-badge kt-badge-xs kt-badge-outline {{ $dir['writable'] ? 'kt-badge-success' : 'kt-badge-destructive' }}">
+                                        {{ $dir['writable'] ? 'Escribible' : 'Sin permiso' }}
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- FIN FILA 4 -->
+
+        <!-- FILA 5: Últimos Eventos de Auditoría (MongoDB) -->
+        @if(count($auditChart['recent']) > 0)
+            <div class="kt-card kt-card-grid min-w-full">
+                <div class="kt-card-header flex-wrap gap-2">
+                    <div class="flex flex-col">
+                        <h3 class="kt-card-title">
+                            Últimos Eventos de Auditoría
+                        </h3>
+                        <span class="text-xs text-secondary-foreground">
+                            Eventos más recientes registrados en MongoDB (<code>audit_logs</code>)
+                        </span>
+                    </div>
+                    @can('audit.search')
+                        <a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('admin.auditoria.index') }}">
+                            Ver Auditoría Completa
+                        </a>
+                    @endcan
+                </div>
+                <div class="kt-card-table">
+                    <div class="kt-scrollable-x-auto">
+                        <table class="kt-table kt-table-border text-sm">
+                            <thead>
+                                <tr>
+                                    <th class="w-[150px]">Fecha</th>
+                                    <th class="min-w-[140px]">Usuario</th>
+                                    <th class="min-w-[160px]">Permiso / Acción</th>
+                                    <th class="min-w-[220px]">Método / URL</th>
+                                    <th class="w-[90px] text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($auditChart['recent'] as $event)
+                                    <tr>
+                                        <td>
+                                            <div class="flex flex-col">
+                                                <span class="font-medium text-mono text-xs">{{ $event['fecha'] }}</span>
+                                                <span class="text-[11px] text-muted-foreground">{{ $event['human'] }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="text-xs font-semibold text-foreground">
+                                            {{ $event['usuario'] }}
+                                        </td>
+                                        <td>
+                                            <span class="kt-badge kt-badge-xs kt-badge-outline">
+                                                {{ $event['permiso'] }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="flex items-center gap-2 text-xs">
+                                                <span class="font-mono font-bold {{ $event['metodo'] === 'GET' ? 'text-primary' : ($event['metodo'] === 'POST' ? 'text-success' : 'text-warning') }}">
+                                                    {{ $event['metodo'] }}
+                                                </span>
+                                                <span class="text-secondary-foreground truncate max-w-[260px]" title="{{ $event['url'] }}">
+                                                    {{ $event['url'] }}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            @php
+                                                $st = (int) $event['status'];
+                                                $stClass = $st >= 200 && $st < 300
+                                                    ? 'kt-badge-success'
+                                                    : ($st >= 300 && $st < 400 ? 'kt-badge-warning' : 'kt-badge-destructive');
+                                            @endphp
+                                            <span class="kt-badge kt-badge-xs kt-badge-outline {{ $stClass }}">
+                                                {{ $st }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+        <!-- FIN FILA 5 -->
+
+    </div>
+</div>
+<!-- End Main Content Container -->
+
+@push('page_js')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const chartEl = document.getElementById('audit_activity_chart');
+            if (!chartEl || typeof ApexCharts === 'undefined') {
+                return;
+            }
+
+            const labels = @json($auditChart['labels']);
+            const seriesData = @json($auditChart['series']);
+
+            const options = {
+                series: [{
+                    name: 'Eventos auditados',
+                    data: seriesData
+                }],
+                chart: {
+                    type: 'area',
+                    height: 260,
+                    toolbar: { show: false },
+                    fontFamily: 'Inter, sans-serif'
+                },
+                dataLabels: { enabled: false },
+                stroke: {
+                    curve: 'smooth',
+                    width: 2.5,
+                    colors: ['#1B84FF']
+                },
+                fill: {
+                    type: 'gradient',
+                    gradient: {
+                        shadeIntensity: 1,
+                        opacityFrom: 0.35,
+                        opacityTo: 0.04,
+                        stops: [0, 95, 100]
+                    }
+                },
+                xaxis: {
+                    categories: labels,
+                    axisBorder: { show: false },
+                    axisTicks: { show: false },
+                    labels: {
+                        style: {
+                            colors: '#99A1B7',
+                            fontSize: '12px'
+                        }
+                    }
+                },
+                yaxis: {
+                    min: 0,
+                    forceNiceScale: true,
+                    labels: {
+                        style: {
+                            colors: '#99A1B7',
+                            fontSize: '12px'
+                        },
+                        formatter: function (val) {
+                            return Math.round(val);
+                        }
+                    }
+                },
+                grid: {
+                    borderColor: 'rgba(153, 161, 183, 0.2)',
+                    strokeDashArray: 4
+                },
+                tooltip: {
+                    y: {
+                        formatter: function (val) {
+                            return val + ' documento(s)';
+                        }
+                    }
+                },
+                colors: ['#1B84FF']
+            };
+
+            const chart = new ApexCharts(chartEl, options);
+            chart.render();
+        });
+    </script>
+@endpush
