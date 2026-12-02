@@ -78,6 +78,7 @@ server {
     listen 80;
     server_name erp.ejemplo.test;
     root {$realProject}/public;
+    client_max_body_size 16M;
 
     location ~ ^/(app|apps)/ {
         proxy_pass http://127.0.0.1:8080;
@@ -90,6 +91,9 @@ server {
 NGINX;
         File::put($nginxDir.'/sites-available/framedev', $vhost);
         symlink($nginxDir.'/sites-available/framedev', $nginxDir.'/sites-enabled/framedev');
+
+        $phpIni = $this->tmpDir.'/php.ini';
+        File::put($phpIni, "[PHP]\nupload_max_filesize = 10M\npost_max_size = 12M\n");
 
         File::put($supDir.'/horizon.conf', implode("\n", [
             '[program:horizon]',
@@ -125,6 +129,7 @@ NGINX;
         $service = new FrameworkConfigInspectorService();
         $result = $service->runPythonInspector([
             '--project-path', $realProject,
+            '--php-fpm-ini', $phpIni,
             '--nginx-dir', $nginxDir,
             '--supervisor-dir', $supDir,
             '--minio-env', $minioEnv,
@@ -139,6 +144,18 @@ NGINX;
         $this->assertSame('erp.ejemplo.test', $result['context']['app_host']);
         $this->assertSame(0, $result['summary']['error']);
         $this->assertCount(4, $result['sections']);
+
+        $byId = collect($result['sections'])->keyBy('id');
+        $nginxBodyCheck = collect($byId['nginx']['checks'])->firstWhere('label', 'Límite de carga (client_max_body_size)');
+        $this->assertIsArray($nginxBodyCheck);
+        $this->assertSame('ok', $nginxBodyCheck['status']);
+        $this->assertStringContainsString('16M', $nginxBodyCheck['actual']);
+
+        $phpLimitsCheck = collect($byId['runtime_services']['checks'])->firstWhere('label', "Límites de carga PHP ({$phpVer}-FPM)");
+        $this->assertIsArray($phpLimitsCheck);
+        $this->assertSame('ok', $phpLimitsCheck['status']);
+        $this->assertStringContainsString('upload_max_filesize = 10M', $phpLimitsCheck['actual']);
+        $this->assertStringContainsString('post_max_size = 12M', $phpLimitsCheck['actual']);
 
         // Garantiza que ninguna contraseña aparezca en la salida JSON
         $serialized = json_encode($result, JSON_THROW_ON_ERROR);

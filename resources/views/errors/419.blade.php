@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @include('layouts.backend.partials.head')
  <body class="antialiased flex h-full text-base text-foreground bg-background dark:bg-coal-500">
 @include('layouts.backend.partials.thememode')
@@ -17,8 +17,16 @@
     <h3 class="text-2xl font-semibold text-mono text-center mb-2">
      La página caducó
     </h3>
-    <div class="text-base text-center text-secondary-foreground mb-10">
-     La solicitud a la página no puede ser procesada por que los token csrf han caducado
+    <div class="text-base text-center text-secondary-foreground mb-8">
+     La solicitud no pudo procesarse porque el token de seguridad (CSRF) caducó.
+    </div>
+    <div class="flex items-center gap-3">
+     <a href="{{ route('login') }}" class="kt-btn kt-btn-primary">
+      Volver al inicio de sesión
+     </a>
+     <button type="button" onclick="window.location.reload()" class="kt-btn kt-btn-outline">
+      Recargar página
+     </button>
     </div>
    </div>
   </div>

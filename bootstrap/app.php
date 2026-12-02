@@ -4,7 +4,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -79,20 +80,44 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('administracion.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // INTERCEPTOR DE ERROR 419 (Token Expirado)
-        $exceptions->render(function (TokenMismatchException $e, Request $request) {
+        // INTERCEPTOR DE ERROR 419 (Token CSRF expirado)
+        // En Laravel, prepareException() convierte TokenMismatchException en HttpException(419)
+        // antes de ejecutar render(), por eso debe interceptarse en respond().
+        $exceptions->respond(function (Response $response, \Throwable $e, Request $request) {
+            if ($response->getStatusCode() !== 419) {
+                return $response;
+            }
 
-            // 1. Si la petición es AJAX (API/DataTables), devolvemos JSON
-            if ($request->wantsJson()) {
+            // 1. Si la petición es AJAX / JSON (API, DataTables, fetch)
+            if ($request->expectsJson()) {
                 return response()->json([
                     'message' => 'La sesión ha expirado. Recargue la página.',
                     'error' => 'csrf_token_expired',
                 ], 419);
             }
 
-            // 2. Si es una petición Web normal (Formulario de Login)
-            return redirect()
+            // 2. Si el usuario aún tiene sesión autenticada (p. ej. pestaña cacheada o doble envío)
+            if (Auth::check()) {
+                if ($request->routeIs('system.lock.unlock') || ($request->hasSession() && $request->session()->get('is_locked', false))) {
+                    return redirect()
+                        ->route('system.lock.show')
+                        ->with('warning', 'La página expiró por inactividad. Por favor, ingrese su contraseña nuevamente.');
+                }
+
+                return redirect()
+                    ->back()
+                    ->with('warning', 'La página expiró por inactividad. Por favor, inténtelo nuevamente.');
+            }
+
+            // 3. Sesión expirada o formulario de login caducado
+            $redirect = redirect()
                 ->route('login')
                 ->with('warning', 'La página expiró por inactividad. Por favor, ingrese sus credenciales nuevamente.');
+
+            if ($request->routeIs('login.post') && $request->filled('login')) {
+                $redirect->withInput($request->only('login'));
+            }
+
+            return $redirect;
         });
     })->create();

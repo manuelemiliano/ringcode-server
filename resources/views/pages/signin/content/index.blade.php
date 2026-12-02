@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @include('layouts.backend.partials.head')
  <body class="antialiased flex h-full text-base text-foreground bg-background">
 @include('layouts.backend.partials.thememode')
@@ -68,12 +68,12 @@
 
       <!-- Campo recordarme -->
       <label class="kt-label">
-       <input id="remember" name="remember" class="kt-checkbox kt-checkbox-sm" name="check" type="checkbox" value="1"/>
+       <input id="remember" name="remember" class="kt-checkbox kt-checkbox-sm" type="checkbox" value="1"/>
        <span class="kt-checkbox-label">
         Recordar sesión
        </span>
       </label>
-      <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow">
+      <button type="submit" id="sign_in_submit" class="kt-btn kt-btn-primary flex justify-center grow">
        Ingresar
       </button>
      </form>
@@ -92,5 +92,97 @@
   <script src="{{ asset('assets/js/sweetalert2@11.js') }}"></script>
   <!-- End of Scripts -->
    @include('layouts.backend.partials.toast')
+  <script>
+    (function () {
+      'use strict';
+
+      // 1. Si el navegador restauró /login desde bfcache, recargar para obtener un token CSRF vigente
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+          window.location.reload();
+        }
+      });
+
+      var form = document.getElementById('sign_in_form');
+      var submitBtn = document.getElementById('sign_in_submit');
+
+      // 2. Evitar doble envío que invalida el token en el segundo POST
+      if (form && submitBtn) {
+        form.addEventListener('submit', function () {
+          submitBtn.disabled = true;
+        });
+      }
+
+      // 3. Renovación silenciosa de token CSRF en /login
+      var refreshUrl = "{{ route('csrf.refresh') }}";
+      var sessionLifetimeMin = {{ max(5, (int) config('session.lifetime', 120)) }};
+      var refreshIntervalMs = Math.max(5, Math.min(30, sessionLifetimeMin - 5)) * 60 * 1000;
+      var minFocusRefreshGapMs = 60 * 1000;
+      var lastRefreshAt = Date.now();
+      var isRefreshing = false;
+
+      function refreshCsrfToken() {
+        if (isRefreshing) {
+          return;
+        }
+        isRefreshing = true;
+
+        fetch(refreshUrl, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          }
+        })
+          .then(function (response) {
+            if (!response.ok) {
+              return null;
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            if (!data || typeof data.token !== 'string' || data.token.length === 0) {
+              return;
+            }
+            lastRefreshAt = Date.now();
+
+            if (form) {
+              var tokenInput = form.querySelector('input[name="_token"]');
+              if (tokenInput) {
+                tokenInput.value = data.token;
+              }
+            }
+
+            var metaToken = document.querySelector('meta[name="csrf-token"]');
+            if (metaToken) {
+              metaToken.setAttribute('content', data.token);
+            }
+          })
+          .catch(function () {
+            // Silencioso: si no hay red, el interceptor 419 manejará el envío
+          })
+          .finally(function () {
+            isRefreshing = false;
+          });
+      }
+
+      setInterval(function () {
+        if (document.visibilityState === 'visible') {
+          refreshCsrfToken();
+        }
+      }, refreshIntervalMs);
+
+      function handleReturnToTab() {
+        if (document.visibilityState === 'visible' && (Date.now() - lastRefreshAt) >= minFocusRefreshGapMs) {
+          refreshCsrfToken();
+        }
+      }
+
+      document.addEventListener('visibilitychange', handleReturnToTab);
+      window.addEventListener('focus', handleReturnToTab);
+    })();
+  </script>
  </body>
 </html>

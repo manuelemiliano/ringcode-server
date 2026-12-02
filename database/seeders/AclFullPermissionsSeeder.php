@@ -124,8 +124,9 @@ class AclFullPermissionsSeeder extends Seeder
 
         // --- MÓDULO: PARAMETRIZACIÓN (Identidad gráfica y características configurables) ---
         $parametrizacionPermissions = [
-            'parametrizacion.view' => ['name' => 'Ver Parametrización', 'desc' => 'Acceso al menú de Parametrización y consulta de los valores vigentes (logotipos, etc.).'],
+            'parametrizacion.view' => ['name' => 'Ver Parametrización', 'desc' => 'Acceso al menú de Parametrización y consulta de los valores vigentes (logotipos, portada de login, etc.).'],
             'parametrizacion.logos.edit' => ['name' => 'Modificar logotipos del sistema', 'desc' => 'Cargar o restablecer los logotipos del menú lateral (tema claro y oscuro).'],
+            'parametrizacion.login_cover.edit' => ['name' => 'Modificar imagen de portada del login', 'desc' => 'Cargar o restablecer la imagen de portada de la pantalla de inicio de sesión (tema claro y oscuro).'],
         ];
 
         foreach ($parametrizacionPermissions as $slug => $data) {

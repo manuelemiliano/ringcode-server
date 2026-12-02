@@ -187,6 +187,49 @@ def strip_nginx_comments(text: str) -> str:
     return "\n".join(lines)
 
 
+def parse_size_to_bytes(raw: str) -> int | None:
+    """Convierte tamaños tipo PHP/Nginx ('2M', '16m', '512K', '1G', '0') a bytes."""
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    if cleaned == "0":
+        return 0
+    match = re.match(r"^(\d+)\s*([kmgKMG])?[bB]?$", cleaned)
+    if not match:
+        return None
+    amount = int(match.group(1))
+    unit = (match.group(2) or "").lower()
+    multipliers = {"": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3}
+    return amount * multipliers[unit]
+
+
+def parse_php_ini_directives(ini_path: str, keys: list[str]) -> dict[str, str]:
+    """Lee directivas específicas de un archivo php.ini (última ocurrencia activa gana)."""
+    found: dict[str, str] = {}
+    if not os.path.isfile(ini_path) or not os.access(ini_path, os.R_OK):
+        return found
+
+    target_keys = {k.lower(): k for k in keys}
+    try:
+        with open(ini_path, "r", encoding="utf-8", errors="ignore") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith(";") or line.startswith("#") or line.startswith("["):
+                    continue
+                if "=" not in line:
+                    continue
+                key, raw_val = line.split("=", 1)
+                key_norm = key.strip().lower()
+                if key_norm not in target_keys:
+                    continue
+                val = re.split(r"[;#]", raw_val, maxsplit=1)[0].strip().strip('"').strip("'")
+                found[target_keys[key_norm]] = val
+    except OSError:
+        return found
+
+    return found
+
+
 def make_check(
     label: str,
     status: str,
@@ -265,6 +308,7 @@ def inspect_nginx(
         root_match = re.search(r"\broot\s+([^;\s]+)\s*;", clean)
         server_name_match = re.search(r"\bserver_name\s+([^;]+);", clean)
         fastcgi_match = re.search(r"\bfastcgi_pass\s+([^;\s]+)\s*;", clean)
+        body_size_match = re.search(r"\bclient_max_body_size\s+([^;\s]+)\s*;", clean)
         reverb_proxy_match = re.search(
             r"location\s+[^{]*\b(?:app|apps)\b[^{]*\{[^}]*proxy_pass\s+([^;\s]+)\s*;",
             clean,
@@ -274,6 +318,7 @@ def inspect_nginx(
         root_val = os.path.normpath(root_match.group(1)) if root_match else ""
         server_names = server_name_match.group(1).split() if server_name_match else []
         fastcgi_val = fastcgi_match.group(1) if fastcgi_match else ""
+        body_size_val = body_size_match.group(1) if body_size_match else ""
         reverb_proxy = reverb_proxy_match.group(1) if reverb_proxy_match else ""
 
         score = 0
@@ -295,6 +340,7 @@ def inspect_nginx(
                 "root": root_val,
                 "server_names": server_names,
                 "fastcgi_pass": fastcgi_val,
+                "client_max_body_size": body_size_val,
                 "reverb_proxy": reverb_proxy,
                 "score": score,
             }
@@ -506,6 +552,57 @@ def inspect_nginx(
             )
         )
 
+    # 6. Límite de carga (client_max_body_size) en vhost o nginx.conf
+    client_max_body_size = site.get("client_max_body_size", "")
+    body_size_source = "vhost"
+    if not client_max_body_size:
+        nginx_main_conf = os.path.join(nginx_dir, "nginx.conf")
+        if os.path.isfile(nginx_main_conf) and os.access(nginx_main_conf, os.R_OK):
+            try:
+                with open(nginx_main_conf, "r", encoding="utf-8", errors="ignore") as fh:
+                    main_clean = strip_nginx_comments(fh.read())
+                m_body = re.search(r"\bclient_max_body_size\s+([^;\s]+)\s*;", main_clean)
+                if m_body:
+                    client_max_body_size = m_body.group(1)
+                    body_size_source = "nginx.conf"
+            except OSError:
+                pass
+
+    body_size_bytes = parse_size_to_bytes(client_max_body_size) if client_max_body_size else None
+    min_recommended_nginx_bytes = 10 * 1024 * 1024  # 10M
+
+    if client_max_body_size and body_size_bytes is not None:
+        if body_size_bytes == 0 or body_size_bytes >= min_recommended_nginx_bytes:
+            checks.append(
+                make_check(
+                    "Límite de carga (client_max_body_size)",
+                    "ok",
+                    f"{client_max_body_size} ({body_size_source})",
+                    "≥ 10M (sugerido 16M)",
+                    "Límite explícito en Nginx acorde a cargas de imágenes y documentos (README §5).",
+                )
+            )
+        else:
+            checks.append(
+                make_check(
+                    "Límite de carga (client_max_body_size)",
+                    "warning",
+                    f"{client_max_body_size} ({body_size_source})",
+                    "≥ 10M (sugerido 16M)",
+                    "Valor inferior al sugerido; puede provocar errores 413 Request Entity Too Large.",
+                )
+            )
+    else:
+        checks.append(
+            make_check(
+                "Límite de carga (client_max_body_size)",
+                "warning",
+                "1M (por defecto de Nginx)",
+                "client_max_body_size 16M;",
+                "No definido explícitamente en el vhost ni en nginx.conf; Nginx limita a 1M por defecto.",
+            )
+        )
+
     return {
         "id": "nginx",
         "title": "Nginx",
@@ -514,6 +611,10 @@ def inspect_nginx(
         "service": service,
         "status": section_status_from_checks(checks, service["active"]),
         "checks": checks,
+        "meta": {
+            "client_max_body_size": client_max_body_size or "1M",
+            "client_max_body_size_bytes": body_size_bytes if body_size_bytes is not None else 1024 * 1024,
+        },
     }
 
 
@@ -928,6 +1029,7 @@ def inspect_runtime_and_domain(
     duplicate_env_keys: list[str],
     app_host: str,
     php_version: str,
+    php_fpm_ini_path: str,
     mongod_conf_path: str,
     mariadb_conf_path: str,
     nginx_section: dict[str, Any],
@@ -993,6 +1095,53 @@ def inspect_runtime_and_domain(
             "Servicio PHP-FPM y socket Unix operativos." if (fpm_service["active"] and sock_ok) else "Revise el servicio php-fpm y su socket.",
         )
     )
+
+    # 2b. Límites de carga en PHP-FPM (upload_max_filesize / post_max_size)
+    if os.path.isfile(php_fpm_ini_path) and os.access(php_fpm_ini_path, os.R_OK):
+        php_limits = parse_php_ini_directives(php_fpm_ini_path, ["upload_max_filesize", "post_max_size"])
+        upload_raw = php_limits.get("upload_max_filesize", "2M")
+        post_raw = php_limits.get("post_max_size", "8M")
+        upload_bytes = parse_size_to_bytes(upload_raw)
+        post_bytes = parse_size_to_bytes(post_raw)
+
+        nginx_meta = nginx_section.get("meta") if isinstance(nginx_section, dict) else None
+        nginx_body_raw = nginx_meta.get("client_max_body_size", "") if isinstance(nginx_meta, dict) else ""
+        nginx_body_bytes = nginx_meta.get("client_max_body_size_bytes") if isinstance(nginx_meta, dict) else None
+
+        limit_warnings: list[str] = []
+        if upload_bytes is not None and post_bytes is not None and post_bytes != 0 and upload_bytes > post_bytes:
+            limit_warnings.append("post_max_size debe ser mayor o igual a upload_max_filesize")
+        if (
+            post_bytes is not None
+            and isinstance(nginx_body_bytes, int)
+            and nginx_body_bytes > 0
+            and post_bytes > nginx_body_bytes
+        ):
+            limit_warnings.append(f"post_max_size ({post_raw}) supera client_max_body_size de Nginx ({nginx_body_raw})")
+        if upload_bytes is not None and upload_bytes < 5 * 1024 * 1024:
+            limit_warnings.append(f"upload_max_filesize ({upload_raw}) está por debajo del sugerido (≥ 5M–10M según reglas de negocio)")
+
+        checks.append(
+            make_check(
+                f"Límites de carga PHP ({php_version}-FPM)",
+                "ok" if not limit_warnings else "warning",
+                f"upload_max_filesize = {upload_raw} · post_max_size = {post_raw}",
+                "upload_max_filesize = 10M · post_max_size = 12M (sugerido, README §4)",
+                f"Archivo: {php_fpm_ini_path} · Coherente con client_max_body_size ({nginx_body_raw or 'N/A'}) de Nginx."
+                if not limit_warnings
+                else f"Archivo: {php_fpm_ini_path} · " + "; ".join(limit_warnings) + ".",
+            )
+        )
+    else:
+        checks.append(
+            make_check(
+                f"Límites de carga PHP ({php_version}-FPM)",
+                "warning",
+                "php.ini no accesible",
+                php_fpm_ini_path,
+                "No se pudo leer el archivo php.ini de PHP-FPM para verificar upload_max_filesize y post_max_size.",
+            )
+        )
 
     # 3. MongoDB (/etc/mongod.conf + servicio)
     mongo_service = check_systemd_service(["mongod"], skip=skip_systemd)
@@ -1179,12 +1328,14 @@ def run_inspection(args: argparse.Namespace) -> dict[str, Any]:
         env=env,
         skip_systemd=args.skip_systemd,
     )
+    php_fpm_ini_path = args.php_fpm_ini or f"/etc/php/{args.php_version}/fpm/php.ini"
     runtime_sec = inspect_runtime_and_domain(
         project_path=project_path,
         env=env,
         duplicate_env_keys=duplicate_keys,
         app_host=app_host,
         php_version=args.php_version,
+        php_fpm_ini_path=php_fpm_ini_path,
         mongod_conf_path=args.mongod_conf,
         mariadb_conf_path=args.mariadb_conf,
         nginx_section=nginx_sec,
@@ -1233,6 +1384,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Auditor de archivos de configuración del framework.")
     parser.add_argument("--project-path", default=os.getcwd(), help="Ruta raíz del proyecto Laravel.")
     parser.add_argument("--php-version", default="8.4", help="Versión PHP major.minor (ej. 8.4).")
+    parser.add_argument("--php-fpm-ini", default="", help="Ruta a php.ini de PHP-FPM (por defecto /etc/php/{ver}/fpm/php.ini).")
     parser.add_argument("--nginx-dir", default="/etc/nginx", help="Directorio base de Nginx.")
     parser.add_argument("--supervisor-dir", default="/etc/supervisor/conf.d", help="Directorio conf.d de Supervisor.")
     parser.add_argument("--minio-env", default="/etc/default/minio", help="Ruta al archivo de entorno de MinIO.")

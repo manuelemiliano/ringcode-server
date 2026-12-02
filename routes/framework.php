@@ -69,8 +69,12 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/password/expired', [ExpiredPasswordController::class, 'update'])->name('password.expired.update');
 
     // Rutas Públicas (para el Middleware de Bloqueo) pero protegidas por Auth
-    Route::get('/bloqueo', [LockScreenController::class, 'show'])->name('system.lock.show');
-    Route::post('/bloqueo', [LockScreenController::class, 'unlock'])->name('system.lock.unlock');
+    Route::get('/bloqueo', [LockScreenController::class, 'show'])
+        ->middleware(['no-cache', 'check.session'])
+        ->name('system.lock.show');
+    Route::post('/bloqueo', [LockScreenController::class, 'unlock'])
+        ->middleware(['no-cache', 'check.session'])
+        ->name('system.lock.unlock');
     // Rutas AJAX para gestión de bloqueo por inactividad y keep-alive validado en servidor
     Route::post('/api/system/lock', [LockScreenController::class, 'lock'])->name('api.system.lock');
     Route::post('/api/system/keep-alive', [LockScreenController::class, 'keepAlive'])->name('api.system.keep_alive');
@@ -107,9 +111,16 @@ Route::post('/reset-password', [ResetPasswordController::class, 'reset'])
     ->middleware(['guest', 'auditar:cambio_password_exitoso'])
     ->name('password.update');
 
+// Renovación silenciosa de token CSRF (evita 419 en /login tras inactividad prolongada)
+Route::get('/csrf-token', function () {
+    return response()->json([
+        'token' => csrf_token(),
+    ]);
+})->middleware(['no-cache', 'throttle:30,1'])->name('csrf.refresh');
+
 // Rutas de Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])
-    ->middleware('guest')
+    ->middleware(['guest', 'no-cache'])
     ->name('login');
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware(['guest', 'auditar:intento_login']) // <--- AGREGAR ESTO
@@ -219,6 +230,18 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             ->middleware('can:parametrizacion.logos.edit')
             ->whereIn('slot', ['light', 'dark'])
             ->name('logos.reset');
+
+        Route::get('/portada-login', 'loginCover')
+            ->middleware('can:parametrizacion.view')
+            ->name('login-cover.index');
+        Route::post('/portada-login/{slot}', 'updateLoginCover')
+            ->middleware('can:parametrizacion.login_cover.edit')
+            ->whereIn('slot', ['light', 'dark'])
+            ->name('login-cover.update');
+        Route::delete('/portada-login/{slot}', 'resetLoginCover')
+            ->middleware('can:parametrizacion.login_cover.edit')
+            ->whereIn('slot', ['light', 'dark'])
+            ->name('login-cover.reset');
     });
 
     // Auditorías en MongoDB (rutas legadas preservadas)

@@ -2,17 +2,21 @@
 
 /*
 |--------------------------------------------------------------------------
-| Parametrización de identidad gráfica (Logotipos)
+| Parametrización de identidad gráfica (Logotipos y portada de login)
 |--------------------------------------------------------------------------
 |
 | Fuente única de verdad para las especificaciones técnicas de cada
-| logotipo parametrizable. El formulario, la validación y el sidebar
-| leen estos valores, de modo que cambiar una medida aquí impacta en
-| toda la cadena sin tocar código.
+| recurso gráfico parametrizable. Los formularios, las validaciones, el
+| sidebar y la portada de login leen estos valores, de modo que cambiar
+| una medida aquí impacta en toda la cadena sin tocar código.
 |
-| Referencia de diseño: el sidebar renderiza el logotipo con una altura
-| mínima de 34px (clase min-h-[34px]). El arte original mide 101 × 22
-| unidades (proporción ≈ 4.5:1).
+| Referencia de diseño (logotipos): el sidebar renderiza el logotipo con
+| una altura mínima de 34px (clase min-h-[34px]). El arte original mide
+| 101 × 22 unidades (proporción ≈ 4.5:1).
+|
+| Referencia de diseño (portada de login): el panel derecho de las
+| pantallas de autenticación (.branded-bg) ocupa la mitad del viewport
+| con `background-size: cover`.
 |
 */
 
@@ -53,6 +57,47 @@ return [
             'min' => ['width' => 300, 'height' => 68],
             'max' => ['width' => 2000, 'height' => 450],
             'ratio' => ['min' => 3.5, 'max' => 5.5, 'ideal' => 4.5],
+        ],
+
+    ],
+
+    // Imagen de portada de la pantalla de inicio de sesión (.branded-bg).
+    // Comparte el mismo disco (s3/MinIO) y directorio (`branding`) que los logotipos.
+    'login_cover' => [
+
+        // Peso máximo permitido en KB (2 MB).
+        'max_kb' => 2048,
+
+        // Formatos admitidos, en orden de preferencia (WebP es el recomendado).
+        'formats' => ['webp', 'jpg', 'jpeg', 'png'],
+        'preferred_format' => 'webp',
+
+        'slots' => [
+
+            'light' => [
+                'label' => 'Imagen de login para tema claro',
+                'description' => 'Se muestra como portada en las pantallas de inicio de sesión y recuperación de acceso cuando el sistema está en modo claro.',
+                'config_key' => 'parametrizacion_login_cover_light',
+                'default' => 'assets/media/images/2600x1600/1.png',
+                'preview_bg' => 'light',
+                'recommended' => ['width' => 1600, 'height' => 1200],
+                'min' => ['width' => 800, 'height' => 600],
+                'max' => ['width' => 4000, 'height' => 4000],
+                'ratio' => ['min' => 0.5, 'max' => 2.5, 'ideal' => 1.33],
+            ],
+
+            'dark' => [
+                'label' => 'Imagen de login para tema oscuro',
+                'description' => 'Se muestra como portada en las pantallas de inicio de sesión y recuperación de acceso cuando el sistema está en modo oscuro.',
+                'config_key' => 'parametrizacion_login_cover_dark',
+                'default' => 'assets/media/images/2600x1600/1-dark.webp',
+                'preview_bg' => 'dark',
+                'recommended' => ['width' => 1600, 'height' => 1200],
+                'min' => ['width' => 800, 'height' => 600],
+                'max' => ['width' => 4000, 'height' => 4000],
+                'ratio' => ['min' => 0.5, 'max' => 2.5, 'ideal' => 1.33],
+            ],
+
         ],
 
     ],

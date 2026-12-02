@@ -268,5 +268,22 @@ class SystemConfigSeeder extends Seeder
             ]);
         }
 
+        // --- GRUPO: PARAMETRIZACIÓN (Imagen de portada del login) ---
+        // firstOrCreate: re-ejecutar el seeder nunca debe borrar una imagen ya personalizada.
+        // Valor vacío = se usa la imagen de fábrica definida en config/branding.php.
+        /** @var array<string, array<string, mixed>> $loginCovers */
+        $loginCovers = config('branding.login_cover.slots', []);
+        $brandingDir = config('branding.directory', 'branding');
+        $brandingDir = is_string($brandingDir) ? $brandingDir : 'branding';
+        foreach ($loginCovers as $cover) {
+            $label = is_string($cover['label'] ?? null) ? $cover['label'] : 'Imagen de login';
+            ConfiguracionSistema::firstOrCreate(['clave' => $cover['config_key']], [
+                'valor' => '',
+                'categoria' => \App\Services\Branding\LoginCoverService::CATEGORIA,
+                'tipo_dato' => 'file',
+                'descripcion' => $label.' (ruta en MinIO/S3: '.$brandingDir.').',
+            ]);
+        }
+
     }
 }

@@ -63,7 +63,25 @@ sudo apt install redis
 ```
 sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
 sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-sqlite3 php8.4-soap php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
-sudo systemctl restart php8.4-fpm.service
+```
+
+### Límites de carga de archivos en PHP-FPM (configuración sugerida)
+Edita `/etc/php/8.4/fpm/php.ini` y ajusta los valores de acuerdo con las reglas de negocio de cada implementación (por defecto PHP usa `upload_max_filesize = 2M` y `post_max_size = 8M`):
+```ini
+upload_max_filesize = 10M
+post_max_size = 12M
+```
+
+> **Nota:** Estos valores son una **configuración base sugerida**. Ajústalos según la finalidad del proyecto del cliente y mantén siempre la jerarquía `upload_max_filesize < post_max_size <= client_max_body_size` (en Nginx) para evitar errores `413 Request Entity Too Large`:
+>
+> | Escenario / Regla de negocio | `upload_max_filesize` | `post_max_size` | `client_max_body_size` (Nginx) |
+> | :--- | :---: | :---: | :---: |
+> | Solo identidad gráfica (logotipos, portadas) e imágenes | `5M` | `8M` | `10M` |
+> | Uso general: imágenes + documentos PDF/Office (sugerido) | `10M` | `12M` | `16M` |
+> | Expedientes pesados o cargas masivas de archivos | `25M` – `50M` | `30M` – `60M` | `32M` – `64M` |
+
+```
+sudo systemctl reload php8.4-fpm.service
 sudo systemctl status php8.4-fpm
 ```
 
@@ -88,9 +106,12 @@ sudo nano /etc/nginx/sites-available/framedev
 server {
     listen 80;
     server_name tu_dominio.com www.tu_dominio.com; # O la IP de tu servidor
-    root /var/www/framedev12/public;
+    root /var/www/framedev13/public;
 
     index index.php index.html;
+
+    # Límite sugerido acorde a las reglas de negocio (Nginx limita a 1M por defecto; mantener >= post_max_size de PHP)
+    client_max_body_size 16M;
 
     location / {
         try_files $uri $uri/ /index.php?$query_string;

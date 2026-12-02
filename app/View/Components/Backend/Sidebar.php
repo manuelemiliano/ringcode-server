@@ -148,9 +148,10 @@ class Sidebar extends Component
                 'title' => 'Parametrización',
                 'icon' => 'ki-brush',
                 'active_prefixes' => ['admin.parametrizacion'],
-                'any_permission' => ['parametrizacion.view', 'parametrizacion.logos.edit'],
+                'any_permission' => ['parametrizacion.view', 'parametrizacion.logos.edit', 'parametrizacion.login_cover.edit'],
                 'submenu' => [
                     ['title' => 'Logotipos', 'route' => 'admin.parametrizacion.logos.index', 'permission' => 'parametrizacion.view'],
+                    ['title' => 'Imagen de login', 'route' => 'admin.parametrizacion.login-cover.index', 'permission' => 'parametrizacion.view'],
                 ]
             ],
         ];
