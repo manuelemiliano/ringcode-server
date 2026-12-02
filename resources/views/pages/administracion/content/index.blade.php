@@ -31,6 +31,24 @@
         .dark .channel-stats-bg {
             background-image: url('{{ asset('assets/media/images/2600x1600/bg-3-dark.png') }}');
         }
+        .admin-dashboard {
+            overflow-x: clip;
+        }
+        .admin-dashboard .kt-card > .kt-card-header {
+            height: auto !important;
+            min-height: 3.75rem;
+            padding-top: 0.875rem !important;
+            padding-bottom: 0.875rem !important;
+            row-gap: 0.625rem;
+            column-gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .admin-dashboard .kt-card > .kt-card-footer {
+            height: auto !important;
+            min-height: 3.25rem;
+            padding-top: 0.75rem !important;
+            padding-bottom: 0.75rem !important;
+        }
         .admin-config-scroll {
             max-height: 380px;
             overflow-y: auto;
@@ -43,7 +61,7 @@
             overflow-wrap: anywhere;
         }
         .admin-audit-chart {
-            min-height: 260px;
+            min-height: 240px;
         }
         .admin-config-val {
             max-width: 160px;
@@ -51,17 +69,75 @@
         .admin-audit-url {
             max-width: 260px;
         }
+        .admin-readme-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.25rem 0.75rem;
+            padding: 0.625rem 0.875rem;
+            align-items: start;
+        }
+        .admin-readme-key {
+            grid-column: 1 / 2;
+        }
+        .admin-readme-status {
+            grid-column: 2 / 3;
+            grid-row: 1 / 2;
+            justify-self: end;
+        }
+        .admin-readme-label {
+            grid-column: 1 / -1;
+        }
+        .admin-readme-val {
+            grid-column: 1 / -1;
+        }
+        @media (min-width: 768px) {
+            .admin-readme-row {
+                grid-template-columns: 170px minmax(110px, 0.85fr) minmax(0, 1.35fr) 76px;
+                gap: 0.5rem 0.75rem;
+                padding: 0.55rem 0.875rem;
+                align-items: center;
+            }
+            .admin-readme-key {
+                grid-column: 1 / 2;
+            }
+            .admin-readme-label {
+                grid-column: 2 / 3;
+            }
+            .admin-readme-val {
+                grid-column: 3 / 4;
+            }
+            .admin-readme-status {
+                grid-column: 4 / 5;
+                grid-row: auto;
+                justify-self: end;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .admin-config-val {
+                max-width: 48%;
+            }
+            .admin-audit-url {
+                max-width: 100%;
+                white-space: normal;
+                word-break: break-all;
+            }
+            .admin-dashboard .kt-card > .kt-card-header {
+                padding-top: 1rem !important;
+                padding-bottom: 1rem !important;
+            }
+        }
     </style>
 @endpush
 
+<div class="admin-dashboard">
 <!-- Header Container -->
 <div class="kt-container-fixed">
-    <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
-        <div class="flex flex-col justify-center gap-2">
+    <div class="flex flex-wrap items-center lg:items-end justify-between gap-4 pb-6 lg:pb-7.5">
+        <div class="flex flex-col justify-center gap-2 min-w-0">
             <h1 class="text-xl font-medium leading-none text-mono">
                 Dashboard de Administración
             </h1>
-            <div class="flex items-center flex-wrap gap-2 text-sm font-normal text-secondary-foreground">
+            <div class="flex items-center flex-wrap gap-2 text-xs sm:text-sm font-normal text-secondary-foreground">
                 <span>{{ config('app.name') }}</span>
                 <span class="text-muted-foreground">·</span>
                 <span class="kt-badge kt-badge-sm kt-badge-outline {{ config('app.env') === 'production' ? 'kt-badge-success' : 'kt-badge-warning' }}">
@@ -71,21 +147,21 @@
                 <span>PHP {{ PHP_VERSION }} / Laravel {{ app()->version() }}</span>
             </div>
         </div>
-        <div class="flex items-center flex-wrap gap-2.5">
+        <div class="flex items-center flex-wrap gap-2 sm:gap-2.5 w-full sm:w-auto">
             @can('audit.search')
-                <a class="kt-btn kt-btn-outline" href="{{ route('admin.auditoria.index') }}">
+                <a class="kt-btn kt-btn-sm sm:kt-btn-md kt-btn-outline" href="{{ route('admin.auditoria.index') }}">
                     <i class="ki-filled ki-document text-base"></i>
                     Auditoría
                 </a>
             @endcan
             @can('system.config')
-                <a class="kt-btn kt-btn-outline" href="{{ route('admin.config.index') }}">
+                <a class="kt-btn kt-btn-sm sm:kt-btn-md kt-btn-outline" href="{{ route('admin.config.index') }}">
                     <i class="ki-filled ki-setting-2 text-base"></i>
                     Configuración
                 </a>
             @endcan
             @can('edicion.perfil')
-                <a class="kt-btn kt-btn-primary" href="{{ route('profile.edit') }}">
+                <a class="kt-btn kt-btn-sm sm:kt-btn-md kt-btn-primary" href="{{ route('profile.edit') }}">
                     <i class="ki-filled ki-user text-base"></i>
                     Mi Perfil
                 </a>
@@ -100,14 +176,14 @@
     <div class="grid gap-5 lg:gap-7.5">
 
         <!-- FILA 1: 4 KPIs (Usuarios, Roles, Permisos, Auditoría Mongo) + Hero Último Logueo & Salud -->
-        <div class="grid lg:grid-cols-3 gap-y-5 lg:gap-7.5 items-stretch">
-            <div class="lg:col-span-1">
-                <div class="grid grid-cols-2 gap-5 lg:gap-7.5 h-full items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <div class="lg:col-span-1 min-w-0">
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-3.5 sm:gap-5 lg:gap-7.5 h-full items-stretch">
                     <!-- KPI 1: Usuarios -->
-                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
-                        <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-primary/10 text-primary">
-                                <i class="ki-filled ki-users text-xl"></i>
+                    <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-4 sm:px-5">
+                            <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-primary/10 text-primary">
+                                <i class="ki-filled ki-users text-lg sm:text-xl"></i>
                             </span>
                             @can('users.view')
                                 <a href="{{ route('admin.users.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Usuarios">
@@ -115,21 +191,21 @@
                                 </a>
                             @endcan
                         </div>
-                        <div class="flex flex-col gap-1 pb-4 px-5">
-                            <span class="text-3xl font-semibold text-mono">
+                        <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5">
+                            <span class="text-2xl sm:text-3xl font-semibold text-mono">
                                 {{ number_format($usersTotal) }}
                             </span>
-                            <span class="text-sm font-normal text-secondary-foreground">
+                            <span class="text-xs sm:text-sm font-normal text-secondary-foreground">
                                 Usuarios ({{ number_format($usersActive) }} activos)
                             </span>
                         </div>
                     </div>
 
                     <!-- KPI 2: Roles -->
-                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
-                        <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-600">
-                                <i class="ki-filled ki-shield-tick text-xl"></i>
+                    <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-4 sm:px-5">
+                            <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-600">
+                                <i class="ki-filled ki-shield-tick text-lg sm:text-xl"></i>
                             </span>
                             @can('roles.view')
                                 <a href="{{ route('admin.roles.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Roles">
@@ -137,21 +213,21 @@
                                 </a>
                             @endcan
                         </div>
-                        <div class="flex flex-col gap-1 pb-4 px-5">
-                            <span class="text-3xl font-semibold text-mono">
+                        <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5">
+                            <span class="text-2xl sm:text-3xl font-semibold text-mono">
                                 {{ number_format((int) ($kpis['roles_total'] ?? 0)) }}
                             </span>
-                            <span class="text-sm font-normal text-secondary-foreground">
+                            <span class="text-xs sm:text-sm font-normal text-secondary-foreground">
                                 Roles configurados
                             </span>
                         </div>
                     </div>
 
                     <!-- KPI 3: Permisos -->
-                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
-                        <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-yellow-50 dark:bg-yellow-950/30 text-yellow-600">
-                                <i class="ki-filled ki-key-square text-xl"></i>
+                    <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-4 sm:px-5">
+                            <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-yellow-50 dark:bg-yellow-950/30 text-yellow-600">
+                                <i class="ki-filled ki-key-square text-lg sm:text-xl"></i>
                             </span>
                             @can('permissions.view')
                                 <a href="{{ route('admin.permissions.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Permisos">
@@ -159,21 +235,21 @@
                                 </a>
                             @endcan
                         </div>
-                        <div class="flex flex-col gap-1 pb-4 px-5">
-                            <span class="text-3xl font-semibold text-mono">
+                        <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5">
+                            <span class="text-2xl sm:text-3xl font-semibold text-mono">
                                 {{ number_format((int) ($kpis['permissions_total'] ?? 0)) }}
                             </span>
-                            <span class="text-sm font-normal text-secondary-foreground">
+                            <span class="text-xs sm:text-sm font-normal text-secondary-foreground">
                                 Permisos del sistema
                             </span>
                         </div>
                     </div>
 
                     <!-- KPI 4: Documentos en MongoDB (Auditoría) -->
-                    <div class="kt-card flex-col justify-between gap-6 h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
-                        <div class="flex items-center justify-between mt-4 px-5">
-                            <span class="inline-flex items-center justify-center size-10 rounded-lg bg-violet-50 dark:bg-violet-950/30 text-violet-600">
-                                <i class="ki-filled ki-data text-xl"></i>
+                    <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                        <div class="flex items-center justify-between mt-4 px-4 sm:px-5">
+                            <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-violet-50 dark:bg-violet-950/30 text-violet-600">
+                                <i class="ki-filled ki-data text-lg sm:text-xl"></i>
                             </span>
                             @can('audit.search')
                                 <a href="{{ route('admin.auditoria.index') }}" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost" title="Ver Auditoría">
@@ -181,11 +257,11 @@
                                 </a>
                             @endcan
                         </div>
-                        <div class="flex flex-col gap-1 pb-4 px-5">
-                            <span class="text-3xl font-semibold text-mono">
+                        <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5">
+                            <span class="text-2xl sm:text-3xl font-semibold text-mono">
                                 {{ number_format((int) ($kpis['audit_total'] ?? 0)) }}
                             </span>
-                            <span class="text-sm font-normal text-secondary-foreground">
+                            <span class="text-xs sm:text-sm font-normal text-secondary-foreground">
                                 Docs. Auditoría MongoDB
                             </span>
                         </div>
@@ -194,46 +270,46 @@
             </div>
 
             <!-- Hero Card: Último Logueo, Sesiones Activas y Salud de Servicios -->
-            <div class="lg:col-span-2">
+            <div class="lg:col-span-2 min-w-0">
                 <div class="kt-card h-full bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
-                    <div class="kt-card-content p-7.5 lg:p-10 flex flex-col justify-between gap-6">
+                    <div class="kt-card-content p-5 sm:p-7.5 lg:p-10 flex flex-col justify-between gap-5 sm:gap-6">
                         <div class="flex flex-col gap-4">
                             <div class="flex items-center justify-between flex-wrap gap-3">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="inline-flex items-center justify-center size-10 rounded-full bg-primary/10 text-primary">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="inline-flex items-center justify-center size-10 rounded-full bg-primary/10 text-primary shrink-0">
                                         <i class="ki-filled ki-entrance-left text-xl"></i>
                                     </span>
-                                    <div class="flex flex-col">
+                                    <div class="flex flex-col min-w-0">
                                         <span class="text-xs uppercase font-semibold text-secondary-foreground">
                                             Control de Acceso y Sesiones
                                         </span>
-                                        <h2 class="text-xl font-semibold text-mono">
+                                        <h2 class="text-lg sm:text-xl font-semibold text-mono">
                                             Último logueo registrado
                                         </h2>
                                     </div>
                                 </div>
-                                <span class="kt-badge kt-badge-outline kt-badge-primary">
+                                <span class="kt-badge kt-badge-outline kt-badge-primary shrink-0">
                                     <span class="kt-badge-dot"></span>
                                     {{ number_format((int) ($kpis['active_sessions'] ?? 0)) }} sesión(es) activa(s)
                                 </span>
                             </div>
 
-                            <div class="grid sm:grid-cols-2 gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <!-- Último logueo global -->
-                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5">
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5 min-w-0">
                                     <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
-                                        <i class="ki-filled ki-calendar-tick text-primary"></i>
+                                        <i class="ki-filled ki-calendar-tick text-primary shrink-0"></i>
                                         Último acceso del sistema
                                     </span>
                                     @if(!empty($lastLogin['system']))
-                                        <span class="text-lg font-semibold text-mono">
+                                        <span class="text-base sm:text-lg font-semibold text-mono">
                                             {{ $lastLogin['system']['fecha'] }}
                                         </span>
-                                        <span class="text-xs text-secondary-foreground">
+                                        <span class="text-xs text-secondary-foreground admin-break-word">
                                             Usuario: <strong class="text-foreground">{{ $lastLogin['system']['usuario'] }}</strong>
                                             ({{ $lastLogin['system']['nombre'] }})
                                         </span>
-                                        <span class="text-xs text-muted-foreground">
+                                        <span class="text-xs text-muted-foreground admin-break-word">
                                             IP: {{ $lastLogin['system']['ip'] }} · {{ $lastLogin['system']['human'] }}
                                         </span>
                                     @else
@@ -242,13 +318,13 @@
                                 </div>
 
                                 <!-- Último logueo del usuario actual -->
-                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5">
+                                <div class="rounded-lg bg-accent/50 p-4 border border-border flex flex-col gap-1.5 min-w-0">
                                     <span class="text-xs font-medium text-secondary-foreground flex items-center gap-1.5">
-                                        <i class="ki-filled ki-profile-circle text-green-600"></i>
-                                        Tu última sesión ({{ auth()->user()->usuario ?? 'Actual' }})
+                                        <i class="ki-filled ki-profile-circle text-green-600 shrink-0"></i>
+                                        <span class="truncate">Tu última sesión ({{ auth()->user()->usuario ?? 'Actual' }})</span>
                                     </span>
                                     @if(!empty($lastLogin['currentUser']))
-                                        <span class="text-lg font-semibold text-mono">
+                                        <span class="text-base sm:text-lg font-semibold text-mono">
                                             {{ $lastLogin['currentUser']['fecha'] }}
                                         </span>
                                         <span class="text-xs text-secondary-foreground">
@@ -274,19 +350,19 @@
                             </div>
                         </div>
                     </div>
-                    <div class="kt-card-footer justify-center flex-wrap gap-6">
+                    <div class="kt-card-footer justify-center flex-wrap gap-3 sm:gap-6 px-5">
                         @can('sessions.manage')
-                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.sessions.index') }}">
+                            <a class="kt-link kt-link-underlined kt-link-dashed text-xs sm:text-sm" href="{{ route('admin.sessions.index') }}">
                                 Gestionar Sesiones Activas
                             </a>
                         @endcan
                         @can('audit.view')
-                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.logs.index') }}">
+                            <a class="kt-link kt-link-underlined kt-link-dashed text-xs sm:text-sm" href="{{ route('admin.logs.index') }}">
                                 Ver Registro de Accesos
                             </a>
                         @endcan
                         @can('system.errors')
-                            <a class="kt-link kt-link-underlined kt-link-dashed" href="{{ route('admin.errors.index') }}">
+                            <a class="kt-link kt-link-underlined kt-link-dashed text-xs sm:text-sm" href="{{ route('admin.errors.index') }}">
                                 Monitor de Errores ({{ number_format((int) ($kpis['system_errors_total'] ?? 0)) }})
                             </a>
                         @endcan
@@ -297,9 +373,9 @@
         <!-- FIN FILA 1 -->
 
         <!-- FILA 2: Highlights de Seguridad/Módulos + Gráfica de Actividad de Auditoría MongoDB -->
-        <div class="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
             <!-- Highlights Card -->
-            <div class="lg:col-span-1">
+            <div class="lg:col-span-1 min-w-0">
                 <div class="kt-card h-full">
                     <div class="kt-card-header">
                         <h3 class="kt-card-title">
@@ -314,8 +390,8 @@
                             <span class="text-sm font-normal text-secondary-foreground">
                                 Documentos en MongoDB (Auditoría + Errores)
                             </span>
-                            <div class="flex items-center gap-2.5">
-                                <span class="text-3xl font-semibold text-mono">
+                            <div class="flex items-center flex-wrap gap-2.5">
+                                <span class="text-2xl sm:text-3xl font-semibold text-mono">
                                     {{ number_format((int) ($kpis['audit_total'] ?? 0) + (int) ($kpis['system_errors_total'] ?? 0)) }}
                                 </span>
                                 <span class="kt-badge kt-badge-outline kt-badge-success kt-badge-sm">
@@ -324,11 +400,17 @@
                             </div>
                         </div>
 
-                        <!-- Barra segmentada estilo Highlights -->
-                        <div class="flex items-center gap-1 mb-1">
-                            <div class="bg-green-500 h-2 rounded-xs" style="width: {{ max(5, $usersActivePct) }}%" title="Usuarios activos: {{ $usersActivePct }}%"></div>
-                            <div class="bg-violet-500 h-2 rounded-xs" style="width: {{ max(5, $extPct) }}%" title="Extensiones PHP: {{ $extPct }}%"></div>
-                            <div class="bg-yellow-500 h-2 rounded-xs" style="width: {{ max(5, $users2faPct) }}%" title="Cobertura 2FA: {{ $users2faPct }}%"></div>
+                        <!-- Barra segmentada proporcional (suma normalizada a 100%) -->
+                        @php
+                            $segA = max(5, $usersActivePct);
+                            $segB = max(5, $extPct);
+                            $segC = max(5, $users2faPct);
+                            $segSum = $segA + $segB + $segC;
+                        @endphp
+                        <div class="flex items-center gap-1 mb-1 w-full overflow-hidden">
+                            <div class="bg-green-500 h-2 rounded-xs" style="width: {{ round(($segA / $segSum) * 100, 2) }}%" title="Usuarios activos: {{ $usersActivePct }}%"></div>
+                            <div class="bg-violet-500 h-2 rounded-xs" style="width: {{ round(($segB / $segSum) * 100, 2) }}%" title="Extensiones PHP: {{ $extPct }}%"></div>
+                            <div class="bg-yellow-500 h-2 rounded-xs" style="width: {{ round(($segC / $segSum) * 100, 2) }}%" title="Cobertura 2FA: {{ $users2faPct }}%"></div>
                         </div>
 
                         <div class="flex items-center flex-wrap gap-3 text-xs text-secondary-foreground">
@@ -412,10 +494,10 @@
             </div>
 
             <!-- Gráfica de Auditoría MongoDB (últimos 7 días) -->
-            <div class="lg:col-span-2">
+            <div class="lg:col-span-2 min-w-0">
                 <div class="kt-card h-full">
                     <div class="kt-card-header flex-wrap gap-2">
-                        <div class="flex flex-col">
+                        <div class="flex flex-col min-w-0">
                             <h3 class="kt-card-title">
                                 Actividad de Auditoría (MongoDB)
                             </h3>
@@ -423,7 +505,7 @@
                                 Registros en la colección <code>audit_logs</code> durante los últimos 7 días
                             </span>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center flex-wrap gap-2">
                             <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-primary">
                                 Últimos 7 días: {{ number_format((int) ($kpis['audit_last_7_days'] ?? 0)) }}
                             </span>
@@ -432,7 +514,7 @@
                             </span>
                         </div>
                     </div>
-                    <div class="kt-card-content flex flex-col justify-between grow px-4 py-3">
+                    <div class="kt-card-content flex flex-col justify-between grow px-3 sm:px-4 py-3">
                         <div id="audit_activity_chart" class="w-full admin-audit-chart"></div>
                     </div>
                 </div>
@@ -441,9 +523,9 @@
         <!-- FIN FILA 2 -->
 
         <!-- FILA 3: Documentos Legales + Relación de Catálogos -->
-        <div class="grid lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
             <!-- Documentos Legales -->
-            <div class="lg:col-span-1">
+            <div class="lg:col-span-1 min-w-0">
                 <div class="kt-card h-full">
                     <div class="kt-card-header">
                         <h3 class="kt-card-title">
@@ -454,7 +536,7 @@
                         </span>
                     </div>
                     <div class="kt-card-content lg:p-7.5 lg:pt-5 p-5 flex flex-col gap-5">
-                        <div class="grid grid-cols-2 gap-3 rounded-lg bg-accent/50 p-4">
+                        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-3 rounded-lg bg-accent/50 p-4">
                             <div class="flex flex-col gap-0.5">
                                 <span class="text-xs text-secondary-foreground">Publicados</span>
                                 <span class="text-lg font-semibold text-mono">{{ number_format((int) ($kpis['legal_published'] ?? 0)) }}</span>
@@ -476,8 +558,8 @@
                         @if(count($legalDocuments) > 0)
                             <div class="flex flex-col gap-3">
                                 @foreach($legalDocuments as $doc)
-                                    <div class="flex items-center justify-between gap-2 @if(!$loop->last) pb-2.5 border-b border-border @endif">
-                                        <div class="flex flex-col min-w-0">
+                                    <div class="flex items-center justify-between flex-wrap gap-2 @if(!$loop->last) pb-2.5 border-b border-border @endif">
+                                        <div class="flex flex-col min-w-0 flex-1">
                                             <span class="text-sm font-medium text-mono truncate" title="{{ $doc['nombre'] }}">
                                                 {{ $doc['nombre'] }}
                                             </span>
@@ -523,10 +605,10 @@
             </div>
 
             <!-- Relación de Catálogos -->
-            <div class="lg:col-span-2">
+            <div class="lg:col-span-2 min-w-0">
                 <div class="kt-card kt-card-grid h-full min-w-full">
                     <div class="kt-card-header flex-wrap gap-2">
-                        <div class="flex flex-col">
+                        <div class="flex flex-col min-w-0">
                             <h3 class="kt-card-title">
                                 Relación de Catálogos
                             </h3>
@@ -535,20 +617,20 @@
                             </span>
                         </div>
                         @can('catalogos.view')
-                            <a class="kt-btn kt-btn-sm kt-btn-outline" href="{{ route('admin.catalogos.index') }}">
+                            <a class="kt-btn kt-btn-sm kt-btn-outline shrink-0" href="{{ route('admin.catalogos.index') }}">
                                 Administrar Catálogos
                             </a>
                         @endcan
                     </div>
-                    <div class="kt-card-table">
+                    <div class="kt-card-table" data-adaptive-table="true">
                         <div class="kt-scrollable-x-auto">
                             <table class="kt-table kt-table-border">
                                 <thead>
                                     <tr>
-                                        <th class="min-w-[180px]">Clave</th>
-                                        <th class="min-w-[200px]">Etiqueta</th>
-                                        <th class="w-[120px] text-center">Elementos</th>
-                                        <th class="w-[100px] text-center">Estatus</th>
+                                        <th class="min-w-[180px]" data-adaptive-mobile="subtitulo" data-adaptive-title="Clave">Clave</th>
+                                        <th class="min-w-[200px]" data-adaptive-mobile="principal" data-adaptive-title="Etiqueta">Etiqueta</th>
+                                        <th class="w-[120px] text-center" data-adaptive-mobile="detalle" data-adaptive-title="Elementos">Elementos</th>
+                                        <th class="w-[100px] text-center" data-adaptive-mobile="acciones" data-adaptive-title="Estatus">Estatus</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -590,12 +672,12 @@
         <!-- FIN FILA 3 -->
 
         <!-- FILA 4: Parámetros requeridos por README.md + Configuración del Framework y Requisitos del Servidor -->
-        <div class="grid lg:grid-cols-5 gap-5 lg:gap-7.5 items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 lg:gap-7.5 items-stretch">
             <!-- Parámetros README.md -->
-            <div class="lg:col-span-3">
+            <div class="lg:col-span-3 min-w-0">
                 <div class="kt-card h-full">
                     <div class="kt-card-header flex-wrap gap-2">
-                        <div class="flex flex-col">
+                        <div class="flex flex-col min-w-0">
                             <h3 class="kt-card-title">
                                 Parámetros del Framework (README.md)
                             </h3>
@@ -603,53 +685,49 @@
                                 Variables de entorno e infraestructura requeridas (credenciales ocultas por seguridad)
                             </span>
                         </div>
-                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info">
+                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info shrink-0">
                             .env / config
                         </span>
                     </div>
-                    <div class="kt-card-content p-5 lg:p-7.5 flex flex-col gap-5">
+                    <div class="kt-card-content p-4 sm:p-5 lg:p-7.5 flex flex-col gap-5">
                         @foreach($readmeParams as $groupTitle => $items)
-                            <div class="flex flex-col gap-2">
+                            <div class="flex flex-col gap-2 min-w-0">
                                 <span class="text-xs font-semibold uppercase text-secondary-foreground">
                                     {{ $groupTitle }}
                                 </span>
-                                <div class="kt-scrollable-x-auto border border-border rounded-lg overflow-hidden">
-                                    <table class="kt-table kt-table-border border-0 text-sm">
-                                        <tbody>
-                                            @foreach($items as $param)
-                                                <tr>
-                                                    <td class="w-[170px] admin-mono text-xs font-semibold text-foreground whitespace-nowrap">
-                                                        {{ $param['key'] }}
-                                                    </td>
-                                                    <td class="text-xs text-secondary-foreground whitespace-nowrap">
-                                                        {{ $param['label'] }}
-                                                    </td>
-                                                    <td class="text-xs text-mono admin-break-word">
-                                                        {{ $param['value'] }}
-                                                    </td>
-                                                    <td class="w-[90px] text-end whitespace-nowrap">
-                                                        @php
-                                                            $badgeStyle = match ($param['status']) {
-                                                                'success' => 'kt-badge-success',
-                                                                'warning' => 'kt-badge-warning',
-                                                                'destructive' => 'kt-badge-destructive',
-                                                                default => 'kt-badge-info',
-                                                            };
-                                                            $statusText = match ($param['status']) {
-                                                                'success' => 'OK',
-                                                                'warning' => 'Revisar',
-                                                                'destructive' => 'Error',
-                                                                default => 'Info',
-                                                            };
-                                                        @endphp
-                                                        <span class="kt-badge kt-badge-xs kt-badge-outline {{ $badgeStyle }}">
-                                                            {{ $statusText }}
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
+                                <div class="border border-border rounded-lg overflow-hidden divide-y divide-border">
+                                    @foreach($items as $param)
+                                        @php
+                                            $badgeStyle = match ($param['status']) {
+                                                'success' => 'kt-badge-success',
+                                                'warning' => 'kt-badge-warning',
+                                                'destructive' => 'kt-badge-destructive',
+                                                default => 'kt-badge-info',
+                                            };
+                                            $statusText = match ($param['status']) {
+                                                'success' => 'OK',
+                                                'warning' => 'Revisar',
+                                                'destructive' => 'Error',
+                                                default => 'Info',
+                                            };
+                                        @endphp
+                                        <div class="admin-readme-row">
+                                            <span class="admin-readme-key admin-mono text-xs font-semibold text-foreground admin-break-word">
+                                                {{ $param['key'] }}
+                                            </span>
+                                            <span class="admin-readme-label text-xs text-secondary-foreground">
+                                                {{ $param['label'] }}
+                                            </span>
+                                            <span class="admin-readme-val text-xs text-mono admin-break-word">
+                                                {{ $param['value'] }}
+                                            </span>
+                                            <span class="admin-readme-status">
+                                                <span class="kt-badge kt-badge-xs kt-badge-outline {{ $badgeStyle }}">
+                                                    {{ $statusText }}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    @endforeach
                                 </div>
                             </div>
                         @endforeach
@@ -658,9 +736,9 @@
             </div>
 
             <!-- Configuración Interna del Framework + Extensiones PHP / Permisos -->
-            <div class="lg:col-span-2 flex flex-col gap-5 lg:gap-7.5">
+            <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-5 lg:gap-7.5 min-w-0">
                 <!-- Configuración del Sistema (BD) -->
-                <div class="kt-card">
+                <div class="kt-card min-w-0">
                     <div class="kt-card-header flex-wrap gap-2">
                         <div class="flex flex-col">
                             <h3 class="kt-card-title">
@@ -754,7 +832,7 @@
         <!-- FILA 5: Auditoría de Archivos de Configuración e Infraestructura (Nginx, Supervisor, MinIO, .env) -->
         <div class="kt-card min-w-full">
             <div class="kt-card-header flex-wrap gap-3">
-                <div class="flex flex-col gap-1">
+                <div class="flex flex-col gap-1 min-w-0">
                     <div class="flex items-center flex-wrap gap-2">
                         <h3 class="kt-card-title">
                             Auditoría de Infraestructura y Rutas (README.md)
@@ -779,7 +857,7 @@
                             </span>
                         @endif
                     </div>
-                    <span class="text-xs text-secondary-foreground">
+                    <span class="text-xs text-secondary-foreground admin-break-word">
                         Inspección de Nginx, Supervisor (Horizon/Reverb), MinIO y servicios base respecto a
                         <code class="admin-mono text-foreground">{{ $configAuditContext['project_path'] ?? base_path() }}</code>
                         · Host: <code class="admin-mono text-foreground">{{ $configAuditContext['app_host'] ?? '-' }}</code>
@@ -811,9 +889,9 @@
                 </div>
             </div>
 
-            <div class="kt-card-content p-5 lg:p-7.5">
+            <div class="kt-card-content p-4 sm:p-5 lg:p-7.5">
                 @if(!empty($configAudit['available']) && count($configAuditSections) > 0)
-                    <div class="grid lg:grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                         @foreach($configAuditSections as $sec)
                             @php
                                 $secStatus = $sec['status'] ?? 'warning';
@@ -834,7 +912,7 @@
                                 };
                                 $svcInfo = $sec['service'] ?? null;
                             @endphp
-                            <div class="rounded-lg border border-border bg-background flex flex-col overflow-hidden">
+                            <div class="rounded-lg border border-border bg-background flex flex-col overflow-hidden min-w-0">
                                 <!-- Encabezado del módulo auditado -->
                                 <div class="flex items-center justify-between flex-wrap gap-2 px-4 py-3 bg-accent/50 border-b border-border">
                                     <div class="flex items-center gap-2.5 min-w-0">
@@ -940,16 +1018,16 @@
                         </a>
                     @endcan
                 </div>
-                <div class="kt-card-table">
+                <div class="kt-card-table" data-adaptive-table="true">
                     <div class="kt-scrollable-x-auto">
                         <table class="kt-table kt-table-border text-sm">
                             <thead>
                                 <tr>
-                                    <th class="w-[150px]">Fecha</th>
-                                    <th class="min-w-[140px]">Usuario</th>
-                                    <th class="min-w-[160px]">Permiso / Acción</th>
-                                    <th class="min-w-[220px]">Método / URL</th>
-                                    <th class="w-[90px] text-center">Status</th>
+                                    <th class="w-[150px]" data-adaptive-mobile="subtitulo" data-adaptive-title="Fecha">Fecha</th>
+                                    <th class="min-w-[140px]" data-adaptive-mobile="detalle" data-adaptive-title="Usuario">Usuario</th>
+                                    <th class="min-w-[160px]" data-adaptive-mobile="principal" data-adaptive-title="Permiso / Acción">Permiso / Acción</th>
+                                    <th class="min-w-[220px]" data-adaptive-mobile="detalle" data-adaptive-title="Método / URL">Método / URL</th>
+                                    <th class="w-[90px] text-center" data-adaptive-mobile="acciones" data-adaptive-title="Status">Status</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1003,6 +1081,7 @@
     </div>
 </div>
 <!-- End Main Content Container -->
+</div>
 
 @push('page_js')
     <script>
@@ -1076,7 +1155,26 @@
                         }
                     }
                 },
-                colors: ['#1B84FF']
+                colors: ['#1B84FF'],
+                responsive: [
+                    {
+                        breakpoint: 640,
+                        options: {
+                            chart: { height: 220 },
+                            xaxis: {
+                                labels: {
+                                    rotate: -35,
+                                    style: { fontSize: '10px', colors: '#99A1B7' }
+                                }
+                            },
+                            yaxis: {
+                                labels: {
+                                    style: { fontSize: '10px', colors: '#99A1B7' }
+                                }
+                            }
+                        }
+                    }
+                ]
             };
 
             const chart = new ApexCharts(chartEl, options);

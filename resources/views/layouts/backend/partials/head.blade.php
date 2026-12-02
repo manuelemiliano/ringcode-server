@@ -54,6 +54,9 @@
     {{-- Estilo Principal de Metronic (Debe ir al final para ganar prioridad) --}}
     <link href="{{ asset('assets/css/styles.css') }}" rel="stylesheet"/>
 
+    {{-- Estilos de Tablas Adaptativas (móvil con botón +) --}}
+    @include('layouts.backend.partials.adaptive-table-styles')
+
     {{-- STACKS PERSONALIZADOS --}}
     @stack('backend_css')
     @stack('custom_css')

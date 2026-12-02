@@ -157,15 +157,15 @@
                             <a href="{{ route('admin.auditoria.politicas.index') }}" class="kt-link text-xs">Administrar Políticas</a>
                         @endcan
                     </div>
-                    <div class="kt-card-content p-0">
+                    <div class="kt-card-content p-0" data-adaptive-table="true">
                         <div class="kt-scrollable-x-auto">
                             <table class="kt-table kt-table-border text-sm">
                                 <thead>
                                     <tr>
-                                        <th class="px-5 py-3.5 text-left">Política</th>
-                                        <th class="px-5 py-3.5 text-left">Alcance</th>
-                                        <th class="px-5 py-3.5 text-left">Retención</th>
-                                        <th class="px-5 py-3.5 text-left">Legal Hold Default</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="principal" data-adaptive-title="Política">Política</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="subtitulo" data-adaptive-title="Alcance">Alcance</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="Retención">Retención</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="Legal Hold Default">Legal Hold Default</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -204,15 +204,15 @@
                             <h3 class="kt-card-title text-sm">Registros Activos bajo Legal Hold (Top 50)</h3>
                         </div>
                     </div>
-                    <div class="kt-card-content p-0">
+                    <div class="kt-card-content p-0" data-adaptive-table="true">
                         <div class="kt-scrollable-x-auto">
                             <table class="kt-table kt-table-border text-sm">
                                 <thead>
                                     <tr>
-                                        <th class="px-5 py-3.5 text-left">Fecha</th>
-                                        <th class="px-5 py-3.5 text-left">Permiso</th>
-                                        <th class="px-5 py-3.5 text-left">Usuario</th>
-                                        <th class="px-5 py-3.5 text-right">Acciones</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="Fecha">Fecha</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="principal" data-adaptive-title="Permiso">Permiso</th>
+                                        <th class="px-5 py-3.5 text-left" data-adaptive-mobile="subtitulo" data-adaptive-title="Usuario">Usuario</th>
+                                        <th class="px-5 py-3.5 text-right" data-adaptive-mobile="acciones" data-adaptive-title="Acciones">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -248,16 +248,16 @@
                         <h3 class="kt-card-title text-sm">Bitácora de Depuraciones Ejecutadas</h3>
                     </div>
                 </div>
-                <div class="kt-card-content p-0">
+                <div class="kt-card-content p-0" data-adaptive-table="true">
                     <div class="kt-scrollable-x-auto">
                         <table class="kt-table kt-table-border text-sm">
                             <thead>
                                 <tr>
-                                    <th class="px-5 py-3.5 text-left">Fecha Ejecución</th>
-                                    <th class="px-5 py-3.5 text-left">Ejecutado por</th>
-                                    <th class="px-5 py-3.5 text-left">SQL Eliminados</th>
-                                    <th class="px-5 py-3.5 text-left">MongoDB Eliminados</th>
-                                    <th class="px-5 py-3.5 text-left">Protegidos Legal Hold</th>
+                                    <th class="px-5 py-3.5 text-left" data-adaptive-mobile="principal" data-adaptive-title="Fecha Ejecución">Fecha Ejecución</th>
+                                    <th class="px-5 py-3.5 text-left" data-adaptive-mobile="subtitulo" data-adaptive-title="Ejecutado por">Ejecutado por</th>
+                                    <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="SQL Eliminados">SQL Eliminados</th>
+                                    <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="MongoDB Eliminados">MongoDB Eliminados</th>
+                                    <th class="px-5 py-3.5 text-left" data-adaptive-mobile="detalle" data-adaptive-title="Protegidos Legal Hold">Protegidos Legal Hold</th>
                                 </tr>
                             </thead>
                             <tbody>

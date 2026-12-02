@@ -133,8 +133,8 @@
                         <i class="ki-filled ki-document text-base text-primary"></i>
                         <h3 class="kt-card-title text-sm">Registros Forenses</h3>
                     </div>
-                    <div class="flex flex-wrap gap-2 lg:gap-4 py-1">
-                        <label class="kt-input w-72">
+                    <div class="flex flex-wrap gap-2 lg:gap-4 py-1 w-full sm:w-auto">
+                        <label class="kt-input w-full sm:w-72">
                             <i class="ki-filled ki-magnifier"></i>
                             <input
                                 data-kt-datatable-search="#kt_datatable_audit"
@@ -146,30 +146,30 @@
                     </div>
                 </div>
                 <div class="kt-card-content">
-                    <div data-kt-datatable="true" data-kt-datatable-state-save="false" id="kt_datatable_audit">
+                    <div data-kt-datatable="true" data-kt-datatable-state-save="false" data-adaptive-table="true" id="kt_datatable_audit">
                         <div class="kt-scrollable-x-auto">
                             <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
                                 <thead>
                                     <tr>
-                                        <th class="px-5 py-3.5 min-w-[165px]" data-kt-datatable-column="date">
+                                        <th class="px-5 py-3.5 min-w-[165px]" data-kt-datatable-column="date" data-adaptive-mobile="subtitulo" data-adaptive-title="Fecha">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Fecha</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="usuario">
+                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="usuario" data-adaptive-mobile="subtitulo" data-adaptive-title="Usuario / IP">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Usuario / IP</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="modulo">
+                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="modulo" data-adaptive-mobile="detalle" data-adaptive-title="Módulo / Canal">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Módulo / Canal</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[170px]" data-kt-datatable-column="permiso">
+                                        <th class="px-5 py-3.5 min-w-[170px]" data-kt-datatable-column="permiso" data-adaptive-mobile="principal" data-adaptive-title="Permiso / Evento">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Permiso / Evento</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[230px]" data-kt-datatable-column="details">
+                                        <th class="px-5 py-3.5 min-w-[230px]" data-kt-datatable-column="details" data-adaptive-mobile="detalle" data-adaptive-title="Método / URL">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Método / URL</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[130px]" data-kt-datatable-column="status">
+                                        <th class="px-5 py-3.5 min-w-[130px]" data-kt-datatable-column="status" data-adaptive-mobile="detalle" data-adaptive-title="Estado / Forense">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Estado / Forense</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="actions">
+                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="actions" data-adaptive-mobile="detalle" data-adaptive-title="Inspección">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Inspección</span></span>
                                         </th>
                                     </tr>

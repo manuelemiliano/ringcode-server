@@ -51,12 +51,12 @@
          </div>
         </div>
         <div class="kt-card-content">
-         <div data-kt-datatable="true" data-kt-datatable-state-save="false"  id="kt_datatable_errors">
+         <div data-kt-datatable="true" data-kt-datatable-state-save="false" data-adaptive-table="true" id="kt_datatable_errors">
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="p-4 min-w-[200px]" data-kt-datatable-column="date">
+              <th class="p-4 min-w-[200px]" data-kt-datatable-column="date" data-adaptive-mobile="subtitulo" data-adaptive-title="Fecha">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Fecha
@@ -65,7 +65,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4 min-w-[120px]" data-kt-datatable-column="Nivel">
+              <th class="p-4 min-w-[120px]" data-kt-datatable-column="Nivel" data-adaptive-mobile="subtitulo" data-adaptive-title="Nivel">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Nivel
@@ -74,7 +74,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4 max-w-[100px]" data-kt-datatable-column="Code">
+              <th class="p-4 max-w-[100px]" data-kt-datatable-column="Code" data-adaptive-mobile="detalle" data-adaptive-title="Code">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Code
@@ -83,7 +83,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4 max-w-[200px]" data-kt-datatable-column="Mensaje">
+              <th class="p-4 max-w-[200px]" data-kt-datatable-column="Mensaje" data-adaptive-mobile="principal" data-adaptive-title="Mensaje">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Mensaje
@@ -92,7 +92,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4 max-w-[100px]" data-kt-datatable-column="Origen / Usuario">
+              <th class="p-4 max-w-[100px]" data-kt-datatable-column="Origen / Usuario" data-adaptive-mobile="detalle" data-adaptive-title="Origen / Usuario">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Origen / Usuario
@@ -101,7 +101,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4" data-kt-datatable-column="Stack Trace">
+              <th class="p-4" data-kt-datatable-column="Stack Trace" data-adaptive-mobile="detalle" data-adaptive-title="Stack Trace">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Stack Trace

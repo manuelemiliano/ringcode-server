@@ -57,8 +57,8 @@
                         <i class="ki-filled ki-setting-2 text-lg text-primary"></i>
                         <h3 class="kt-card-title text-sm">Políticas Registradas</h3>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 py-1">
-                        <div class="w-48">
+                    <div class="flex flex-wrap items-center gap-3 py-1 w-full sm:w-auto">
+                        <div class="w-full sm:w-48">
                             <select id="policy_filter_scope"
                                     class="kt-select"
                                     data-kt-select="true"
@@ -71,7 +71,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="w-52">
+                        <div class="w-full sm:w-52">
                             <select id="policy_filter_mode"
                                     class="kt-select"
                                     data-kt-select="true"
@@ -84,7 +84,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <label class="kt-input w-64">
+                        <label class="kt-input w-full sm:w-64">
                             <i class="ki-filled ki-magnifier"></i>
                             <input
                                 data-kt-datatable-search="#kt_datatable_audit_policies"
@@ -97,27 +97,27 @@
                 </div>
 
                 <div class="kt-card-content">
-                    <div data-kt-datatable="true" data-kt-datatable-state-save="false" id="kt_datatable_audit_policies">
+                    <div data-kt-datatable="true" data-kt-datatable-state-save="false" data-adaptive-table="true" id="kt_datatable_audit_policies">
                         <div class="kt-scrollable-x-auto">
                             <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
                                 <thead>
                                     <tr>
-                                        <th class="px-5 py-3.5 min-w-[200px]" data-kt-datatable-column="name">
+                                        <th class="px-5 py-3.5 min-w-[200px]" data-kt-datatable-column="name" data-adaptive-mobile="principal" data-adaptive-title="Política">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Política</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[160px]" data-kt-datatable-column="scope_type">
+                                        <th class="px-5 py-3.5 min-w-[160px]" data-kt-datatable-column="scope_type" data-adaptive-mobile="subtitulo" data-adaptive-title="Alcance / Objetivo">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Alcance / Objetivo</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[160px]" data-kt-datatable-column="capture_mode">
+                                        <th class="px-5 py-3.5 min-w-[160px]" data-kt-datatable-column="capture_mode" data-adaptive-mobile="detalle" data-adaptive-title="Modo de Captura">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Modo de Captura</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="sampling_rate">
+                                        <th class="px-5 py-3.5 min-w-[140px]" data-kt-datatable-column="sampling_rate" data-adaptive-mobile="detalle" data-adaptive-title="Muestreo / Retención">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Muestreo / Retención</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[110px]" data-kt-datatable-column="is_active">
+                                        <th class="px-5 py-3.5 min-w-[110px]" data-kt-datatable-column="is_active" data-adaptive-mobile="detalle" data-adaptive-title="Estado">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Estado</span><span class="kt-table-col-sort"></span></span>
                                         </th>
-                                        <th class="px-5 py-3.5 min-w-[130px]" data-kt-datatable-column="actions">
+                                        <th class="px-5 py-3.5 min-w-[130px]" data-kt-datatable-column="actions" data-adaptive-mobile="acciones" data-adaptive-title="Acciones">
                                             <span class="kt-table-col"><span class="kt-table-col-label">Acciones</span></span>
                                         </th>
                                     </tr>

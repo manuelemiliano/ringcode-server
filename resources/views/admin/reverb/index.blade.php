@@ -261,15 +261,15 @@
                                    placeholder="Filtrar canal...">
                         </div>
                     </div>
-                    <div class="kt-card-content p-0">
-                        <div class="overflow-x-auto">
+                    <div class="kt-card-content p-0" data-adaptive-table="true">
+                        <div class="kt-scrollable-x-auto overflow-x-auto">
                             <table class="kt-table kt-table-border w-full text-sm">
                                 <thead>
                                     <tr>
-                                        <th class="text-start px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground">Canal</th>
-                                        <th class="text-start px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground">Tipo</th>
-                                        <th class="text-end px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground">Suscriptores</th>
-                                        <th class="text-end px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground">Acción</th>
+                                        <th class="text-start px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground" data-adaptive-mobile="principal" data-adaptive-title="Canal">Canal</th>
+                                        <th class="text-start px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground" data-adaptive-mobile="subtitulo" data-adaptive-title="Tipo">Tipo</th>
+                                        <th class="text-end px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground" data-adaptive-mobile="detalle" data-adaptive-title="Suscriptores">Suscriptores</th>
+                                        <th class="text-end px-5 py-3 text-xs font-medium uppercase tracking-wide text-secondary-foreground" data-adaptive-mobile="acciones" data-adaptive-title="Acción">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="reverb_channels_tbody">

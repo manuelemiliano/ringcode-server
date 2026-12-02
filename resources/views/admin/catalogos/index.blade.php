@@ -27,7 +27,7 @@
                 </h1>
                 @endif
             </div>
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 @can('catalogos.cache')
                     <form action="{{ route('admin.catalogos.cache.clear') }}" method="POST">
                         @csrf
@@ -69,12 +69,12 @@
          </div>
         </div>
         <div class="kt-card-content">
-         <div data-kt-datatable="true" data-kt-datatable-state-save="false"  id="kt_datatable_catalogos">
+         <div data-kt-datatable="true" data-kt-datatable-state-save="false" data-adaptive-table="true" id="kt_datatable_catalogos">
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="p-4 w-16 text-center" data-kt-datatable-column="orden">
+              <th class="p-4 w-16 text-center" data-kt-datatable-column="orden" data-adaptive-mobile="detalle" data-adaptive-title="Ord.">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Ord.
@@ -83,7 +83,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4 min-w-[200px]" data-kt-datatable-column="etiqueta">
+              <th class="p-4 min-w-[200px]" data-kt-datatable-column="etiqueta" data-adaptive-mobile="principal" data-adaptive-title="Etiqueta">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Etiqueta (Nombre)
@@ -92,7 +92,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4" data-kt-datatable-column="catalogo">
+              <th class="p-4" data-kt-datatable-column="catalogo" data-adaptive-mobile="subtitulo" data-adaptive-title="Clave Interna">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Clave Interna
@@ -101,7 +101,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4" data-kt-datatable-column="valor">
+              <th class="p-4" data-kt-datatable-column="valor" data-adaptive-mobile="detalle" data-adaptive-title="Valor">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Valor
@@ -110,7 +110,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4" data-kt-datatable-column="activo">
+              <th class="p-4" data-kt-datatable-column="activo" data-adaptive-mobile="detalle" data-adaptive-title="Estado">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Estado
@@ -119,7 +119,7 @@
                 </span>
                </span>
               </th>
-              <th class="p-4" data-kt-datatable-column="actions">
+              <th class="p-4" data-kt-datatable-column="actions" data-adaptive-mobile="acciones" data-adaptive-title="Acciones">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Acciones

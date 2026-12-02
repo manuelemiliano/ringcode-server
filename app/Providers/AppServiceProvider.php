@@ -15,6 +15,7 @@ use App\Services\Audit\AuditRetentionService;
 use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
+use App\Services\Navigation\UserMenuRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -42,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(AuditRetentionService::class);
         $this->app->singleton(AuditDashboardService::class);
         $this->app->scoped(AuditChangeCollector::class);
+
+        $this->app->singleton(UserMenuRegistry::class);
+        $this->app->alias(UserMenuRegistry::class, 'backend.user-menu');
     }
 
     /**

@@ -47,12 +47,12 @@
       <div class="grid gap-5 lg:gap-7.5">
        <div class="kt-card kt-card-grid min-w-full">
         <div class="kt-card-content">
-         <div class="grid" data-kt-datatable="true" data-kt-datatable-page-size="10">
+         <div class="grid" data-kt-datatable="true" data-kt-datatable-page-size="10" data-adaptive-table="true">
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="min-w-[300px]">
+              <th class="min-w-[300px]" data-adaptive-mobile="principal" data-adaptive-title="Usuario">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Usuario
@@ -61,7 +61,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[200px]">
+              <th class="min-w-[200px]" data-adaptive-mobile="subtitulo" data-adaptive-title="Rol">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Rol
@@ -70,7 +70,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[175px]">
+              <th class="min-w-[175px]" data-adaptive-mobile="detalle" data-adaptive-title="IP / Navegador">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  IP / Navegador
@@ -79,7 +79,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[175px]">
+              <th class="min-w-[175px]" data-adaptive-mobile="detalle" data-adaptive-title="Inicio de Sesión">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Inicio de Sesión
@@ -88,7 +88,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[137px]">
+              <th class="min-w-[137px]" data-adaptive-mobile="acciones" data-adaptive-title="Acción">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Acción

@@ -13,7 +13,7 @@
          Gestión de roles
         </h1>
        </div>
-       <div class="flex items-center gap-2.5">
+       <div class="flex flex-wrap items-center gap-2.5">
         <!-- Botón Crear -->
         {{-- Usamos la sintaxis explícita de IF para evitar confusiones de caché --}}
         @if(auth()->user()->can('roles.create'))
@@ -45,12 +45,12 @@
          </div>
         </div>
         <div class="kt-card-content">
-         <div data-kt-datatable="true" data-kt-datatable-state-save="false"  id="kt_datatable_roles">
+         <div data-kt-datatable="true" data-kt-datatable-state-save="false" data-adaptive-table="true" id="kt_datatable_roles">
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="min-w-[300px]" data-kt-datatable-column="name">
+              <th class="min-w-[300px]" data-kt-datatable-column="name" data-adaptive-mobile="principal" data-adaptive-title="Rol">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Rol
@@ -59,7 +59,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="users">
+              <th class="min-w-[180px]" data-kt-datatable-column="users" data-adaptive-mobile="detalle" data-adaptive-title="Usuarios">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Usuarios
@@ -68,7 +68,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="description">
+              <th class="min-w-[180px]" data-kt-datatable-column="description" data-adaptive-mobile="subtitulo" data-adaptive-title="Descripción">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Descripción
@@ -77,7 +77,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="date">
+              <th class="min-w-[180px]" data-kt-datatable-column="date" data-adaptive-mobile="detalle" data-adaptive-title="Creado">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Creado
@@ -86,7 +86,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="actions">
+              <th class="min-w-[180px]" data-kt-datatable-column="actions" data-adaptive-mobile="acciones" data-adaptive-title="Acciones">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Acciones

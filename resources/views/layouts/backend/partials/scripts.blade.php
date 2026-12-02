@@ -10,6 +10,8 @@
 </script>
 <script src="{{ asset('assets/js/sweetalert2@11.js') }}">
 </script>
+<script src="{{ asset('assets/js/adaptive-tables.js') }}?v=2">
+</script>
 
 <!--end::Global Javascript Bundle-->
 <!--begin::Custom Javascript-->

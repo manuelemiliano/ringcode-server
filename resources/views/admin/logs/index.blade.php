@@ -33,14 +33,15 @@
         <div class="kt-card-content">
          <div 
             data-kt-datatable="true" 
-            data-kt-datatable-state-save="false"  
+            data-kt-datatable-state-save="false"
+            data-adaptive-table="true"
             id="kt_datatable_logs"
           >
           <div class="kt-scrollable-x-auto">
            <table class="kt-table table-auto kt-table-border" data-kt-datatable-table="true">
             <thead>
              <tr>
-              <th class="min-w-[300px]" data-kt-datatable-column="user">
+              <th class="min-w-[300px]" data-kt-datatable-column="user" data-adaptive-mobile="principal" data-adaptive-title="Usuario">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Usuario
@@ -49,7 +50,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="ip_info">
+              <th class="min-w-[180px]" data-kt-datatable-column="ip_info" data-adaptive-mobile="detalle" data-adaptive-title="IP / Agente">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  IP / Agente
@@ -58,7 +59,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="status">
+              <th class="min-w-[180px]" data-kt-datatable-column="status" data-adaptive-mobile="subtitulo" data-adaptive-title="Evento">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Evento
@@ -67,7 +68,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="message">
+              <th class="min-w-[180px]" data-kt-datatable-column="message" data-adaptive-mobile="detalle" data-adaptive-title="Mensaje">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Mensaje
@@ -76,7 +77,7 @@
                 </span>
                </span>
               </th>
-              <th class="min-w-[180px]" data-kt-datatable-column="date">
+              <th class="min-w-[180px]" data-kt-datatable-column="date" data-adaptive-mobile="subtitulo" data-adaptive-title="Fecha">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">
                  Fecha
