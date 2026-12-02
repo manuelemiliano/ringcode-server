@@ -1,19 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
-use Illuminate\View\View;
+use App\Services\Routing\PublicSiteRegistry;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class PublicController extends Controller
 {
     /**
-     * Muestra la página de inicio pública.
-     * * @return View
+     * Despacha la página de inicio pública resolviendo el objetivo activo
+     * en PublicSiteRegistry (framework base, package de terceros o app host).
      */
-    public function index(): View
+    public function index(Request $request, PublicSiteRegistry $publicSite): Response|View|string
     {
-        return view('pages.public.index', [
-            'pageTitle' => 'Site',
-        ]);
+        return $publicSite->dispatch($request);
     }
 }

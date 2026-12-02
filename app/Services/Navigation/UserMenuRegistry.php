@@ -227,6 +227,7 @@ class UserMenuRegistry
             'label' => 'Sitio Público',
             'icon' => 'ki-filled ki-message-programming',
             'route' => 'public.index',
+            'visible' => static fn (): bool => Route::has('public.index'),
             'order' => 40,
         ]);
 

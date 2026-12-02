@@ -22,7 +22,6 @@ use App\Http\Controllers\Auth\ExpiredPasswordController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\LegalAcceptanceController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ResetPasswordController;
 use App\Http\Controllers\System\LockScreenController;
 use Illuminate\Support\Facades\Route;
@@ -84,13 +83,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/password/change-required', [ForcePasswordChangeController::class, 'update'])->name('password.force.update');
 });
 
-// Redirect public user
-Route::get('/', function () {
-    return redirect('/public');
-});
-
-// Public Site
-Route::get('/', [PublicController::class, 'index'])->name('public.index');
+// La ruta principal pública (`public.index`) se registra de forma diferida y extensible
+// en AppServiceProvider mediante App\Services\Routing\PublicSiteRegistry para que
+// packages de terceros o `routes/app.php` puedan extenderla o reemplazarla sin modificar
+// este archivo del framework.
 
 // recuperar contraseña
 // Mostrar formulario

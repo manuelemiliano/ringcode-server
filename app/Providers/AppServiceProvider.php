@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\PublicController;
 use App\Models\ConfiguracionSistema;
 use App\Models\Usuario;
 use App\Services\Audit\AuditChangeCollector;
@@ -16,6 +17,7 @@ use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
 use App\Services\Navigation\UserMenuRegistry;
+use App\Services\Routing\PublicSiteRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -46,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(UserMenuRegistry::class);
         $this->app->alias(UserMenuRegistry::class, 'backend.user-menu');
+
+        $this->app->singleton(PublicSiteRegistry::class);
+        $this->app->alias(PublicSiteRegistry::class, 'framework.public-site');
     }
 
     /**
@@ -103,6 +108,35 @@ class AppServiceProvider extends ServiceProvider
             }
             
             return null;
+        });
+
+        // 4. RUTA PÚBLICA EXTENSIBLE (Fallback diferido tras cargar packages y routes/app.php)
+        $this->app->booted(function (): void {
+            if ($this->app->routesAreCached()) {
+                return;
+            }
+
+            /** @var PublicSiteRegistry $publicSite */
+            $publicSite = $this->app->make(PublicSiteRegistry::class);
+
+            if (! $publicSite->shouldRegisterDefaultRoute() || Route::has('public.index')) {
+                return;
+            }
+
+            $normalizedUri = ltrim($publicSite->uri(), '/');
+            $normalizedUri = $normalizedUri === '' ? '/' : $normalizedUri;
+
+            foreach (Route::getRoutes()->get('GET') as $registeredRoute) {
+                if ($registeredRoute->uri() === $normalizedUri) {
+                    return;
+                }
+            }
+
+            Route::middleware($publicSite->resolvedMiddleware())
+                ->get($publicSite->uri(), [PublicController::class, 'index'])
+                ->name('public.index');
+
+            Route::getRoutes()->refreshNameLookups();
         });
     }
 }
