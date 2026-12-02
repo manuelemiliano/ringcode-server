@@ -11,3 +11,8 @@ Broadcast::channel('user.{id}', function ($user, $id) {
 Broadcast::channel('admin.sessions', function ($user) {
     return $user->can('sessions.manage') || $user->hasRole('Super Admin');
 });
+
+// Canal para diagnóstico y monitoreo en vivo de Laravel Reverb
+Broadcast::channel('admin.reverb', function ($user) {
+    return $user->can('reverb.view') || $user->hasRole('Super Admin');
+});

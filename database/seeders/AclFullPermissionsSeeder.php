@@ -80,6 +80,8 @@ class AclFullPermissionsSeeder extends Seeder
         // --- MÓDULO: SISTEMA Y CONFIGURACIÓN (Incluye Catálogos) ---
         $systemPermissions = [
             'horizon.view' => ['name' => 'Acceder a Laravel Horizon', 'desc' => 'Panel de monitoreo de colas.'],
+            'reverb.view' => ['name' => 'Ver Dashboard de WebSockets (Reverb)', 'desc' => 'Monitorear estado, conexiones y canales activos de Laravel Reverb.'],
+            'reverb.manage' => ['name' => 'Gestionar y diagnosticar Reverb', 'desc' => 'Enviar eventos ping de diagnóstico y emitir señal de reinicio a Laravel Reverb.'],
             'system.config' => ['name' => 'Configurar Parámetros del Sistema', 'desc' => 'Modificar reglas globales y mantenimiento.'],
             'catalogos.view' => ['name' => 'Ver configuración de Catálogos', 'desc' => 'Visualizar maestros de datos.'],
             'catalogos.create' => ['name' => 'Crear nuevos Catálogos', 'desc' => 'Agregar nuevos registros maestros.'],

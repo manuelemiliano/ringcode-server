@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\LegalDocumentController;
 use App\Http\Controllers\Admin\LogAccessController;
 use App\Http\Controllers\Admin\ParametrizacionController;
 use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\ReverbController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SystemConfigController;
 use App\Http\Controllers\Admin\UserController;
@@ -143,6 +144,15 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::post('/admin/architecture/generate', [ArchitectureController::class, 'generate'])
         ->middleware('can:architecture.view')
         ->name('architecture.generate');
+
+    // Dashboard de WebSockets (Laravel Reverb)
+    Route::prefix('admin/reverb')->name('admin.reverb.')->controller(ReverbController::class)->group(function () {
+        Route::get('/', 'index')->middleware('can:reverb.view')->name('index');
+        Route::get('/metrics', 'metrics')->middleware('can:reverb.view')->name('metrics');
+        Route::get('/channel', 'channel')->middleware('can:reverb.view')->name('channel');
+        Route::post('/ping', 'ping')->middleware(['can:reverb.manage', 'auditar:reverb_ping_diagnostico'])->name('ping');
+        Route::post('/restart', 'restart')->middleware(['can:reverb.manage', 'auditar:reverb_reinicio'])->name('restart');
+    });
 
 
     Route::prefix('errores-sistema')->name('admin.errors.')->controller(SystemErrorController::class)->group(function () {
