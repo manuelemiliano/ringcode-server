@@ -4,8 +4,78 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c6b294457f7919c5c712d02465d1e4fe",
+    "content-hash": "9859732886193bcde15077ce6907b72e",
     "packages": [
+        {
+            "name": "activemediacdmx/addressform",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/activemediacdmx/addressform.git",
+                "reference": "08da1ac3deef3169afd5819f5af0a68af03ed75f"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/activemediacdmx/addressform/zipball/08da1ac3deef3169afd5819f5af0a68af03ed75f",
+                "reference": "08da1ac3deef3169afd5819f5af0a68af03ed75f",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0|^13.0",
+                "illuminate/database": "^12.0|^13.0",
+                "illuminate/http": "^12.0|^13.0",
+                "illuminate/routing": "^12.0|^13.0",
+                "illuminate/support": "^12.0|^13.0",
+                "illuminate/view": "^12.0|^13.0",
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.0|^12.0"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "AddressForm\\AddressFormServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "AddressForm\\": "src/",
+                    "AddressForm\\Database\\Seeders\\": "database/seeders/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "AddressForm\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "ActiveMedia CDMX"
+                }
+            ],
+            "description": "Paquete Laravel para Framedev con búsqueda automática por código postal SEPOMEX y gestión de múltiples direcciones por usuario.",
+            "keywords": [
+                "address-form",
+                "codigo-postal",
+                "direcciones",
+                "framedev",
+                "laravel",
+                "mexico",
+                "sepomex"
+            ],
+            "support": {
+                "source": "https://github.com/activemediacdmx/addressform/tree/main",
+                "issues": "https://github.com/activemediacdmx/addressform/issues"
+            },
+            "time": "2026-12-02T20:40:13+00:00"
+        },
         {
             "name": "aws/aws-crt-php",
             "version": "v1.2.7",
@@ -11681,7 +11751,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "activemediacdmx/addressform": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

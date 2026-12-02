@@ -8,8 +8,15 @@
         "framework"
     ],
     "license": "MIT",
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/activemediacdmx/addressform.git"
+        }
+    ],
     "require": {
         "php": "^8.4",
+        "activemediacdmx/addressform": "dev-main",
         "bacon/bacon-qr-code": "^3.0",
         "erusev/parsedown": "^1.7",
         "laminas/laminas-soap": "^2.12",
