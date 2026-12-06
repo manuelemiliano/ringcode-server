@@ -443,6 +443,10 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             ->middleware(['can:backup.restore', 'password.confirm'])
             ->whereUuid('backup')
             ->name('restore');
+        Route::delete('/{backup}', 'destroy')
+            ->middleware(['can:backup.delete', 'password.confirm'])
+            ->whereUuid('backup')
+            ->name('destroy');
     });
 
     // Vista Principal

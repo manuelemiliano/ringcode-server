@@ -68,4 +68,11 @@ class DatabaseBackupController extends Controller
 
         return redirect()->route('admin.backups.index')->with('success', 'La restauración fue programada. El estado se actualizará desde el manifiesto en MinIO.');
     }
+
+    public function destroy(string $backup): RedirectResponse
+    {
+        $this->backups->deleteBackup($backup);
+
+        return redirect()->route('admin.backups.index')->with('success', 'El respaldo y todos sus archivos fueron eliminados de MinIO.');
+    }
 }

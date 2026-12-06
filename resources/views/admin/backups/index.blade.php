@@ -1,23 +1,65 @@
 @extends('layouts.backend.base')
 
 @section('content')
-    @php
-        $activeBackups = count(array_filter($backups, static fn (array $backup): bool => in_array($backup['status'] ?? null, ['pending', 'running', 'restoring'], true)));
-    @endphp
-    <div class="container-fixed">
-        <div class="flex flex-wrap items-center justify-between gap-5 pb-7.5">
-            <div>
-                <h1 class="text-xl font-semibold text-foreground">Database Backup</h1>
-                <p class="text-sm text-muted-foreground mt-1">Respaldo y restauración controlados desde MinIO, sin guardar el catálogo en las bases respaldadas.</p>
+@php
+    $activeBackups = count(array_filter($backups, static fn (array $backup): bool => in_array($backup['status'] ?? null, ['pending', 'running', 'restoring'], true)));
+@endphp
+
+@push('custom_css')
+    <style>
+        .database-backup-page {
+            overflow-x: clip;
+        }
+        .database-backup-page .kt-card > .kt-card-header {
+            height: auto !important;
+            min-height: 3.75rem;
+            padding-top: 0.875rem !important;
+            padding-bottom: 0.875rem !important;
+            row-gap: 0.625rem;
+            column-gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .database-backup-page .kt-card-content {
+            min-width: 0;
+        }
+        .database-backup-page .backup-table-wrap {
+            overflow-x: auto;
+        }
+        .database-backup-page .backup-selection-box {
+            max-height: 18rem;
+            overflow-y: auto;
+        }
+        .database-backup-page .backup-break-word {
+            word-break: break-word;
+            overflow-wrap: anywhere;
+        }
+    </style>
+@endpush
+
+<div class="database-backup-page">
+    <div class="kt-container-fixed">
+        <div class="flex flex-wrap items-end justify-between gap-4 pb-6 lg:pb-7.5">
+            <div class="flex flex-col justify-center gap-2 min-w-0">
+                <h1 class="text-xl font-medium leading-none text-mono">Database Backup</h1>
+                <div class="flex items-center flex-wrap gap-2 text-xs sm:text-sm text-secondary-foreground">
+                    <span>Respaldos distribuidos en MinIO</span>
+                    <span class="text-muted-foreground">·</span>
+                    <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-primary">{{ $backupPrefix }}</span>
+                </div>
             </div>
-            <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                <span class="kt-badge kt-badge-outline">Disco: {{ $backupDisk }}</span>
-                <span class="kt-badge kt-badge-outline">Path: {{ $backupPrefix }}</span>
+            <div class="flex items-center flex-wrap gap-2">
+                <span class="kt-badge kt-badge-sm kt-badge-outline {{ $activeBackups > 0 ? 'kt-badge-warning' : 'kt-badge-success' }}">
+                    <span class="kt-badge-dot"></span>
+                    {{ $activeBackups }} tarea(s) activa(s)
+                </span>
+                <span class="kt-badge kt-badge-sm kt-badge-outline">Disco: {{ $backupDisk }}</span>
             </div>
         </div>
+    </div>
 
+    <div class="kt-container-fixed pb-10">
         @if ($errors->any())
-            <div class="kt-alert kt-alert-danger mb-5" role="alert">
+            <div class="kt-alert kt-alert-destructive mb-5" role="alert">
                 <div class="kt-alert-title">No fue posible completar la operación</div>
                 <ul class="list-disc ms-5 mt-1 text-sm">
                     @foreach ($errors->all() as $error)
@@ -30,102 +72,136 @@
             <div class="kt-alert kt-alert-success mb-5" role="status">{{ session('success') }}</div>
         @endif
 
-        <div class="grid lg:grid-cols-3 gap-5 lg:gap-7.5">
-            <div class="lg:col-span-2">
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="card-title">Nuevo respaldo</h2>
-                        <span class="text-xs text-muted-foreground">La tarea se encola y el worker genera los archivos en MinIO</span>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7.5 items-stretch">
+            <div class="lg:col-span-2 min-w-0">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header">
+                        <div class="flex flex-col min-w-0">
+                            <h2 class="kt-card-title">Nuevo respaldo</h2>
+                            <span class="text-xs text-secondary-foreground">La tarea se encola y el worker genera los archivos en MinIO.</span>
+                        </div>
+                        <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-primary">{{ count($sourceCatalog['sql_tables']) + count($sourceCatalog['mongo_collections']) }} fuentes disponibles</span>
                     </div>
-                    <div class="card-body">
-                        @if (auth()->user()->can('backup.create'))
-                            <form method="POST" action="{{ route('admin.backups.store') }}" id="backup-create-form">
+                    <div class="kt-card-content p-5 lg:p-7.5">
+                        @can('backup.create')
+                            <form method="POST" action="{{ route('admin.backups.store') }}" id="backup-create-form" class="flex flex-col gap-5">
                                 @csrf
-                                <label class="flex items-start gap-3 p-4 rounded-lg bg-accent/40 mb-5 cursor-pointer">
+                                <label class="flex items-start gap-3 rounded-lg bg-accent/50 p-4 border border-border cursor-pointer">
                                     <input type="checkbox" name="full" value="1" id="backup-full" class="kt-checkbox mt-1">
-                                    <span>
-                                        <span class="block font-semibold text-sm">Respaldo total de la base de datos</span>
-                                        <span class="block text-xs text-muted-foreground mt-1">Incluye todas las tablas SQL y todas las colecciones MongoDB disponibles.</span>
+                                    <span class="flex flex-col gap-1">
+                                        <span class="text-sm font-semibold text-foreground">Respaldo total de la base de datos</span>
+                                        <span class="text-xs text-secondary-foreground">Incluye todas las tablas SQL y todas las colecciones MongoDB disponibles.</span>
                                     </span>
                                 </label>
 
-                                <div class="grid md:grid-cols-2 gap-5" id="backup-selection">
-                                    <div>
-                                        <div class="flex items-center justify-between mb-2">
-                                            <h3 class="font-semibold text-sm">Tablas SQL</h3>
-                                            <button type="button" class="text-xs text-primary" data-select-all="sql">Seleccionar todas</button>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-5" id="backup-selection">
+                                    <div class="flex flex-col gap-2 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <h3 class="text-sm font-semibold text-mono">Tablas SQL</h3>
+                                            <button type="button" class="kt-link kt-link-underlined text-xs" data-select-all="sql">Seleccionar todas</button>
                                         </div>
-                                        <div class="border border-border rounded-lg max-h-72 overflow-auto p-3 space-y-2">
+                                        <div class="backup-selection-box rounded-lg bg-accent/30 border border-border p-3 flex flex-col gap-2">
                                             @forelse ($sourceCatalog['sql_tables'] as $table)
                                                 <label class="flex items-center gap-2 text-sm">
                                                     <input type="checkbox" name="sql_tables[]" value="{{ $table }}" data-kind="sql" class="kt-checkbox">
-                                                    <span>{{ $table }}</span>
+                                                    <span class="truncate" title="{{ $table }}">{{ $table }}</span>
                                                 </label>
                                             @empty
-                                                <p class="text-xs text-muted-foreground">No se encontraron tablas SQL.</p>
+                                                <span class="text-xs text-secondary-foreground">No se encontraron tablas SQL.</span>
                                             @endforelse
                                         </div>
                                     </div>
-                                    <div>
-                                        <div class="flex items-center justify-between mb-2">
-                                            <h3 class="font-semibold text-sm">Colecciones MongoDB</h3>
-                                            <button type="button" class="text-xs text-primary" data-select-all="mongo">Seleccionar todas</button>
+                                    <div class="flex flex-col gap-2 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <h3 class="text-sm font-semibold text-mono">Colecciones MongoDB</h3>
+                                            <button type="button" class="kt-link kt-link-underlined text-xs" data-select-all="mongo">Seleccionar todas</button>
                                         </div>
-                                        <div class="border border-border rounded-lg max-h-72 overflow-auto p-3 space-y-2">
+                                        <div class="backup-selection-box rounded-lg bg-accent/30 border border-border p-3 flex flex-col gap-2">
                                             @forelse ($sourceCatalog['mongo_collections'] as $collection)
                                                 <label class="flex items-center gap-2 text-sm">
                                                     <input type="checkbox" name="mongo_collections[]" value="{{ $collection }}" data-kind="mongo" class="kt-checkbox">
-                                                    <span>{{ $collection }}</span>
+                                                    <span class="truncate" title="{{ $collection }}">{{ $collection }}</span>
                                                 </label>
                                             @empty
-                                                <p class="text-xs text-muted-foreground">MongoDB no está disponible o no tiene colecciones visibles.</p>
+                                                <span class="text-xs text-secondary-foreground">MongoDB no está disponible o no tiene colecciones visibles.</span>
                                             @endforelse
                                         </div>
                                     </div>
                                 </div>
-                                <div class="flex justify-end mt-5">
-                                    <button type="submit" class="kt-btn kt-btn-primary" id="backup-submit">Encolar respaldo</button>
+
+                                <div class="flex justify-end">
+                                    <button type="submit" class="kt-btn kt-btn-primary" id="backup-submit">
+                                        <i class="ki-filled ki-cloud-add"></i>
+                                        Encolar respaldo
+                                    </button>
                                 </div>
                             </form>
                         @else
-                            <p class="text-sm text-muted-foreground">Tu usuario puede consultar respaldos, pero no crearlos.</p>
-                        @endif
+                            <div class="flex flex-col items-center justify-center text-center py-5 gap-2 text-secondary-foreground">
+                                <i class="ki-filled ki-lock text-3xl text-muted-foreground"></i>
+                                <span class="text-sm font-medium text-foreground">No tienes permiso para crear respaldos</span>
+                            </div>
+                        @endcan
                     </div>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header"><h2 class="card-title">Seguridad operativa</h2></div>
-                <div class="card-body space-y-4 text-sm">
-                    <div class="flex gap-3"><i class="ki-filled ki-lock text-primary text-xl"></i><span>Los manifiestos y dumps no se guardan en MySQL ni MongoDB.</span></div>
-                    <div class="flex gap-3"><i class="ki-filled ki-cloud text-primary text-xl"></i><span>Al encolar se crea primero el <strong>manifest.json</strong>; los dumps aparecen en esa misma carpeta cuando el worker termina cada componente.</span></div>
-                    <div class="flex gap-3"><i class="ki-filled ki-shield-tick text-primary text-xl"></i><span>Restaurar requiere permiso independiente y confirmación de contraseña.</span></div>
-                    <div class="p-3 rounded-lg bg-warning-light text-warning text-xs">Mientras exista una tarea <strong>Pendiente</strong>, <strong>Creando</strong> o <strong>Restaurando</strong>, debe estar activo un worker de colas.</div>
+            <div class="min-w-0">
+                <div class="kt-card h-full">
+                    <div class="kt-card-header">
+                        <h2 class="kt-card-title">Seguridad operativa</h2>
+                    </div>
+                    <div class="kt-card-content p-5 lg:p-7.5 flex flex-col gap-4 text-sm">
+                        <div class="flex items-start gap-3">
+                            <i class="ki-filled ki-lock text-primary text-xl shrink-0"></i>
+                            <span>Los manifiestos y dumps no se guardan en MySQL ni MongoDB.</span>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <i class="ki-filled ki-cloud text-primary text-xl shrink-0"></i>
+                            <span>Al encolar se crea primero el <strong>manifest.json</strong>; los dumps aparecen en esa misma carpeta cuando el worker termina cada componente.</span>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <i class="ki-filled ki-shield-tick text-primary text-xl shrink-0"></i>
+                            <span>Restaurar y eliminar requieren permisos independientes y confirmación de contraseña.</span>
+                        </div>
+                        <div class="rounded-lg bg-warning-light text-warning p-3 text-xs">
+                            Mientras exista una tarea <strong>Pendiente</strong>, <strong>Creando</strong> o <strong>Restaurando</strong>, debe estar activo un worker de colas.
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="card mt-7.5">
-            <div class="card-header">
-                <div>
-                    <h2 class="card-title">Respaldos y tareas en MinIO</h2>
-                    <p class="text-xs text-muted-foreground mt-1">{{ count($backups) }} encontrados · {{ $activeBackups }} tarea(s) activa(s)</p>
+        <div class="kt-card kt-card-grid mt-5 lg:mt-7.5 min-w-0">
+            <div class="kt-card-header flex-wrap gap-2">
+                <div class="flex flex-col min-w-0">
+                    <h2 class="kt-card-title">Respaldos y tareas</h2>
+                    <span class="text-xs text-secondary-foreground">{{ count($backups) }} encontrados · {{ $activeBackups }} tarea(s) activa(s)</span>
                 </div>
                 @if ($activeBackups > 0)
-                    <span class="kt-badge kt-badge-warning kt-badge-outline">Actualizando automáticamente</span>
+                    <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-warning">Actualizando automáticamente</span>
                 @endif
             </div>
-            <div class="card-body p-0">
-                <div class="overflow-x-auto">
-                    <table class="kt-table align-middle">
-                        <thead><tr><th>Estado</th><th>Fecha</th><th>Registros</th><th>Peso</th><th>Componentes</th><th class="text-end">Acción</th></tr></thead>
+            <div class="kt-card-table">
+                <div class="backup-table-wrap">
+                    <table class="kt-table kt-table-border align-middle">
+                        <thead>
+                            <tr>
+                                <th class="min-w-[140px]">Estado</th>
+                                <th class="min-w-[170px]">Fecha</th>
+                                <th class="w-[110px] text-center">Registros</th>
+                                <th class="w-[110px] text-center">Peso</th>
+                                <th class="w-[110px] text-center">Componentes</th>
+                                <th class="min-w-[190px] text-end">Acciones</th>
+                            </tr>
+                        </thead>
                         <tbody>
                         @forelse ($backups as $backup)
                             @php
                                 $status = (string) ($backup['status'] ?? 'unknown');
                                 $statusClass = match ($status) {
                                     'succeeded', 'restored' => 'kt-badge-success',
-                                    'failed' => 'kt-badge-danger',
+                                    'failed' => 'kt-badge-destructive',
                                     'pending', 'running', 'restoring' => 'kt-badge-warning',
                                     default => 'kt-badge-secondary',
                                 };
@@ -137,33 +213,64 @@
                                 $updatedAt = $backup['updated_at'] ?? null;
                             @endphp
                             <tr>
-                                <td><span class="kt-badge {{ $statusClass }} kt-badge-outline">{{ $label }}</span></td>
-                                <td class="text-sm">
+                                <td>
+                                    <span class="kt-badge kt-badge-sm {{ $statusClass }} kt-badge-outline">
+                                        <span class="kt-badge-dot"></span>{{ $label }}
+                                    </span>
+                                </td>
+                                <td class="text-sm text-secondary-foreground">
                                     {{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}
                                     @if ($updatedAt && $updatedAt !== $date)
                                         <span class="block text-xs text-muted-foreground">Actualizado: {{ \Illuminate\Support\Carbon::parse($updatedAt)->format('H:i:s') }}</span>
                                     @endif
                                 </td>
-                                <td>{{ number_format((int) ($backup['total_records'] ?? 0)) }}</td>
-                                <td>{{ number_format(((int) ($backup['total_bytes'] ?? 0)) / 1048576, 2) }} MB</td>
-                                <td><span class="text-xs text-muted-foreground">{{ count($backup['components'] ?? []) }} archivo(s)</span></td>
-                                <td class="text-end">
-                                    @if (auth()->user()->can('backup.restore') && in_array($status, ['succeeded', 'restored'], true))
-                                        <form method="POST" action="{{ route('admin.backups.restore', $backup['id']) }}" class="inline restore-form">
-                                            @csrf
-                                            <input type="hidden" name="confirmation" value="RESTORE">
-                                            <button type="submit" class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline">Restaurar</button>
-                                        </form>
-                                    @else
-                                        <span class="text-xs text-muted-foreground">Sin acción</span>
-                                    @endif
+                                <td class="text-center text-sm">{{ number_format((int) ($backup['total_records'] ?? 0)) }}</td>
+                                <td class="text-center text-sm">{{ number_format(((int) ($backup['total_bytes'] ?? 0)) / 1048576, 2) }} MB</td>
+                                <td class="text-center text-sm">{{ count($backup['components'] ?? []) }}</td>
+                                <td>
+                                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                                        @can('backup.restore')
+                                            @if (in_array($status, ['succeeded', 'restored'], true))
+                                                <form method="POST" action="{{ route('admin.backups.restore', $backup['id']) }}" class="inline restore-form">
+                                                    @csrf
+                                                    <input type="hidden" name="confirmation" value="RESTORE">
+                                                    <button type="submit" class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline" title="Restaurar respaldo">
+                                                        <i class="ki-filled ki-arrows-circle"></i>Restaurar
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        @endcan
+                                        @can('backup.delete')
+                                            <form method="POST" action="{{ route('admin.backups.destroy', $backup['id']) }}" class="inline delete-form">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="kt-btn kt-btn-sm kt-btn-destructive kt-btn-outline" title="Eliminar respaldo">
+                                                    <i class="ki-filled ki-trash"></i>Eliminar
+                                                </button>
+                                            </form>
+                                        @endcan
+                                        @cannot('backup.restore')
+                                            @cannot('backup.delete')
+                                                <span class="text-xs text-secondary-foreground">Sin permisos</span>
+                                            @endcannot
+                                        @endcannot
+                                    </div>
                                 </td>
                             </tr>
                             @if (!empty($backup['error']))
-                                <tr><td colspan="6" class="text-xs text-danger">{{ $backup['error'] }}</td></tr>
+                                <tr>
+                                    <td colspan="6" class="text-xs text-destructive backup-break-word">{{ $backup['error'] }}</td>
+                                </tr>
                             @endif
                         @empty
-                            <tr><td colspan="6" class="text-center text-muted-foreground py-10">Aún no hay respaldos en el prefijo de MinIO.</td></tr>
+                            <tr>
+                                <td colspan="6" class="text-center text-secondary-foreground py-10">
+                                    <div class="flex flex-col items-center gap-2">
+                                        <i class="ki-filled ki-cloud text-3xl text-muted-foreground"></i>
+                                        <span>Aún no hay respaldos en el prefijo de MinIO.</span>
+                                    </div>
+                                </td>
+                            </tr>
                         @endforelse
                         </tbody>
                     </table>
@@ -171,6 +278,8 @@
             </div>
         </div>
     </div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -181,6 +290,7 @@
             document.querySelectorAll(`[data-kind="${kind}"]`).forEach((input) => input.checked = true);
         });
     });
+
     const full = document.getElementById('backup-full');
     const selection = document.getElementById('backup-selection');
     if (full && selection) {
@@ -189,9 +299,16 @@
             selection.querySelectorAll('input[type="checkbox"]').forEach((input) => input.disabled = full.checked);
         });
     }
+
     document.querySelectorAll('.restore-form').forEach((form) => {
         form.addEventListener('submit', (event) => {
             if (!window.confirm('La restauración sobrescribirá datos actuales. ¿Deseas continuar?')) event.preventDefault();
+        });
+    });
+
+    document.querySelectorAll('.delete-form').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (!window.confirm('Esta acción eliminará el manifiesto y todos los archivos del respaldo en MinIO. ¿Deseas continuar?')) event.preventDefault();
         });
     });
 </script>

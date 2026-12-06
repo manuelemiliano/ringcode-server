@@ -30,6 +30,10 @@ class DatabaseBackupPermissionsSeeder extends Seeder
                 'name' => 'Restaurar respaldos',
                 'description' => 'Restaurar bases de datos desde un respaldo privado de MinIO.',
             ],
+            'backup.delete' => [
+                'name' => 'Eliminar respaldos',
+                'description' => 'Eliminar respaldos y sus archivos privados de MinIO.',
+            ],
         ];
 
         $permissionIds = [];

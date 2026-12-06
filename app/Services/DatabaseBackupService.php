@@ -280,6 +280,20 @@ class DatabaseBackupService
         return $payload;
     }
 
+    public function deleteBackup(string $id): void
+    {
+        $this->readManifest($id);
+        $disk = Storage::disk($this->diskName());
+        $prefix = trim($this->remotePath($id, ''), '/');
+        $paths = $disk->allFiles($prefix);
+
+        if ($paths !== []) {
+            $disk->delete($paths);
+        }
+
+        // El manifest.json forma parte del mismo conjunto de objetos eliminado.
+    }
+
     private function ensurePrefix(): void
     {
         Storage::disk($this->diskName())->put($this->prefix().'/.keep', 'Database backups are private and managed by Laravel.');

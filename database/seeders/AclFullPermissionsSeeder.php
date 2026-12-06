@@ -92,7 +92,8 @@ class AclFullPermissionsSeeder extends Seeder
             'architecture.view' => ['name' => 'Ver mapa de arquitectura', 'desc' => 'Permite visualizar el mapa de arquitectura del sistema.'],
             'backup.view' => ['name' => 'Ver Database Backup', 'desc' => 'Consultar el catálogo y estado de respaldos almacenados en MinIO.'],
             'backup.create' => ['name' => 'Crear respaldos', 'desc' => 'Generar respaldos seleccionados o completos de las bases de datos.'],
-            'backup.restore' => ['name' => 'Restaurar respaldos', 'desc' => 'Restaurar bases de datos desde un respaldo privado de MinIO.']
+            'backup.restore' => ['name' => 'Restaurar respaldos', 'desc' => 'Restaurar bases de datos desde un respaldo privado de MinIO.'],
+            'backup.delete' => ['name' => 'Eliminar respaldos', 'desc' => 'Eliminar respaldos y sus archivos privados de MinIO.']
         ];
 
         foreach ($systemPermissions as $slug => $data) {

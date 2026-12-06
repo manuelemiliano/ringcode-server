@@ -50,4 +50,16 @@ class DatabaseBackupRbacTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    #[Test]
+    public function un_usuario_sin_permiso_no_puede_eliminar_respaldos(): void
+    {
+        $user = Usuario::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->withoutMiddleware([CheckActiveSession::class, CheckPendingDocuments::class])
+            ->delete(route('admin.backups.destroy', ['backup' => '00000000-0000-4000-8000-000000000000']));
+
+        $response->assertForbidden();
+    }
 }
