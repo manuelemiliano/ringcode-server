@@ -488,3 +488,60 @@ La Etapa 2 amplía el preflight con dos mecanismos:
 Si se selecciona `orders` sin `customers`, el preflight produce advertencia cuando la colección padre existe en destino y bloqueo cuando no existe. Las referencias lógicas no declaradas en esta configuración no pueden descubrirse automáticamente.
 
 La importación temporal requiere que el usuario de MySQL/MariaDB tenga permisos `CREATE DATABASE` y `DROP DATABASE`, además de suficiente espacio temporal. Debe activarse gradualmente y probarse en un entorno controlado. Si se deja desactivada, la Etapa 1 de claves foráneas SQL continúa funcionando.
+
+### 17.1 Activación operativa
+
+La opción se activa en el archivo `.env` real de cada nodo que ejecute la aplicación o workers de Horizon. No es suficiente modificar `.env.example`:
+
+```env
+DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE=true
+DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX=backup_preflight_
+```
+
+El prefijo se normaliza para que solo contenga letras, números y guion bajo. El nombre final de la base temporal se deriva del UUID del respaldo y se limita a 60 caracteres.
+
+Antes de habilitarla en producción:
+
+1. Confirmar que el usuario de `DB_USERNAME` puede crear y eliminar bases temporales.
+2. Confirmar que existe espacio suficiente para descargar e importar el dump.
+3. Confirmar que el binario configurado en `BACKUP_MYSQL_BINARY` está disponible en el worker.
+4. Probar primero con un respaldo pequeño en un ambiente controlado.
+5. Confirmar que la política de seguridad permite `CREATE DATABASE` y `DROP DATABASE` para esa cuenta.
+
+Después de cambiar `.env`, limpiar la configuración y reiniciar los procesos persistentes:
+
+```bash
+php artisan optimize:clear
+php artisan config:cache
+php artisan horizon:terminate
+```
+
+El supervisor de procesos debe levantar Horizon nuevamente. En una instalación distribuida, la variable debe ser consistente en los nodos web y en todos los workers que puedan procesar `RestoreDatabaseBackup`.
+
+### 17.2 Flujo de ejecución y limpieza
+
+Al pulsar **Validar integridad**, el servicio descarga el componente SQL desde MinIO a `storage/app/backup-temp/preflight-<uuid>`, crea una base temporal, importa el dump y elimina la base y el directorio temporal dentro de `finally`. Si la creación de la base falla, no se ejecuta un `DROP` destructivo sobre una base que no haya sido creada por el preflight.
+
+Un resultado `passed` confirma que la importación temporal finalizó correctamente; no sustituye las pruebas funcionales posteriores ni valida referencias lógicas MongoDB que no estén declaradas en la configuración. Un resultado `failed` agrega un hallazgo crítico y bloquea la restauración.
+
+### 17.3 Comprobación posterior
+
+Después de una prueba, revisar:
+
+```bash
+mysql -e "SHOW DATABASES LIKE 'backup_preflight_%';"
+```
+
+La consulta debe no devolver bases temporales cuando el proceso terminó correctamente. También debe verificarse que el manifiesto en MinIO conserve `integrity_check.deep_check` y el estado del preflight. Si una base temporal permanece, conservar el identificador del respaldo, revisar logs del worker y eliminarla solo después de confirmar que pertenece al proceso fallido.
+
+Para desactivar la validación profunda, cambiar el valor a `false`, ejecutar `php artisan optimize:clear` y reiniciar Horizon. La validación de claves foráneas SQL de la Etapa 1 seguirá activa.
+
+## 18. Material de presentación
+
+La carpeta `docs` incluye una presentación de apoyo para explicar el flujo completo a otros equipos:
+
+```text
+docs/database-backup-presentacion.pptx
+```
+
+Recorre nueve temas: panorama del flujo, arquitectura distribuida, organización en MinIO, activación de la validación profunda, ejecución del preflight, restauraciones parciales con sus severidades, procedimiento operativo y checklist de producción. Debe actualizarse cuando cambien las variables de entorno o el comportamiento del preflight.

@@ -226,7 +226,32 @@ Es una medida de seguridad para confirmar que realmente autorizas una operación
 
 ### Para eliminar
 
-1. Buscar la copia por su identificador.
+1. Buscar una copia por su identificador.
 2. Presionar **Eliminar**.
 3. Revisar la información.
 4. Confirmar solamente si estás seguro.
+
+## 14. Activación de la validación profunda para el equipo técnico
+
+Esta sección es para la persona responsable de la instalación. El usuario final no necesita cambiar estas opciones para crear o restaurar copias.
+
+La validación profunda comprueba que el archivo SQL pueda importarse en una base temporal antes de modificar la base real. Para activarla, el equipo técnico debe cambiar en el archivo `.env` del entorno:
+
+```env
+DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE=true
+DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX=backup_preflight_
+```
+
+Después debe limpiar la configuración y reiniciar el trabajador de tareas:
+
+```bash
+php artisan optimize:clear
+php artisan config:cache
+php artisan horizon:terminate
+```
+
+La cuenta de la base de datos necesita permiso para crear y eliminar bases temporales. La comprobación puede tardar más y utiliza espacio adicional. Por eso se recomienda probar primero con una copia pequeña y confirmar que no queden bases con el prefijo `backup_preflight_`.
+
+Si la importación temporal falla, la pantalla bloqueará la restauración y mostrará el motivo. El equipo técnico debe revisar el error antes de volver a intentarlo. Para desactivar esta comprobación, debe cambiar `true` por `false`, limpiar la configuración y reiniciar Horizon nuevamente.
+
+Las relaciones entre colecciones MongoDB solo se revisan cuando el equipo técnico las declara en `config/database_backups.php`; no se deben inventar relaciones que no correspondan al modelo real de la aplicación.
