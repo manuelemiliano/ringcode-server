@@ -64,7 +64,7 @@ class DatabaseBackupService
         $disk = Storage::disk($this->diskName());
         $manifests = [];
 
-        foreach ($disk->files($this->prefix()) as $path) {
+        foreach ($disk->allFiles($this->prefix()) as $path) {
             if (! str_ends_with($path, '/manifest.json')) {
                 continue;
             }
@@ -98,6 +98,10 @@ class DatabaseBackupService
             'queued_at' => now()->toISOString(),
             'updated_at' => now()->toISOString(),
             'requested_by' => $requestedBy,
+            'queue' => [
+                'connection' => (string) config('database_backups.queue_connection', 'redis'),
+                'name' => (string) config('database_backups.queue', 'default'),
+            ],
             'selection' => $selection,
             'components' => [],
             'total_bytes' => 0,

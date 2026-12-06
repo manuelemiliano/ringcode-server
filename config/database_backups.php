@@ -8,4 +8,6 @@ return [
     'mysql_binary' => env('BACKUP_MYSQL_BINARY', 'mysql'),
     'mongodb_dump_binary' => env('BACKUP_MONGODB_DUMP_BINARY', 'mongodump'),
     'mongodb_restore_binary' => env('BACKUP_MONGODB_RESTORE_BINARY', 'mongorestore'),
+    'queue_connection' => env('DATABASE_BACKUP_QUEUE_CONNECTION', 'redis'),
+    'queue' => env('DATABASE_BACKUP_QUEUE', 'default'),
 ];

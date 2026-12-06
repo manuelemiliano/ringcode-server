@@ -15,7 +15,11 @@ class CreateDatabaseBackup implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public readonly string $backupId) {}
+    public function __construct(public readonly string $backupId)
+    {
+        $this->onConnection((string) config('database_backups.queue_connection', 'redis'));
+        $this->onQueue((string) config('database_backups.queue', 'default'));
+    }
 
     public function handle(DatabaseBackupService $service): void
     {
