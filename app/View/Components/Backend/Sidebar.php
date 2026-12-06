@@ -74,7 +74,22 @@ class Sidebar extends Component
             [
                 'title' => 'Administración',
                 'icon' => 'ki-setting-4',
-                'active_prefixes' => ['admin', 'horizon', 'architecture'],
+                'active_prefixes' => [
+                    'admin.roles',
+                    'admin.permissions',
+                    'admin.config',
+                    'architecture',
+                    'admin.legal',
+                    'admin.users',
+                    'horizon',
+                    'admin.reverb',
+                    'admin.sessions',
+                    'admin.auditoria',
+                    'admin.errors',
+                    'admin.logs',
+                    'admin.catalogos',
+                    'admin.backups',
+                ],
                 // Lista de permisos: Si el usuario tiene ALGUNO de estos, ve el padre
                 'any_permission' => [
                     'roles.view', 'permissions.view', 'system.config', 'legal.view',
