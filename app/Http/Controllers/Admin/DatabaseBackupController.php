@@ -5,15 +5,20 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Jobs\CreateDatabaseBackup;
 use App\Jobs\RestoreDatabaseBackup;
+use App\Services\DatabaseBackupIntegrityService;
 use App\Services\DatabaseBackupService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DatabaseBackupController extends Controller
 {
-    public function __construct(private readonly DatabaseBackupService $backups) {}
+    public function __construct(
+        private readonly DatabaseBackupService $backups,
+        private readonly DatabaseBackupIntegrityService $integrity,
+    ) {}
 
     public function index(): View
     {
@@ -54,17 +59,37 @@ class DatabaseBackupController extends Controller
         return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue agregado a la cola. Permanecerá como Pendiente hasta que un worker lo procese.');
     }
 
+    public function preflight(string $backup): JsonResponse
+    {
+        return response()->json($this->integrity->validate($backup));
+    }
+
     public function restore(Request $request, string $backup): RedirectResponse
     {
         $request->validate([
             'confirmation' => ['required', 'in:RESTORE'],
+            'integrity_acknowledged' => ['sometimes', 'boolean'],
         ]);
         $manifest = $this->backups->readManifest($backup);
         if (! in_array($manifest['status'] ?? null, [DatabaseBackupService::STATUS_SUCCEEDED, DatabaseBackupService::STATUS_RESTORED], true)) {
             return back()->withErrors(['restore' => 'Solo se pueden restaurar respaldos completados correctamente.']);
         }
 
-        RestoreDatabaseBackup::dispatch($backup);
+        $integrity = $this->integrity->validate($backup);
+        if (($integrity['status'] ?? null) === DatabaseBackupIntegrityService::STATUS_BLOCKED) {
+            return back()->withErrors([
+                'restore' => 'La restauración fue bloqueada por dependencias referenciales faltantes.',
+            ]);
+        }
+
+        $allowWarnings = $request->boolean('integrity_acknowledged');
+        if (($integrity['status'] ?? null) === DatabaseBackupIntegrityService::STATUS_WARNING && ! $allowWarnings) {
+            return back()->withErrors([
+                'restore' => 'Debes aceptar las advertencias de integridad antes de restaurar.',
+            ]);
+        }
+
+        RestoreDatabaseBackup::dispatch($backup, $allowWarnings);
 
         return redirect()->route('admin.backups.index')->with('success', 'La restauración fue programada. El estado se actualizará desde el manifiesto en MinIO.');
     }

@@ -320,7 +320,7 @@ La eliminación está habilitada para cualquier estado y elimina todos los objet
 
 ## 11. Integridad referencial y respaldos parciales
 
-La selección parcial se realiza por tablas SQL y colecciones MongoDB. Actualmente no existe un analizador automático de dependencias que agregue tablas relacionadas o impida seleccionar una tabla hija sin su tabla padre.
+La selección parcial se realiza por tablas SQL y colecciones MongoDB. La Etapa 1 implementa un preflight de claves foráneas SQL antes de restaurar: identifica tablas padre faltantes, bloquea dependencias críticas y solicita confirmación explícita para advertencias. Las referencias lógicas entre colecciones MongoDB todavía no se analizan automáticamente.
 
 Ejemplo:
 
@@ -351,13 +351,13 @@ Si se respalda solo `detalle_pedidos`, pueden faltar `pedidos`, `clientes` y `pr
 
 ### Mejora recomendada
 
-Agregar un análisis de `INFORMATION_SCHEMA.KEY_COLUMN_USAGE` que muestre dependencias faltantes y ofrezca incluirlas automáticamente. La interfaz debería distinguir entre restauración completa, parcial segura y parcial avanzada con advertencia explícita.
+Como siguiente mejora, el análisis de `INFORMATION_SCHEMA.KEY_COLUMN_USAGE` puede ofrecer incluir automáticamente las tablas relacionadas. También se puede agregar una restauración parcial segura que construya el conjunto mínimo de dependencias y una restauración parcial avanzada para casos excepcionales.
 
 ## 12. Riesgos y mitigaciones
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
-| Restauración parcial sin tablas relacionadas | Datos huérfanos o fallas de claves foráneas | Preferir respaldo total; revisar dependencias; implementar análisis automático de FK. |
+| Restauración parcial sin tablas relacionadas | Datos huérfanos o fallas de claves foráneas | Usar el preflight SQL; respetar bloqueos; aceptar advertencias solo de forma explícita y preferir respaldo total. |
 | Eliminación accidental | Pérdida irreversible del respaldo | Permiso separado, modal informativa, confirmación de contraseña, auditoría y política de retención de MinIO. |
 | Restauración sobre datos equivocados | Sobrescritura o pérdida de datos actuales | Identificador visible, doble confirmación, respaldo previo, ventana de mantenimiento y destino verificado. |
 | Worker detenido | Tareas pendientes indefinidamente | Monitorear Horizon, Redis y estado `pending`; configurar alertas y reinicio supervisado. |
@@ -428,7 +428,41 @@ En los workers se debe reiniciar Horizon de acuerdo con el procedimiento de desp
 ## 15. Limitaciones conocidas
 
 - No se guarda un catálogo histórico en una tabla SQL; el listado depende de los manifiestos existentes en MinIO.
-- No hay análisis automático de dependencias referenciales para respaldos parciales.
+- El análisis automático cubre claves foráneas SQL en la Etapa 1; todavía no cubre referencias lógicas entre colecciones MongoDB.
 - La restauración opera sobre las conexiones configuradas en el worker que procesa el job.
 - La recuperación ante desastre requiere que MinIO, Redis, bases de datos y configuración estén respaldados y disponibles por separado.
 - El conteo de registros es informativo y puede cambiar mientras se crea un respaldo.
+
+## 16. Validación previa de integridad referencial — Etapa 1
+
+La solución incluye un preflight de restauración parcial implementado en `app/Services/DatabaseBackupIntegrityService.php`.
+
+El servicio:
+
+1. Lee el manifiesto desde MinIO.
+2. Identifica las tablas SQL reales incluidas en el componente del respaldo.
+3. Consulta `information_schema.KEY_COLUMN_USAGE`.
+4. Construye las dependencias padre-hija mediante claves foráneas.
+5. Comprueba si la tabla padre está incluida en el respaldo.
+6. Comprueba si la tabla padre existe en la base destino.
+7. Clasifica cada dependencia como `info`, `warning` o `critical`.
+8. Guarda el resultado en `manifest.json` bajo `integrity_check`.
+
+Los estados del preflight son:
+
+- `passed`: no se detectaron dependencias SQL omitidas.
+- `warning`: la tabla padre existe en destino, pero no está incluida en el respaldo; se requiere aceptación explícita.
+- `blocked`: la tabla padre no está incluida y tampoco existe en destino; la restauración se rechaza.
+
+La ruta protegida es:
+
+```text
+POST /database-backup/{backup}/preflight
+admin.backups.preflight
+```
+
+El job `RestoreDatabaseBackup` repite la validación justo antes de ejecutar `mysql` o `mongorestore`. Por lo tanto, la seguridad no depende del navegador ni de que el usuario haya llamado previamente al endpoint. Una advertencia solo puede continuar si el administrador envía `integrity_acknowledged=1`; un bloqueo no puede omitirse desde la interfaz.
+
+La validación está limitada a claves foráneas SQL. Las referencias lógicas entre colecciones MongoDB todavía no se analizan porque no están declaradas formalmente en el motor. El reporte deja esta limitación explícita en `scope` y `notes`.
+
+No se requiere una migración: el reporte se persiste dentro del manifiesto privado de MinIO.

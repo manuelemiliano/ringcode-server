@@ -295,6 +295,16 @@ class DatabaseBackupService
         // El manifest.json forma parte del mismo conjunto de objetos eliminado.
     }
 
+    /** @param array<string, mixed> $manifest */
+    public function updateManifest(array $manifest): void
+    {
+        if (! isset($manifest['id']) || ! is_string($manifest['id'])) {
+            throw new RuntimeException('No se puede actualizar un manifiesto sin identificador.');
+        }
+
+        $this->writeManifest($manifest);
+    }
+
     private function ensurePrefix(): void
     {
         Storage::disk($this->diskName())->put($this->prefix().'/.keep', 'Database backups are private and managed by Laravel.');

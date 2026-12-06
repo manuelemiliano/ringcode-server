@@ -52,6 +52,18 @@ class DatabaseBackupRbacTest extends TestCase
     }
 
     #[Test]
+    public function un_usuario_sin_permiso_no_puede_validar_integridad(): void
+    {
+        $user = Usuario::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->withoutMiddleware([CheckActiveSession::class, CheckPendingDocuments::class])
+            ->postJson(route('admin.backups.preflight', ['backup' => '00000000-0000-4000-8000-000000000000']));
+
+        $response->assertForbidden();
+    }
+
+    #[Test]
     public function un_usuario_sin_permiso_no_puede_eliminar_respaldos(): void
     {
         $user = Usuario::factory()->create();

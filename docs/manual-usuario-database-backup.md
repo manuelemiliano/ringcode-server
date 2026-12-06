@@ -123,10 +123,16 @@ Restaurar significa utilizar una copia guardada para reemplazar o recuperar info
 2. Presiona **Restaurar**.
 3. Se abrirá una ventana de confirmación.
 4. Revisa nuevamente el identificador, estado, fecha, registros, peso y componentes.
-5. Presiona **Restaurar respaldo**.
-6. Si el sistema lo solicita, confirma tu contraseña.
-7. La fila cambiará a **Restaurando**.
-8. Cuando termine, aparecerá **Restaurado** y se actualizará **Última restauración**.
+5. Presiona **Validar integridad**.
+6. Revisa las dependencias encontradas.
+7. Si aparece una advertencia, marca que entiendes el riesgo para habilitar la restauración.
+8. Si la validación bloquea la operación, no será posible restaurar esa copia de forma segura; consulta con el responsable técnico.
+9. Presiona **Restaurar respaldo**.
+10. Si el sistema lo solicita, confirma tu contraseña.
+11. La fila cambiará a **Restaurando**.
+12. Cuando termine, aparecerá **Restaurado** y se actualizará **Última restauración**.
+
+La validación revisa las relaciones entre tablas SQL. Las referencias lógicas entre colecciones MongoDB no se revisan automáticamente todavía.
 
 No cierres la ventana esperando una respuesta inmediata: la restauración se procesa como una tarea. Puedes volver a consultar la pantalla para revisar el avance.
 

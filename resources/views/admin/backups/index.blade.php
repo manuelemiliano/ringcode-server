@@ -271,6 +271,7 @@
                                                         class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline backup-restore-trigger"
                                                         title="Restaurar respaldo"
                                                         data-restore-url="{{ route('admin.backups.restore', $backup['id']) }}"
+                                                        data-preflight-url="{{ route('admin.backups.preflight', $backup['id']) }}"
                                                         data-backup-reference="{{ $reference }}"
                                                         data-backup-status="{{ $label }}"
                                                         data-backup-date="{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}"
@@ -395,6 +396,7 @@
     <form id="backup_restore_form" action="" method="POST" class="hidden">
         @csrf
         <input type="hidden" name="confirmation" value="RESTORE">
+        <input type="hidden" name="integrity_acknowledged" id="backup-restore-integrity-acknowledged" value="0">
     </form>
 
     <div class="kt-modal kt-modal-center backup-action-modal" data-kt-modal="true" id="modal_backup_restore_confirm">
@@ -443,12 +445,29 @@
                                 <strong id="backup-restore-components" class="text-foreground">—</strong>
                             </div>
                         </div>
+                        <div id="backup-restore-integrity-panel" class="rounded-lg bg-muted p-4 text-sm" aria-live="polite">
+                            <div class="flex items-start gap-2">
+                                <i class="ki-filled ki-shield-tick text-primary text-lg shrink-0"></i>
+                                <div class="flex flex-col gap-1 min-w-0">
+                                    <strong id="backup-restore-integrity-title" class="text-foreground">Validación pendiente</strong>
+                                    <span id="backup-restore-integrity-message" class="text-secondary-foreground">Valida las dependencias antes de restaurar.</span>
+                                </div>
+                            </div>
+                            <ul id="backup-restore-integrity-list" class="list-disc ms-6 mt-3 space-y-1 text-xs hidden"></ul>
+                        </div>
+                        <label id="backup-restore-warning-ack-wrapper" class="hidden items-start gap-2 rounded-lg bg-warning-light text-warning p-3 text-xs cursor-pointer">
+                            <input type="checkbox" id="backup-restore-warning-ack" class="kt-checkbox mt-0.5">
+                            <span>Entiendo las advertencias y autorizo continuar con esta restauración parcial.</span>
+                        </label>
                     </div>
                 </div>
             </div>
             <div class="kt-modal-footer justify-end gap-2.5">
                 <button type="button" class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_backup_restore_confirm">Cancelar</button>
-                <button type="button" class="kt-btn kt-btn-warning" id="backup-restore-submit">
+                <button type="button" class="kt-btn kt-btn-outline kt-btn-warning" id="backup-restore-preflight">
+                    <i class="ki-filled ki-shield-tick"></i>Validar integridad
+                </button>
+                <button type="button" class="kt-btn kt-btn-warning" id="backup-restore-submit" disabled>
                     <i class="ki-filled ki-arrows-circle"></i>Restaurar respaldo
                 </button>
             </div>
@@ -481,7 +500,15 @@
     const backupDeleteSubmit = document.getElementById('backup-delete-submit');
     const backupRestoreForm = document.getElementById('backup_restore_form');
     const backupRestoreModalElement = document.getElementById('modal_backup_restore_confirm');
+    const backupRestorePreflight = document.getElementById('backup-restore-preflight');
     const backupRestoreSubmit = document.getElementById('backup-restore-submit');
+    const backupRestoreAck = document.getElementById('backup-restore-warning-ack');
+    const backupRestoreAckWrapper = document.getElementById('backup-restore-warning-ack-wrapper');
+    const backupRestoreAckInput = document.getElementById('backup-restore-integrity-acknowledged');
+    const backupRestoreIntegrityPanel = document.getElementById('backup-restore-integrity-panel');
+    const backupRestoreIntegrityTitle = document.getElementById('backup-restore-integrity-title');
+    const backupRestoreIntegrityMessage = document.getElementById('backup-restore-integrity-message');
+    const backupRestoreIntegrityList = document.getElementById('backup-restore-integrity-list');
 
     window.openBackupDeleteModal = function (button) {
         if (!backupDeleteForm || !backupDeleteModalElement) return;
@@ -517,6 +544,19 @@
         document.getElementById('backup-restore-records').textContent = button.dataset.backupRecords || '0';
         document.getElementById('backup-restore-size').textContent = button.dataset.backupSize || '0.00 MB';
         document.getElementById('backup-restore-components').textContent = `${button.dataset.backupComponents || '0'} archivo(s) en MinIO`;
+        backupRestoreForm.dataset.preflightUrl = button.dataset.preflightUrl || '';
+        backupRestoreSubmit.disabled = true;
+        backupRestorePreflight.disabled = false;
+        backupRestorePreflight.innerHTML = '<i class="ki-filled ki-shield-tick"></i>Validar integridad';
+        backupRestoreAck.checked = false;
+        backupRestoreAckWrapper.classList.add('hidden');
+        backupRestoreAckWrapper.classList.remove('flex');
+        backupRestoreAckInput.value = '0';
+        backupRestoreIntegrityPanel.className = 'rounded-lg bg-muted p-4 text-sm';
+        backupRestoreIntegrityTitle.textContent = 'Validación pendiente';
+        backupRestoreIntegrityMessage.textContent = 'Valida las dependencias antes de restaurar.';
+        backupRestoreIntegrityList.replaceChildren();
+        backupRestoreIntegrityList.classList.add('hidden');
 
         if (typeof KTModal !== 'undefined') {
             KTModal.getInstance(backupRestoreModalElement)?.show();
@@ -525,6 +565,93 @@
 
     document.querySelectorAll('.backup-restore-trigger').forEach((button) => {
         button.addEventListener('click', () => window.openBackupRestoreModal(button));
+    });
+
+    function updateRestoreSubmitState() {
+        const hasWarning = backupRestoreAckWrapper && !backupRestoreAckWrapper.classList.contains('hidden');
+        backupRestoreSubmit.disabled = hasWarning && !backupRestoreAck.checked;
+        backupRestoreAckInput.value = backupRestoreAck.checked ? '1' : '0';
+    }
+
+    function renderIntegrityResult(result) {
+        const status = result.status || 'failed';
+        const labels = {
+            passed: 'Validación aprobada',
+            warning: 'Validación con advertencias',
+            blocked: 'Restauración bloqueada',
+            failed: 'No fue posible validar',
+        };
+        const messages = {
+            passed: 'No se detectaron dependencias referenciales omitidas.',
+            warning: 'Existen dependencias relacionadas que no forman parte del respaldo.',
+            blocked: 'Faltan tablas relacionadas necesarias para una restauración segura.',
+            failed: 'La validación no pudo completarse. No se debe restaurar todavía.',
+        };
+        const panelClasses = {
+            passed: 'rounded-lg bg-success-light text-success p-4 text-sm',
+            warning: 'rounded-lg bg-warning-light text-warning p-4 text-sm',
+            blocked: 'rounded-lg bg-destructive/10 text-destructive p-4 text-sm',
+            failed: 'rounded-lg bg-destructive/10 text-destructive p-4 text-sm',
+        };
+
+        backupRestoreIntegrityPanel.className = panelClasses[status] || panelClasses.failed;
+        backupRestoreIntegrityTitle.textContent = labels[status] || labels.failed;
+        backupRestoreIntegrityMessage.textContent = messages[status] || messages.failed;
+        backupRestoreIntegrityList.replaceChildren();
+
+        const findings = (result.dependencies || []).filter((item) => item.severity !== 'info');
+        const recommendations = result.recommendations || [];
+        const notes = result.notes || [];
+        [...findings.map((item) => {
+            const prefix = item.severity === 'critical' ? 'Bloqueo' : 'Advertencia';
+            return `${prefix}: ${item.child_table}.${item.child_column} depende de ${item.parent_table}.${item.parent_column}.`;
+        }), ...recommendations, ...notes].forEach((text) => {
+            const item = document.createElement('li');
+            item.textContent = text;
+            backupRestoreIntegrityList.appendChild(item);
+        });
+        backupRestoreIntegrityList.classList.toggle('hidden', backupRestoreIntegrityList.children.length === 0);
+
+        backupRestoreAckWrapper.classList.toggle('hidden', status !== 'warning');
+        backupRestoreAckWrapper.classList.toggle('flex', status === 'warning');
+        backupRestoreAck.checked = false;
+        backupRestoreAckInput.value = '0';
+        backupRestoreSubmit.disabled = status === 'blocked' || status === 'failed' || (status === 'warning');
+        if (status === 'passed') backupRestoreSubmit.disabled = false;
+    }
+
+    backupRestoreAck?.addEventListener('change', updateRestoreSubmitState);
+
+    backupRestorePreflight?.addEventListener('click', async () => {
+        const url = backupRestoreForm?.dataset.preflightUrl;
+        if (!url) return;
+
+        backupRestorePreflight.disabled = true;
+        backupRestoreSubmit.disabled = true;
+        backupRestorePreflight.innerHTML = '<i class="ki-filled ki-loading"></i>Validando...';
+
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || backupRestoreForm.querySelector('input[name="_token"]')?.value
+                || '';
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'La validación falló.');
+            renderIntegrityResult(result);
+        } catch (error) {
+            renderIntegrityResult({status: 'failed'});
+            backupRestoreIntegrityMessage.textContent = error.message || 'La validación falló.';
+        } finally {
+            backupRestorePreflight.disabled = false;
+            backupRestorePreflight.innerHTML = '<i class="ki-filled ki-shield-tick"></i>Volver a validar';
+        }
     });
 
     backupRestoreSubmit?.addEventListener('click', () => {
