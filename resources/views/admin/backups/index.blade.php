@@ -241,13 +241,17 @@
                                             @endif
                                         @endcan
                                         @can('backup.delete')
-                                            <form method="POST" action="{{ route('admin.backups.destroy', $backup['id']) }}" class="inline delete-form">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="kt-btn kt-btn-sm kt-btn-destructive kt-btn-outline" title="Eliminar respaldo">
-                                                    <i class="ki-filled ki-trash"></i>Eliminar
-                                                </button>
-                                            </form>
+                                            <button type="button"
+                                                    class="kt-btn kt-btn-sm kt-btn-destructive kt-btn-outline backup-delete-trigger"
+                                                    title="Eliminar respaldo"
+                                                    data-delete-url="{{ route('admin.backups.destroy', $backup['id']) }}"
+                                                    data-backup-status="{{ $label }}"
+                                                    data-backup-date="{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}"
+                                                    data-backup-records="{{ number_format((int) ($backup['total_records'] ?? 0)) }}"
+                                                    data-backup-size="{{ number_format(((int) ($backup['total_bytes'] ?? 0)) / 1048576, 2) }} MB"
+                                                    data-backup-components="{{ count($backup['components'] ?? []) }}">
+                                                <i class="ki-filled ki-trash"></i>Eliminar
+                                            </button>
                                         @endcan
                                         @cannot('backup.restore')
                                             @cannot('backup.delete')
@@ -280,6 +284,67 @@
     </div>
 </div>
 
+@can('backup.delete')
+    <form id="backup_delete_form" action="" method="POST" class="hidden">
+        @csrf
+        @method('DELETE')
+    </form>
+
+    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_backup_delete_confirm">
+        <div class="kt-modal-content max-w-[520px] w-full">
+            <div class="kt-modal-header">
+                <h3 class="kt-modal-title">Confirmar eliminación del respaldo</h3>
+                <button type="button" class="kt-modal-close" aria-label="Cerrar modal" data-kt-modal-dismiss="#modal_backup_delete_confirm">
+                    <i class="ki-filled ki-cross"></i>
+                </button>
+            </div>
+            <div class="kt-modal-body">
+                <div class="kt-card p-5 lg:p-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-start gap-3">
+                            <span class="inline-flex items-center justify-center size-10 rounded-full bg-destructive/10 text-destructive shrink-0">
+                                <i class="ki-filled ki-trash text-xl"></i>
+                            </span>
+                            <div class="flex flex-col gap-1 min-w-0">
+                                <span class="text-base font-semibold text-mono">¿Eliminar este respaldo?</span>
+                                <span class="text-sm text-secondary-foreground leading-5">Esta acción eliminará el manifiesto y todos los archivos asociados desde MinIO. No se puede deshacer.</span>
+                            </div>
+                        </div>
+                        <div class="rounded-lg bg-accent/50 border border-border p-4 grid grid-cols-2 gap-3 text-sm">
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Estado</span>
+                                <strong id="backup-delete-status" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Fecha</span>
+                                <strong id="backup-delete-date" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Registros</span>
+                                <strong id="backup-delete-records" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Peso</span>
+                                <strong id="backup-delete-size" class="text-foreground">—</strong>
+                            </div>
+                            <div class="col-span-2 flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Componentes</span>
+                                <strong id="backup-delete-components" class="text-foreground">—</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="kt-modal-footer justify-end gap-2.5">
+                <button type="button" class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_backup_delete_confirm">Cancelar</button>
+                <button type="button" class="kt-btn kt-btn-destructive" id="backup-delete-submit">
+                    <i class="ki-filled ki-trash"></i>Eliminar respaldo
+                </button>
+            </div>
+        </div>
+    </div>
+@endcan
+
 @endsection
 
 @push('scripts')
@@ -306,10 +371,31 @@
         });
     });
 
-    document.querySelectorAll('.delete-form').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            if (!window.confirm('Esta acción eliminará el manifiesto y todos los archivos del respaldo en MinIO. ¿Deseas continuar?')) event.preventDefault();
-        });
+    const backupDeleteForm = document.getElementById('backup_delete_form');
+    const backupDeleteModalElement = document.getElementById('modal_backup_delete_confirm');
+    const backupDeleteSubmit = document.getElementById('backup-delete-submit');
+
+    window.openBackupDeleteModal = function (button) {
+        if (!backupDeleteForm || !backupDeleteModalElement) return;
+
+        backupDeleteForm.action = button.dataset.deleteUrl || '';
+        document.getElementById('backup-delete-status').textContent = button.dataset.backupStatus || '—';
+        document.getElementById('backup-delete-date').textContent = button.dataset.backupDate || '—';
+        document.getElementById('backup-delete-records').textContent = button.dataset.backupRecords || '0';
+        document.getElementById('backup-delete-size').textContent = button.dataset.backupSize || '0.00 MB';
+        document.getElementById('backup-delete-components').textContent = `${button.dataset.backupComponents || '0'} archivo(s) en MinIO`;
+
+        if (typeof KTModal !== 'undefined') {
+            KTModal.getInstance(backupDeleteModalElement)?.show();
+        }
+    };
+
+    document.querySelectorAll('.backup-delete-trigger').forEach((button) => {
+        button.addEventListener('click', () => window.openBackupDeleteModal(button));
+    });
+
+    backupDeleteSubmit?.addEventListener('click', () => {
+        if (backupDeleteForm?.action) backupDeleteForm.submit();
     });
 </script>
 @if ($activeBackups > 0)
