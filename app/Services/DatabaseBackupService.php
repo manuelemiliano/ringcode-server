@@ -35,10 +35,18 @@ class DatabaseBackupService
     /** @return array{sql_tables: list<string>, mongo_collections: list<string>} */
     public function sourceCatalog(): array
     {
-        $tables = array_values(array_filter(
-            Schema::getTableListing(),
-            static fn (mixed $table): bool => is_string($table) && $table !== ''
-        ));
+        $tables = [];
+        foreach (Schema::getTableListing() as $table) {
+            if (! is_string($table) || $table === '') {
+                continue;
+            }
+
+            $table = $this->normalizeSqlTableName($table);
+            if ($table !== '' && Schema::hasTable($table)) {
+                $tables[] = $table;
+            }
+        }
+        $tables = array_values(array_unique($tables));
         sort($tables);
 
         $collections = [];
@@ -134,7 +142,7 @@ class DatabaseBackupService
         try {
             $selection = is_array($manifest['selection'] ?? null) ? $manifest['selection'] : [];
             $catalog = $this->sourceCatalog();
-            $tables = $this->normalizeSelection($selection['sql_tables'] ?? [], $catalog['sql_tables'], (bool) ($selection['full'] ?? false));
+            $tables = $this->normalizeSelection($selection['sql_tables'] ?? [], $catalog['sql_tables'], (bool) ($selection['full'] ?? false), true);
             $collections = $this->normalizeSelection($selection['mongo_collections'] ?? [], $catalog['mongo_collections'], (bool) ($selection['full'] ?? false));
             $components = [];
 
@@ -309,14 +317,30 @@ class DatabaseBackupService
     }
 
     /** @param list<mixed> $selected @param list<string> $allowed */
-    private function normalizeSelection(array $selected, array $allowed, bool $full): array
+    private function normalizeSelection(array $selected, array $allowed, bool $full, bool $sql = false): array
     {
         if ($full) {
             return $allowed;
         }
-        $selected = array_values(array_filter($selected, static fn (mixed $value): bool => is_string($value)));
+        $selected = array_values(array_filter(array_map(
+            fn (mixed $value): string => is_string($value) ? ($sql ? $this->normalizeSqlTableName($value) : $value) : '',
+            $selected
+        ), static fn (string $value): bool => $value !== ''));
 
         return array_values(array_intersect($selected, $allowed));
+    }
+
+    private function normalizeSqlTableName(string $table): string
+    {
+        $table = trim($table, "` \t\n\r\0\x0B");
+        $database = (string) DB::connection()->getDatabaseName();
+        $qualifiedPrefix = $database !== '' ? $database.'.' : '';
+
+        if ($qualifiedPrefix !== '' && str_starts_with($table, $qualifiedPrefix)) {
+            $table = substr($table, strlen($qualifiedPrefix));
+        }
+
+        return trim($table, "` \t\n\r\0\x0B");
     }
 
     /** @param list<string> $tables */
