@@ -1,6 +1,9 @@
 @extends('layouts.backend.base')
 
 @section('content')
+    @php
+        $activeBackups = count(array_filter($backups, static fn (array $backup): bool => in_array($backup['status'] ?? null, ['pending', 'running', 'restoring'], true)));
+    @endphp
     <div class="container-fixed">
         <div class="flex flex-wrap items-center justify-between gap-5 pb-7.5">
             <div>
@@ -32,7 +35,7 @@
                 <div class="card">
                     <div class="card-header">
                         <h2 class="card-title">Nuevo respaldo</h2>
-                        <span class="text-xs text-muted-foreground">Los archivos se almacenan como privados en MinIO</span>
+                        <span class="text-xs text-muted-foreground">La tarea se encola y el worker genera los archivos en MinIO</span>
                     </div>
                     <div class="card-body">
                         @if (auth()->user()->can('backup.create'))
@@ -81,7 +84,7 @@
                                     </div>
                                 </div>
                                 <div class="flex justify-end mt-5">
-                                    <button type="submit" class="kt-btn kt-btn-primary" id="backup-submit">Programar respaldo</button>
+                                    <button type="submit" class="kt-btn kt-btn-primary" id="backup-submit">Encolar respaldo</button>
                                 </div>
                             </form>
                         @else
@@ -95,15 +98,23 @@
                 <div class="card-header"><h2 class="card-title">Seguridad operativa</h2></div>
                 <div class="card-body space-y-4 text-sm">
                     <div class="flex gap-3"><i class="ki-filled ki-lock text-primary text-xl"></i><span>Los manifiestos y dumps no se guardan en MySQL ni MongoDB.</span></div>
-                    <div class="flex gap-3"><i class="ki-filled ki-cloud text-primary text-xl"></i><span>El prefijo compartido de MinIO permite consultar el mismo catálogo desde todos los nodos.</span></div>
+                    <div class="flex gap-3"><i class="ki-filled ki-cloud text-primary text-xl"></i><span>Al encolar se crea primero el <strong>manifest.json</strong>; los dumps aparecen en esa misma carpeta cuando el worker termina cada componente.</span></div>
                     <div class="flex gap-3"><i class="ki-filled ki-shield-tick text-primary text-xl"></i><span>Restaurar requiere permiso independiente y confirmación de contraseña.</span></div>
-                    <div class="p-3 rounded-lg bg-warning-light text-warning text-xs">No cierres el proceso de colas mientras un respaldo o restauración esté en estado <strong>running</strong> o <strong>restoring</strong>.</div>
+                    <div class="p-3 rounded-lg bg-warning-light text-warning text-xs">Mientras exista una tarea <strong>Pendiente</strong>, <strong>Creando</strong> o <strong>Restaurando</strong>, debe estar activo un worker de colas.</div>
                 </div>
             </div>
         </div>
 
         <div class="card mt-7.5">
-            <div class="card-header"><h2 class="card-title">Respaldos disponibles en MinIO</h2><span class="text-xs text-muted-foreground">{{ count($backups) }} encontrados</span></div>
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Respaldos y tareas en MinIO</h2>
+                    <p class="text-xs text-muted-foreground mt-1">{{ count($backups) }} encontrados · {{ $activeBackups }} tarea(s) activa(s)</p>
+                </div>
+                @if ($activeBackups > 0)
+                    <span class="kt-badge kt-badge-warning kt-badge-outline">Actualizando automáticamente</span>
+                @endif
+            </div>
             <div class="card-body p-0">
                 <div class="overflow-x-auto">
                     <table class="kt-table align-middle">
@@ -115,18 +126,24 @@
                                 $statusClass = match ($status) {
                                     'succeeded', 'restored' => 'kt-badge-success',
                                     'failed' => 'kt-badge-danger',
-                                    'running', 'restoring' => 'kt-badge-warning',
+                                    'pending', 'running', 'restoring' => 'kt-badge-warning',
                                     default => 'kt-badge-secondary',
                                 };
                                 $label = match ($status) {
                                     'succeeded' => 'Completado', 'restored' => 'Restaurado', 'failed' => 'Fallido',
-                                    'running' => 'Creando', 'restoring' => 'Restaurando', 'pending' => 'Pendiente', default => $status,
+                                    'running' => 'Creando', 'restoring' => 'Restaurando', 'pending' => 'Pendiente / en cola', default => $status,
                                 };
                                 $date = $backup['created_at'] ?? null;
+                                $updatedAt = $backup['updated_at'] ?? null;
                             @endphp
                             <tr>
                                 <td><span class="kt-badge {{ $statusClass }} kt-badge-outline">{{ $label }}</span></td>
-                                <td class="text-sm">{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}</td>
+                                <td class="text-sm">
+                                    {{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}
+                                    @if ($updatedAt && $updatedAt !== $date)
+                                        <span class="block text-xs text-muted-foreground">Actualizado: {{ \Illuminate\Support\Carbon::parse($updatedAt)->format('H:i:s') }}</span>
+                                    @endif
+                                </td>
                                 <td>{{ number_format((int) ($backup['total_records'] ?? 0)) }}</td>
                                 <td>{{ number_format(((int) ($backup['total_bytes'] ?? 0)) / 1048576, 2) }} MB</td>
                                 <td><span class="text-xs text-muted-foreground">{{ count($backup['components'] ?? []) }} archivo(s)</span></td>
@@ -178,4 +195,9 @@
         });
     });
 </script>
+@if ($activeBackups > 0)
+    <script>
+        window.setTimeout(() => window.location.reload(), 5000);
+    </script>
+@endif
 @endpush

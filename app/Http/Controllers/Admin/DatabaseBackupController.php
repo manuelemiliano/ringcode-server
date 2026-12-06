@@ -51,7 +51,7 @@ class DatabaseBackupController extends Controller
         ], auth()->id());
         CreateDatabaseBackup::dispatch($id);
 
-        return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue programado y se almacenará en MinIO.');
+        return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue agregado a la cola. Permanecerá como Pendiente hasta que un worker lo procese.');
     }
 
     public function restore(Request $request, string $backup): RedirectResponse

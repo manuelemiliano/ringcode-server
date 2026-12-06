@@ -95,6 +95,7 @@ class DatabaseBackupService
             'id' => $id,
             'status' => self::STATUS_PENDING,
             'created_at' => now()->toISOString(),
+            'queued_at' => now()->toISOString(),
             'updated_at' => now()->toISOString(),
             'requested_by' => $requestedBy,
             'selection' => $selection,
@@ -102,6 +103,11 @@ class DatabaseBackupService
             'total_bytes' => 0,
             'total_records' => 0,
             'error' => null,
+            'storage' => [
+                'prefix' => $this->remotePath($id, ''),
+                'manifest' => $this->manifestPath($id),
+                'components' => [],
+            ],
         ];
         $this->writeManifest($manifest);
 
@@ -112,6 +118,7 @@ class DatabaseBackupService
     {
         $manifest = $this->readManifest($id);
         $manifest['status'] = self::STATUS_RUNNING;
+        $manifest['started_at'] = now()->toISOString();
         $manifest['updated_at'] = now()->toISOString();
         $this->writeManifest($manifest);
 
@@ -160,6 +167,11 @@ class DatabaseBackupService
             $manifest['components'] = $components;
             $manifest['total_bytes'] = array_sum(array_map(static fn (array $item): int => (int) ($item['bytes'] ?? 0), $components));
             $manifest['total_records'] = array_sum(array_map(static fn (array $item): int => (int) ($item['records'] ?? 0), $components));
+            $manifest['completed_at'] = now()->toISOString();
+            $manifest['storage']['components'] = array_values(array_map(
+                static fn (array $item): string => (string) ($item['path'] ?? ''),
+                $components
+            ));
             $manifest['updated_at'] = now()->toISOString();
             $this->writeManifest($manifest);
         } catch (\Throwable $exception) {
