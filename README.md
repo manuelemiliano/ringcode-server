@@ -322,7 +322,7 @@ MINIO_OPTS="--address :9000 --console-address :9001"
 # Credenciales de Administrador (Root)
 # ¡CAMBIA ESTO POR CONTRASEÑAS SEGURAS!
 MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=tCT8H83o7U7Gm2
+MINIO_ROOT_PASSWORD=CAMBIA_ESTA_CONTRASENA_SEGURA
 
 # URL del servidor (Importante para que los enlaces de compartir funcionen)
 # Usa la IP de tu servidor LAN
@@ -396,7 +396,7 @@ Para permitir la comunicación entre el cliente y el servidor MinIO local, se es
 **Comando ejecutado:**
 
 ```
-mc alias set local http://localhost:9000 minioadmin tCT8H83o7U7Gm2
+mc alias set local http://localhost:9000 minioadmin CAMBIA_ESTA_CONTRASENA_SEGURA
 ```
 
 Hacer publica la carpeta de avatares
@@ -423,7 +423,7 @@ mc anonymous list local/framedev-bucket
 ```
 APP_NAME='Mañutí v12'		<== Nombre de la Aplicacion
 APP_ENV=production			<== Si estas en production o local
-APP_KEY=base64:XOaVIhC6pv8UGLNo3ABnac7VMmcj4BKdBRQ8yrX7tM8=		<== la acabas de generar
+APP_KEY=<genera-con-php-artisan-key:generate>		<== genera una clave nueva
 APP_DEBUG=false		<== Si es tas en produccion regularmente va en false si es local true
 APP_URL=http://192.168.1.122  <== la ip, dominio, subdominio, url de tu app
 
@@ -435,7 +435,7 @@ DB_HOST=192.168.1.123
 DB_PORT=3306
 DB_DATABASE=framedev_db
 DB_USERNAME=framedev_user
-DB_PASSWORD=iE0ZMWsShEK3737ugY
+DB_PASSWORD=<secreto-de-la-base-de-datos>
 
 
 # Modifica tus credenciales Redis
@@ -449,8 +449,8 @@ MAIL_MAILER=smtp
 MAIL_SCHEME=null
 MAIL_HOST=sandbox.smtp.mailtrap.io
 MAIL_PORT=2525
-MAIL_USERNAME=f8f28842738a4cdab
-MAIL_PASSWORD=654asas77sc34
+MAIL_USERNAME=<usuario-smtp>
+MAIL_PASSWORD=<secreto-smtp>
 MAIL_FROM_ADDRESS="no-reply@framedev.com"
 MAIL_FROM_NAME="${APP_NAME}"
 
@@ -460,14 +460,14 @@ MAIL_FROM_NAME="${APP_NAME}"
 DB_MONGO_CONNECTION=mongodb
 # MongoDB Connection
 # MONGODB_DSN="mongodb://127.0.0.1:27017/framedev_logs"
-MONGODB_DSN="mongodb://framedev_mongo:wve8bwUNgh22c2UyYYczoifNiT4@192.168.1.120:27017/framedev_logs?authSource=admin"
+MONGODB_DSN="mongodb://<usuario>:<password>@<host>:27017/framedev_logs?authSource=admin"
 
 # Fallback individual variables (solo si DSN falla)
 DB_MONGO_HOST=192.168.1.120
 DB_MONGO_PORT=27017
 DB_MONGO_DATABASE=framedev_logs
-DB_MONGO_USERNAME=framedev_mongo
-DB_MONGO_PASSWORD=wve8bwUNgh22c2UyYYczoifNiT4
+DB_MONGO_USERNAME=<usuario-mongodb>
+DB_MONGO_PASSWORD=<secreto-mongodb>
 DB_MONGO_AUTH_DATABASE=admin
 
 #Configuracion Vite depende, si esta balanceado, cambia a la IP del LB y pto 80
@@ -479,8 +479,8 @@ VITE_REVERB_SCHEME="http"
 FILESYSTEM_DISK=s3
 
 # Credenciales que definiste en /etc/default/minio
-AWS_ACCESS_KEY_ID=minioadmin
-AWS_SECRET_ACCESS_KEY=tCT8H83o7U7Gm2
+AWS_ACCESS_KEY_ID=<usuario-minio>
+AWS_SECRET_ACCESS_KEY=<secreto-minio>
 AWS_DEFAULT_REGION=us-east-1
 AWS_BUCKET=framedev-bucket
 AWS_ENDPOINT=http://192.168.1.153:9000
@@ -579,3 +579,147 @@ sudo systemctl restart php8.4-fpm.service
 sudo systemctl restart nginx
 sudo supervisorctl restart all
 ```
+
+
+# 16. Database Backup
+
+La funcionalidad **Database Backup** permite crear, consultar, restaurar y eliminar respaldos de MySQL/MariaDB y MongoDB sin guardar el catálogo de respaldos en las bases que se están respaldando. El estado y los archivos se almacenan en MinIO, por lo que los nodos de una instalación distribuida consultan la misma información.
+
+## 16.1 Componentes principales
+
+- `app/Services/DatabaseBackupService.php`: manifiestos, dumps, restauración, estados y eliminación de objetos.
+- `app/Services/DatabaseBackupIntegrityService.php`: validación de claves foráneas SQL, relaciones MongoDB declaradas y preflight profundo opcional.
+- `app/Jobs/CreateDatabaseBackup.php`: creación asíncrona del respaldo.
+- `app/Jobs/RestoreDatabaseBackup.php`: restauración asíncrona con una segunda validación dentro del worker.
+- `app/Http/Controllers/Admin/DatabaseBackupController.php`: endpoints administrativos y autorización.
+- `resources/views/admin/backups/index.blade.php`: selección, estados, modales y validación en la interfaz.
+- `config/database_backups.php`: disco, prefijo, binarios, cola y opciones de integridad.
+- `database/seeders/DatabaseBackupPermissionsSeeder.php`: permisos RBAC de la funcionalidad.
+
+## 16.2 Variables de entorno
+
+Agrega estas variables al `.env` real. Los valores de acceso son ejemplos y deben sustituirse por secretos administrados fuera del repositorio:
+
+```env
+DATABASE_BACKUP_DISK=s3
+DATABASE_BACKUP_PREFIX=database-backups
+BACKUP_PROCESS_TIMEOUT=3600
+BACKUP_MYSQL_DUMP_BINARY=mysqldump
+BACKUP_MYSQL_BINARY=mysql
+BACKUP_MONGODB_DUMP_BINARY=mongodump
+BACKUP_MONGODB_RESTORE_BINARY=mongorestore
+DATABASE_BACKUP_QUEUE_CONNECTION=redis
+DATABASE_BACKUP_QUEUE=default
+
+# Desactivado por defecto; habilitar solo después de preparar permisos y espacio.
+DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE=false
+DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX=backup_preflight_
+```
+
+En todos los nodos web y workers deben coincidir el bucket/prefijo de MinIO, la conexión Redis, la cola y las variables de Database Backup. El worker necesita tener instalados `mysqldump`, `mysql`, `mongodump` y `mongorestore`.
+
+## 16.3 Ubicación de los archivos en MinIO
+
+Cada respaldo se guarda bajo un UUID dentro del prefijo configurado:
+
+```text
+database-backups/
+├── .keep
+└── <uuid>/
+    ├── manifest.json
+    ├── database.sql
+    └── mongo-<coleccion>.archive.gz
+```
+
+`manifest.json` contiene el identificador legible `DB-XXXXXXXX`, estado, fechas, selección, registros, peso, componentes, errores, `restored_at` y el reporte `integrity_check` cuando se ejecuta la validación.
+
+## 16.4 Permisos RBAC y seeder
+
+La pantalla y sus acciones están separadas por permisos:
+
+- `backup.view`: mostrar el menú y consultar respaldos.
+- `backup.create`: encolar respaldos totales o parciales.
+- `backup.restore`: validar y encolar restauraciones.
+- `backup.delete`: eliminar respaldos y sus objetos de MinIO.
+
+En una instalación existente, ejecuta:
+
+```bash
+php artisan db:seed --class=DatabaseBackupPermissionsSeeder
+```
+
+En una instalación nueva, el seeder global debe incluir este seeder especializado.
+
+## 16.5 Activar la validación profunda
+
+La validación profunda importa temporalmente el dump SQL en una base aislada antes de una restauración. Para habilitarla:
+
+1. Edita el `.env` real de cada nodo que ejecute la aplicación o Horizon:
+
+   ```env
+   DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE=true
+   DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX=backup_preflight_
+   ```
+
+2. Verifica que el usuario configurado en `DB_USERNAME` tenga permisos `CREATE DATABASE` y `DROP DATABASE`.
+3. Verifica espacio temporal suficiente para descargar e importar el dump.
+4. Confirma que `mysql` exista en el worker.
+5. Limpia la configuración y reinicia Horizon:
+
+   ```bash
+   php artisan optimize:clear
+   php artisan config:cache
+   php artisan horizon:terminate
+   ```
+
+El supervisor debe levantar Horizon nuevamente. Si la importación temporal falla, el preflight genera un hallazgo crítico y bloquea la restauración. La base temporal y el directorio local se eliminan al terminar; si la creación falla, el cleanup no elimina una base que no haya sido creada por el proceso.
+
+Para comprobar una prueba exitosa:
+
+```bash
+mysql -e "SHOW DATABASES LIKE 'backup_preflight_%';"
+```
+
+No deberían quedar bases temporales. Si una permanece después de un error, revisa primero los logs y confirma que corresponde al respaldo antes de eliminarla.
+
+Para desactivar la validación profunda, cambia la variable a `false`, ejecuta `php artisan optimize:clear` y reinicia Horizon. La validación de claves foráneas SQL de la Etapa 1 seguirá activa.
+
+## 16.6 Restauraciones parciales y MongoDB
+
+Una restauración parcial puede omitir tablas padre o colecciones relacionadas. El preflight clasifica las dependencias de esta forma:
+
+- `info`: la dependencia está incluida.
+- `warning`: no está incluida, pero existe en la base destino; requiere aceptación explícita.
+- `critical`: no está incluida y tampoco existe en destino; bloquea la restauración.
+
+Las relaciones lógicas MongoDB no se descubren automáticamente. Solo se validan las relaciones declaradas en `config/database_backups.php`, por ejemplo:
+
+```php
+'mongodb_relations' => [
+    [
+        'from_collection' => 'orders',
+        'from_field' => 'customer_id',
+        'to_collection' => 'customers',
+        'to_field' => '_id',
+    ],
+],
+```
+
+Para restauraciones de producción se recomienda utilizar un respaldo total, conservar el respaldo original y validar conteos, relaciones y funcionamiento de la aplicación después de restaurar.
+
+## 16.7 Operación y monitoreo
+
+La creación y restauración son jobs de Redis procesados por Horizon. El flujo visible en la pantalla es `pending` → `running` → `succeeded` o `failed`; una restauración pasa por `restoring` y termina en `restored` o `failed`.
+
+Para revisar Horizon con Supervisor:
+
+```bash
+sudo supervisorctl status horizon
+sudo supervisorctl restart horizon
+```
+
+Después de cambiar código o configuración, utiliza el procedimiento de despliegue de la instalación y verifica que los workers estén ejecutando la rama y configuración correctas. Consulta también:
+
+- [Documentación técnica](docs/database-backup-tecnico.md)
+- [Manual de usuario](docs/manual-usuario-database-backup.md)
+- [Presentación](docs/database-backup-presentacion.pptx)
