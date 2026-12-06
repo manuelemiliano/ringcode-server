@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\WebhookController;
 use App\Http\Middleware\Api\VerifyWebhookSignature;
 use App\Http\Controllers\Admin\SystemErrorController;
 use App\Http\Controllers\Admin\ArchitectureController;
+use App\Http\Controllers\Admin\DatabaseBackupController;
 
 
 
@@ -429,6 +430,20 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::delete('/sesiones-activas/{id}', [ActiveSessionController::class, 'destroy'])
         ->middleware('can:sessions.manage') // Mismo permiso
         ->name('admin.sessions.destroy');
+
+    // Database Backup — los manifiestos y dumps viven exclusivamente en MinIO.
+    Route::prefix('database-backup')->name('admin.backups.')->controller(DatabaseBackupController::class)->group(function () {
+        Route::get('/', 'index')
+            ->middleware('can:backup.view')
+            ->name('index');
+        Route::post('/', 'store')
+            ->middleware('can:backup.create')
+            ->name('store');
+        Route::post('/{backup}/restore', 'restore')
+            ->middleware(['can:backup.restore', 'password.confirm'])
+            ->whereUuid('backup')
+            ->name('restore');
+    });
 
     // Vista Principal
     Route::get('/perfil', [ProfileController::class, 'edit'])

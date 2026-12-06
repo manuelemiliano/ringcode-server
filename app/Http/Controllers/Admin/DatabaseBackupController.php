@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\CreateDatabaseBackup;
+use App\Jobs\RestoreDatabaseBackup;
+use App\Services\DatabaseBackupService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class DatabaseBackupController extends Controller
+{
+    public function __construct(private readonly DatabaseBackupService $backups) {}
+
+    public function index(): View
+    {
+        return view('admin.backups.index', [
+            'pageTitle' => 'Database Backup',
+            'sourceCatalog' => $this->backups->sourceCatalog(),
+            'backups' => $this->backups->listBackups(),
+            'backupDisk' => $this->backups->diskName(),
+            'backupPrefix' => $this->backups->prefix(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'full' => ['sometimes', 'boolean'],
+            'sql_tables' => ['sometimes', 'array'],
+            'sql_tables.*' => ['string', 'max:190'],
+            'mongo_collections' => ['sometimes', 'array'],
+            'mongo_collections.*' => ['string', 'max:190'],
+        ]);
+        $full = (bool) ($validated['full'] ?? false);
+        $sqlTables = array_values($validated['sql_tables'] ?? []);
+        $mongoCollections = array_values($validated['mongo_collections'] ?? []);
+
+        if (! $full && $sqlTables === [] && $mongoCollections === []) {
+            return back()->withErrors(['selection' => 'Selecciona al menos una tabla o colección, o elige respaldo total.']);
+        }
+
+        $id = (string) Str::uuid();
+        $this->backups->createPendingManifest($id, [
+            'full' => $full,
+            'sql_tables' => $sqlTables,
+            'mongo_collections' => $mongoCollections,
+        ], auth()->id());
+        CreateDatabaseBackup::dispatch($id);
+
+        return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue programado y se almacenará en MinIO.');
+    }
+
+    public function restore(Request $request, string $backup): RedirectResponse
+    {
+        $request->validate([
+            'confirmation' => ['required', 'in:RESTORE'],
+        ]);
+        $manifest = $this->backups->readManifest($backup);
+        if (! in_array($manifest['status'] ?? null, [DatabaseBackupService::STATUS_SUCCEEDED, DatabaseBackupService::STATUS_RESTORED], true)) {
+            return back()->withErrors(['restore' => 'Solo se pueden restaurar respaldos completados correctamente.']);
+        }
+
+        RestoreDatabaseBackup::dispatch($backup);
+
+        return redirect()->route('admin.backups.index')->with('success', 'La restauración fue programada. El estado se actualizará desde el manifiesto en MinIO.');
+    }
+}

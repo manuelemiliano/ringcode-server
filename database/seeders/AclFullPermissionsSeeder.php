@@ -89,7 +89,10 @@ class AclFullPermissionsSeeder extends Seeder
             'catalogos.delete' => ['name' => 'Eliminar Catálogos', 'desc' => 'Borrado de registros de sistema.'],
             'catalogos.cache' => ['name' => 'Limpiar Caché de Catálogos', 'desc' => 'Forzar actualización de datos cacheados.'],
             'system.errors' =>  ['name' => 'Ver Logs de Errores','description' => 'Permite visualizar las excepciones y fallos del sistema registrados en MongoDB.'],
-            'architecture.view' => ['name' => 'Ver mapa de arquitectura', 'desc' => 'Permite visualizar el mapa de arquitectura del sistema.']
+            'architecture.view' => ['name' => 'Ver mapa de arquitectura', 'desc' => 'Permite visualizar el mapa de arquitectura del sistema.'],
+            'backup.view' => ['name' => 'Ver Database Backup', 'desc' => 'Consultar el catálogo y estado de respaldos almacenados en MinIO.'],
+            'backup.create' => ['name' => 'Crear respaldos', 'desc' => 'Generar respaldos seleccionados o completos de las bases de datos.'],
+            'backup.restore' => ['name' => 'Restaurar respaldos', 'desc' => 'Restaurar bases de datos desde un respaldo privado de MinIO.']
         ];
 
         foreach ($systemPermissions as $slug => $data) {

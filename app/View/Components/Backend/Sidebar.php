@@ -80,7 +80,7 @@ class Sidebar extends Component
                     'roles.view', 'permissions.view', 'system.config', 'legal.view',
                     'users.view', 'horizon.view', 'reverb.view', 'sessions.manage', 'audit.search',
                     'audit.view', 'audit.policies.manage', 'audit.retention.manage',
-                    'catalogos.view', 'system.errors', 'architecture.view',
+                    'catalogos.view', 'system.errors', 'architecture.view', 'backup.view',
                 ],
                 'submenu' => [
                     // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
@@ -140,6 +140,7 @@ class Sidebar extends Component
                     ['title' => 'Errores del Sistema', 'route' => 'admin.errors.index', 'permission' => 'system.errors'],
                     ['title' => 'Registro de accesos', 'route' => 'admin.logs.index', 'permission' => 'audit.view'],
                     ['title' => 'Catálogos', 'route' => 'admin.catalogos.index', 'permission' => 'catalogos.view'],
+                    ['title' => 'Database Backup', 'route' => 'admin.backups.index', 'permission' => 'backup.view', 'active_prefixes' => ['admin.backups']],
                 ]
             ],
 
