@@ -33,6 +33,18 @@
             word-break: break-word;
             overflow-wrap: anywhere;
         }
+        .backup-action-modal .kt-modal-content {
+            width: 75vw !important;
+            min-width: 600px;
+            max-width: 75vw !important;
+        }
+        @media (max-width: 767.98px) {
+            .backup-action-modal .kt-modal-content {
+                width: calc(100vw - 2rem) !important;
+                min-width: 0;
+                max-width: calc(100vw - 2rem) !important;
+            }
+        }
     </style>
 @endpush
 
@@ -231,13 +243,17 @@
                                     <div class="flex items-center justify-end gap-1.5 flex-wrap">
                                         @can('backup.restore')
                                             @if (in_array($status, ['succeeded', 'restored'], true))
-                                                <form method="POST" action="{{ route('admin.backups.restore', $backup['id']) }}" class="inline restore-form">
-                                                    @csrf
-                                                    <input type="hidden" name="confirmation" value="RESTORE">
-                                                    <button type="submit" class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline" title="Restaurar respaldo">
-                                                        <i class="ki-filled ki-arrows-circle"></i>Restaurar
-                                                    </button>
-                                                </form>
+                                                <button type="button"
+                                                        class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline backup-restore-trigger"
+                                                        title="Restaurar respaldo"
+                                                        data-restore-url="{{ route('admin.backups.restore', $backup['id']) }}"
+                                                        data-backup-status="{{ $label }}"
+                                                        data-backup-date="{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}"
+                                                        data-backup-records="{{ number_format((int) ($backup['total_records'] ?? 0)) }}"
+                                                        data-backup-size="{{ number_format(((int) ($backup['total_bytes'] ?? 0)) / 1048576, 2) }} MB"
+                                                        data-backup-components="{{ count($backup['components'] ?? []) }}">
+                                                    <i class="ki-filled ki-arrows-circle"></i>Restaurar
+                                                </button>
                                             @endif
                                         @endcan
                                         @can('backup.delete')
@@ -290,7 +306,7 @@
         @method('DELETE')
     </form>
 
-    <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_backup_delete_confirm">
+    <div class="kt-modal kt-modal-center backup-action-modal" data-kt-modal="true" id="modal_backup_delete_confirm">
         <div class="kt-modal-content max-w-[520px] w-full">
             <div class="kt-modal-header">
                 <h3 class="kt-modal-title">Confirmar eliminación del respaldo</h3>
@@ -345,6 +361,67 @@
     </div>
 @endcan
 
+@can('backup.restore')
+    <form id="backup_restore_form" action="" method="POST" class="hidden">
+        @csrf
+        <input type="hidden" name="confirmation" value="RESTORE">
+    </form>
+
+    <div class="kt-modal kt-modal-center backup-action-modal" data-kt-modal="true" id="modal_backup_restore_confirm">
+        <div class="kt-modal-content max-w-[520px] w-full">
+            <div class="kt-modal-header">
+                <h3 class="kt-modal-title">Confirmar restauración del respaldo</h3>
+                <button type="button" class="kt-modal-close" aria-label="Cerrar modal" data-kt-modal-dismiss="#modal_backup_restore_confirm">
+                    <i class="ki-filled ki-cross"></i>
+                </button>
+            </div>
+            <div class="kt-modal-body">
+                <div class="kt-card p-5 lg:p-7">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex items-start gap-3">
+                            <span class="inline-flex items-center justify-center size-10 rounded-full bg-warning/10 text-warning shrink-0">
+                                <i class="ki-filled ki-arrows-circle text-xl"></i>
+                            </span>
+                            <div class="flex flex-col gap-1 min-w-0">
+                                <span class="text-base font-semibold text-mono">¿Restaurar este respaldo?</span>
+                                <span class="text-sm text-secondary-foreground leading-5">Esta acción sobrescribirá los datos actuales de las fuentes seleccionadas. Verifica el respaldo antes de continuar.</span>
+                            </div>
+                        </div>
+                        <div class="rounded-lg bg-accent/50 border border-border p-4 grid grid-cols-2 gap-3 text-sm">
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Estado</span>
+                                <strong id="backup-restore-status" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Fecha</span>
+                                <strong id="backup-restore-date" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Registros</span>
+                                <strong id="backup-restore-records" class="text-foreground">—</strong>
+                            </div>
+                            <div class="flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Peso</span>
+                                <strong id="backup-restore-size" class="text-foreground">—</strong>
+                            </div>
+                            <div class="col-span-2 flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Componentes</span>
+                                <strong id="backup-restore-components" class="text-foreground">—</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="kt-modal-footer justify-end gap-2.5">
+                <button type="button" class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_backup_restore_confirm">Cancelar</button>
+                <button type="button" class="kt-btn kt-btn-warning" id="backup-restore-submit">
+                    <i class="ki-filled ki-arrows-circle"></i>Restaurar respaldo
+                </button>
+            </div>
+        </div>
+    </div>
+@endcan
+
 @endsection
 
 @push('scripts')
@@ -365,15 +442,12 @@
         });
     }
 
-    document.querySelectorAll('.restore-form').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            if (!window.confirm('La restauración sobrescribirá datos actuales. ¿Deseas continuar?')) event.preventDefault();
-        });
-    });
-
     const backupDeleteForm = document.getElementById('backup_delete_form');
     const backupDeleteModalElement = document.getElementById('modal_backup_delete_confirm');
     const backupDeleteSubmit = document.getElementById('backup-delete-submit');
+    const backupRestoreForm = document.getElementById('backup_restore_form');
+    const backupRestoreModalElement = document.getElementById('modal_backup_restore_confirm');
+    const backupRestoreSubmit = document.getElementById('backup-restore-submit');
 
     window.openBackupDeleteModal = function (button) {
         if (!backupDeleteForm || !backupDeleteModalElement) return;
@@ -396,6 +470,29 @@
 
     backupDeleteSubmit?.addEventListener('click', () => {
         if (backupDeleteForm?.action) backupDeleteForm.submit();
+    });
+
+    window.openBackupRestoreModal = function (button) {
+        if (!backupRestoreForm || !backupRestoreModalElement) return;
+
+        backupRestoreForm.action = button.dataset.restoreUrl || '';
+        document.getElementById('backup-restore-status').textContent = button.dataset.backupStatus || '—';
+        document.getElementById('backup-restore-date').textContent = button.dataset.backupDate || '—';
+        document.getElementById('backup-restore-records').textContent = button.dataset.backupRecords || '0';
+        document.getElementById('backup-restore-size').textContent = button.dataset.backupSize || '0.00 MB';
+        document.getElementById('backup-restore-components').textContent = `${button.dataset.backupComponents || '0'} archivo(s) en MinIO`;
+
+        if (typeof KTModal !== 'undefined') {
+            KTModal.getInstance(backupRestoreModalElement)?.show();
+        }
+    };
+
+    document.querySelectorAll('.backup-restore-trigger').forEach((button) => {
+        button.addEventListener('click', () => window.openBackupRestoreModal(button));
+    });
+
+    backupRestoreSubmit?.addEventListener('click', () => {
+        if (backupRestoreForm?.action) backupRestoreForm.submit();
     });
 </script>
 @if ($activeBackups > 0)
