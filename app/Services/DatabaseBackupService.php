@@ -101,6 +101,7 @@ class DatabaseBackupService
         $this->ensurePrefix();
         $manifest = [
             'id' => $id,
+            'reference' => 'DB-'.strtoupper(substr(str_replace('-', '', $id), 0, 8)),
             'status' => self::STATUS_PENDING,
             'created_at' => now()->toISOString(),
             'queued_at' => now()->toISOString(),

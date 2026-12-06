@@ -3,6 +3,10 @@
 @section('content')
 @php
     $activeBackups = count(array_filter($backups, static fn (array $backup): bool => in_array($backup['status'] ?? null, ['pending', 'running', 'restoring'], true)));
+    $lastRestoredBackup = collect($backups)
+        ->filter(static fn (array $backup): bool => ! empty($backup['restored_at']))
+        ->sortByDesc('restored_at')
+        ->first();
 @endphp
 
 @push('custom_css')
@@ -65,6 +69,14 @@
                     {{ $activeBackups }} tarea(s) activa(s)
                 </span>
                 <span class="kt-badge kt-badge-sm kt-badge-outline">Disco: {{ $backupDisk }}</span>
+                @if ($lastRestoredBackup)
+                    <span class="kt-badge kt-badge-sm kt-badge-outline kt-badge-info" title="Última restauración registrada">
+                        Última restauración: {{ $lastRestoredBackup['reference'] ?? 'DB-'.strtoupper(substr(str_replace('-', '', (string) ($lastRestoredBackup['id'] ?? '')), 0, 8)) }}
+                        · {{ \Illuminate\Support\Carbon::parse($lastRestoredBackup['restored_at'])->format('d/m/Y H:i:s') }}
+                    </span>
+                @else
+                    <span class="kt-badge kt-badge-sm kt-badge-outline">Sin restauraciones</span>
+                @endif
             </div>
         </div>
     </div>
@@ -199,8 +211,10 @@
                     <table class="kt-table kt-table-border align-middle">
                         <thead>
                             <tr>
+                                <th class="min-w-[120px]">Identificador</th>
                                 <th class="min-w-[140px]">Estado</th>
                                 <th class="min-w-[170px]">Fecha</th>
+                                <th class="min-w-[170px]">Última restauración</th>
                                 <th class="w-[110px] text-center">Registros</th>
                                 <th class="w-[110px] text-center">Peso</th>
                                 <th class="w-[110px] text-center">Componentes</th>
@@ -221,10 +235,13 @@
                                     'succeeded' => 'Completado', 'restored' => 'Restaurado', 'failed' => 'Fallido',
                                     'running' => 'Creando', 'restoring' => 'Restaurando', 'pending' => 'Pendiente / en cola', default => $status,
                                 };
+                                $reference = $backup['reference'] ?? 'DB-'.strtoupper(substr(str_replace('-', '', (string) ($backup['id'] ?? '')), 0, 8));
                                 $date = $backup['created_at'] ?? null;
                                 $updatedAt = $backup['updated_at'] ?? null;
+                                $restoredAt = $backup['restored_at'] ?? null;
                             @endphp
                             <tr>
+                                <td class="text-sm font-semibold text-mono" title="{{ $backup['id'] ?? '' }}">{{ $reference }}</td>
                                 <td>
                                     <span class="kt-badge kt-badge-sm {{ $statusClass }} kt-badge-outline">
                                         <span class="kt-badge-dot"></span>{{ $label }}
@@ -234,6 +251,13 @@
                                     {{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}
                                     @if ($updatedAt && $updatedAt !== $date)
                                         <span class="block text-xs text-muted-foreground">Actualizado: {{ \Illuminate\Support\Carbon::parse($updatedAt)->format('H:i:s') }}</span>
+                                    @endif
+                                </td>
+                                <td class="text-sm text-secondary-foreground">
+                                    @if ($restoredAt)
+                                        {{ \Illuminate\Support\Carbon::parse($restoredAt)->format('d/m/Y H:i:s') }}
+                                    @else
+                                        <span class="text-muted-foreground">Nunca</span>
                                     @endif
                                 </td>
                                 <td class="text-center text-sm">{{ number_format((int) ($backup['total_records'] ?? 0)) }}</td>
@@ -247,6 +271,7 @@
                                                         class="kt-btn kt-btn-sm kt-btn-danger kt-btn-outline backup-restore-trigger"
                                                         title="Restaurar respaldo"
                                                         data-restore-url="{{ route('admin.backups.restore', $backup['id']) }}"
+                                                        data-backup-reference="{{ $reference }}"
                                                         data-backup-status="{{ $label }}"
                                                         data-backup-date="{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}"
                                                         data-backup-records="{{ number_format((int) ($backup['total_records'] ?? 0)) }}"
@@ -261,6 +286,7 @@
                                                     class="kt-btn kt-btn-sm kt-btn-destructive kt-btn-outline backup-delete-trigger"
                                                     title="Eliminar respaldo"
                                                     data-delete-url="{{ route('admin.backups.destroy', $backup['id']) }}"
+                                                    data-backup-reference="{{ $reference }}"
                                                     data-backup-status="{{ $label }}"
                                                     data-backup-date="{{ $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y H:i:s') : '—' }}"
                                                     data-backup-records="{{ number_format((int) ($backup['total_records'] ?? 0)) }}"
@@ -279,12 +305,12 @@
                             </tr>
                             @if (!empty($backup['error']))
                                 <tr>
-                                    <td colspan="6" class="text-xs text-destructive backup-break-word">{{ $backup['error'] }}</td>
+                                    <td colspan="8" class="text-xs text-destructive backup-break-word">{{ $backup['error'] }}</td>
                                 </tr>
                             @endif
                         @empty
                             <tr>
-                                <td colspan="6" class="text-center text-secondary-foreground py-10">
+                                <td colspan="8" class="text-center text-secondary-foreground py-10">
                                     <div class="flex flex-col items-center gap-2">
                                         <i class="ki-filled ki-cloud text-3xl text-muted-foreground"></i>
                                         <span>Aún no hay respaldos en el prefijo de MinIO.</span>
@@ -327,6 +353,10 @@
                             </div>
                         </div>
                         <div class="rounded-lg bg-accent/50 border border-border p-4 grid grid-cols-2 gap-3 text-sm">
+                            <div class="col-span-2 flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Identificador</span>
+                                <strong id="backup-delete-reference" class="text-foreground">—</strong>
+                            </div>
                             <div class="flex flex-col gap-0.5">
                                 <span class="text-xs text-secondary-foreground">Estado</span>
                                 <strong id="backup-delete-status" class="text-foreground">—</strong>
@@ -388,6 +418,10 @@
                             </div>
                         </div>
                         <div class="rounded-lg bg-accent/50 border border-border p-4 grid grid-cols-2 gap-3 text-sm">
+                            <div class="col-span-2 flex flex-col gap-0.5">
+                                <span class="text-xs text-secondary-foreground">Identificador</span>
+                                <strong id="backup-restore-reference" class="text-foreground">—</strong>
+                            </div>
                             <div class="flex flex-col gap-0.5">
                                 <span class="text-xs text-secondary-foreground">Estado</span>
                                 <strong id="backup-restore-status" class="text-foreground">—</strong>
@@ -453,6 +487,7 @@
         if (!backupDeleteForm || !backupDeleteModalElement) return;
 
         backupDeleteForm.action = button.dataset.deleteUrl || '';
+        document.getElementById('backup-delete-reference').textContent = button.dataset.backupReference || '—';
         document.getElementById('backup-delete-status').textContent = button.dataset.backupStatus || '—';
         document.getElementById('backup-delete-date').textContent = button.dataset.backupDate || '—';
         document.getElementById('backup-delete-records').textContent = button.dataset.backupRecords || '0';
@@ -476,6 +511,7 @@
         if (!backupRestoreForm || !backupRestoreModalElement) return;
 
         backupRestoreForm.action = button.dataset.restoreUrl || '';
+        document.getElementById('backup-restore-reference').textContent = button.dataset.backupReference || '—';
         document.getElementById('backup-restore-status').textContent = button.dataset.backupStatus || '—';
         document.getElementById('backup-restore-date').textContent = button.dataset.backupDate || '—';
         document.getElementById('backup-restore-records').textContent = button.dataset.backupRecords || '0';
