@@ -10,4 +10,13 @@ return [
     'mongodb_restore_binary' => env('BACKUP_MONGODB_RESTORE_BINARY', 'mongorestore'),
     'queue_connection' => env('DATABASE_BACKUP_QUEUE_CONNECTION', 'redis'),
     'queue' => env('DATABASE_BACKUP_QUEUE', 'default'),
+    'integrity' => [
+        'temporary_database' => [
+            'enabled' => (bool) env('DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE', false),
+            'prefix' => env('DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX', 'backup_preflight_'),
+        ],
+        'mongodb_relations' => [
+            // Ejemplo: ['from_collection' => 'orders', 'from_field' => 'customer_id', 'to_collection' => 'customers', 'to_field' => '_id']
+        ],
+    ],
 ];

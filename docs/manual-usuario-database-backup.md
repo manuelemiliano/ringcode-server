@@ -132,7 +132,7 @@ Restaurar significa utilizar una copia guardada para reemplazar o recuperar info
 11. La fila cambiará a **Restaurando**.
 12. Cuando termine, aparecerá **Restaurado** y se actualizará **Última restauración**.
 
-La validación revisa las relaciones entre tablas SQL. Las referencias lógicas entre colecciones MongoDB no se revisan automáticamente todavía.
+La validación revisa las relaciones entre tablas SQL. Si el equipo técnico configuró relaciones entre colecciones MongoDB, también se revisan esas relaciones. Cuando el equipo técnico habilita la validación profunda, puede tardar más porque realiza una comprobación adicional del contenido del respaldo en un espacio temporal.
 
 No cierres la ventana esperando una respuesta inmediata: la restauración se procesa como una tarea. Puedes volver a consultar la pantalla para revisar el avance.
 

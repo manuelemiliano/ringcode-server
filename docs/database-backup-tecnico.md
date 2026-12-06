@@ -466,3 +466,25 @@ El job `RestoreDatabaseBackup` repite la validación justo antes de ejecutar `my
 La validación está limitada a claves foráneas SQL. Las referencias lógicas entre colecciones MongoDB todavía no se analizan porque no están declaradas formalmente en el motor. El reporte deja esta limitación explícita en `scope` y `notes`.
 
 No se requiere una migración: el reporte se persiste dentro del manifiesto privado de MinIO.
+
+## 17. Validación profunda — Etapa 2
+
+La Etapa 2 amplía el preflight con dos mecanismos:
+
+1. **Importación SQL temporal opcional.** Cuando `DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE=true`, el servicio descarga `database.sql` desde MinIO, crea una base temporal con prefijo `DATABASE_BACKUP_PREFLIGHT_TEMP_PREFIX`, importa el dump y elimina la base temporal al terminar. Si la importación falla, la restauración queda bloqueada.
+2. **Referencias lógicas MongoDB configurables.** Las relaciones que MongoDB no declara como claves foráneas se pueden registrar en `config/database_backups.php`:
+
+```php
+'mongodb_relations' => [
+    [
+        'from_collection' => 'orders',
+        'from_field' => 'customer_id',
+        'to_collection' => 'customers',
+        'to_field' => '_id',
+    ],
+],
+```
+
+Si se selecciona `orders` sin `customers`, el preflight produce advertencia cuando la colección padre existe en destino y bloqueo cuando no existe. Las referencias lógicas no declaradas en esta configuración no pueden descubrirse automáticamente.
+
+La importación temporal requiere que el usuario de MySQL/MariaDB tenga permisos `CREATE DATABASE` y `DROP DATABASE`, además de suficiente espacio temporal. Debe activarse gradualmente y probarse en un entorno controlado. Si se deja desactivada, la Etapa 1 de claves foráneas SQL continúa funcionando.

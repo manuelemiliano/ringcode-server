@@ -38,9 +38,9 @@
             overflow-wrap: anywhere;
         }
         .backup-action-modal .kt-modal-content {
-            width: 75vw !important;
+            width: 50vw !important;
             min-width: 600px;
-            max-width: 75vw !important;
+            max-width: 50vw !important;
         }
         @media (max-width: 767.98px) {
             .backup-action-modal .kt-modal-content {
@@ -603,6 +603,7 @@
         const recommendations = result.recommendations || [];
         const notes = result.notes || [];
         [...findings.map((item) => {
+            if (item.message) return item.message;
             const prefix = item.severity === 'critical' ? 'Bloqueo' : 'Advertencia';
             return `${prefix}: ${item.child_table}.${item.child_column} depende de ${item.parent_table}.${item.parent_column}.`;
         }), ...recommendations, ...notes].forEach((text) => {

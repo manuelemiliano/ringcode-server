@@ -3,13 +3,16 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 
 class DatabaseBackupIntegrityService
 {
     public const STATUS_PASSED = 'passed';
     public const STATUS_WARNING = 'warning';
     public const STATUS_BLOCKED = 'blocked';
+    public const STATUS_FAILED = 'failed';
 
     public function __construct(
         private readonly DatabaseBackupService $backups,
@@ -32,6 +35,15 @@ class DatabaseBackupIntegrityService
         $dependencies = $isFull
             ? []
             : $this->findSqlDependencies($selectedTables);
+        $dependencies = array_merge($dependencies, $this->findMongoDependencies($manifest));
+        $deepCheck = $this->runTemporarySqlImport($manifest);
+        if (($deepCheck['status'] ?? null) === self::STATUS_FAILED) {
+            $dependencies[] = [
+                'type' => 'temporary_sql_import',
+                'severity' => 'critical',
+                'message' => (string) ($deepCheck['message'] ?? 'La validación profunda falló.'),
+            ];
+        }
 
         $criticalCount = count(array_filter(
             $dependencies,
@@ -56,9 +68,11 @@ class DatabaseBackupIntegrityService
             'selected_sql_tables' => $selectedTables,
             'scope' => [
                 'sql_foreign_keys' => true,
-                'mongodb_logical_references' => false,
+                'sql_temporary_import' => $deepCheck['status'] !== 'skipped',
+                'mongodb_logical_references' => config('database_backups.integrity.mongodb_relations', []) !== [],
             ],
             'dependencies' => $dependencies,
+            'deep_check' => $deepCheck,
             'summary' => [
                 'critical' => $criticalCount,
                 'warnings' => $warningCount,
@@ -66,7 +80,12 @@ class DatabaseBackupIntegrityService
             ],
             'recommendations' => $this->buildRecommendations($dependencies),
             'notes' => [
-                'Las referencias lógicas entre colecciones MongoDB no se analizan en esta etapa.',
+                ...($deepCheck['status'] === 'skipped'
+                    ? ['La importación temporal SQL está desactivada; activa DATABASE_BACKUP_PREFLIGHT_TEMP_DATABASE para habilitarla.']
+                    : []),
+                ...(config('database_backups.integrity.mongodb_relations', []) === []
+                    ? ['Las referencias lógicas entre colecciones MongoDB requieren declararse en config/database_backups.php.']
+                    : []),
             ],
         ];
 
@@ -173,6 +192,196 @@ class DatabaseBackupIntegrityService
         return $dependencies;
     }
 
+    /**
+     * @param array<string, mixed> $manifest
+     * @return list<array<string, mixed>>
+     */
+    private function findMongoDependencies(array $manifest): array
+    {
+        $relations = config('database_backups.integrity.mongodb_relations', []);
+        if (! is_array($relations) || $relations === []) {
+            return [];
+        }
+
+        $selection = is_array($manifest['selection'] ?? null) ? $manifest['selection'] : [];
+        $selected = [];
+        foreach ((array) ($selection['mongo_collections'] ?? []) as $collection) {
+            if (is_string($collection) && $collection !== '') {
+                $selected[$collection] = true;
+            }
+        }
+        foreach ((array) ($manifest['components'] ?? []) as $component) {
+            if (! is_array($component) || ($component['type'] ?? null) !== 'mongo') {
+                continue;
+            }
+            if (is_string($component['collection'] ?? null) && $component['collection'] !== '') {
+                $selected[$component['collection']] = true;
+            }
+        }
+
+        if ((bool) ($selection['full'] ?? false)) {
+            return [];
+        }
+
+        $available = [];
+        try {
+            foreach (DB::connection('mongodb')->getMongoDB()->listCollections() as $collection) {
+                $available[$collection->getName()] = true;
+            }
+        } catch (\Throwable) {
+            return [[
+                'type' => 'mongodb_relation_catalog',
+                'severity' => 'warning',
+                'message' => 'No fue posible consultar las colecciones MongoDB para validar referencias lógicas.',
+            ]];
+        }
+
+        $dependencies = [];
+        foreach ($relations as $relation) {
+            if (! is_array($relation)) {
+                continue;
+            }
+
+            $from = $relation['from_collection'] ?? null;
+            $to = $relation['to_collection'] ?? null;
+            if (! is_string($from) || ! is_string($to) || ! isset($selected[$from])) {
+                continue;
+            }
+
+            $included = isset($selected[$to]);
+            $dependencies[] = [
+                'type' => 'mongodb_logical_reference',
+                'child_table' => $from,
+                'child_column' => (string) ($relation['from_field'] ?? ''),
+                'parent_table' => $to,
+                'parent_column' => (string) ($relation['to_field'] ?? ''),
+                'included' => $included,
+                'exists_in_destination' => isset($available[$to]),
+                'severity' => $included
+                    ? 'info'
+                    : (isset($available[$to]) ? 'warning' : 'critical'),
+            ];
+        }
+
+        return $dependencies;
+    }
+
+    /**
+     * @param array<string, mixed> $manifest
+     * @return array<string, mixed>
+     */
+    private function runTemporarySqlImport(array $manifest): array
+    {
+        if (! (bool) config('database_backups.integrity.temporary_database.enabled', false)) {
+            return ['status' => 'skipped'];
+        }
+
+        $component = collect((array) ($manifest['components'] ?? []))->first(
+            static fn (mixed $item): bool => is_array($item) && ($item['type'] ?? null) === 'sql'
+        );
+        if (! is_array($component) || ! is_string($component['path'] ?? null)) {
+            return ['status' => 'skipped', 'message' => 'El respaldo no contiene un componente SQL.'];
+        }
+
+        $temporaryDatabase = $this->temporaryDatabaseName((string) ($manifest['id'] ?? ''));
+        $tempDir = storage_path('app/backup-temp/preflight-'.($manifest['id'] ?? 'unknown'));
+        $localDump = $tempDir.'/database.sql';
+        $created = false;
+        $input = null;
+
+        if (! is_dir($tempDir) && ! mkdir($tempDir, 0700, true) && ! is_dir($tempDir)) {
+            return ['status' => self::STATUS_FAILED, 'message' => 'No se pudo preparar el directorio temporal del preflight.'];
+        }
+
+        try {
+            $source = Storage::disk($this->backups->diskName())->readStream($component['path']);
+            if (! is_resource($source)) {
+                throw new RuntimeException('No se pudo leer el dump SQL desde MinIO.');
+            }
+            $target = fopen($localDump, 'wb');
+            if ($target === false) {
+                fclose($source);
+                throw new RuntimeException('No se pudo crear el dump temporal.');
+            }
+            stream_copy_to_stream($source, $target);
+            fclose($source);
+            fclose($target);
+
+            $this->runMysql(['-e', 'CREATE DATABASE `'.$this->escapeIdentifier($temporaryDatabase).'`']);
+            $created = true;
+            $input = fopen($localDump, 'rb');
+            if ($input === false) {
+                throw new RuntimeException('No se pudo abrir el dump para la importación temporal.');
+            }
+            $this->runMysql([$temporaryDatabase], $input);
+            fclose($input);
+            $input = null;
+
+            return [
+                'status' => self::STATUS_PASSED,
+                'type' => 'temporary_sql_import',
+                'database' => $temporaryDatabase,
+                'message' => 'El dump SQL se importó correctamente en una base temporal.',
+            ];
+        } catch (\Throwable $exception) {
+            return [
+                'status' => self::STATUS_FAILED,
+                'type' => 'temporary_sql_import',
+                'message' => mb_substr($exception->getMessage(), 0, 900),
+            ];
+        } finally {
+            try {
+                if ($input !== null && is_resource($input)) {
+                    fclose($input);
+                }
+                if ($created) {
+                    $this->runMysql(['-e', 'DROP DATABASE IF EXISTS `'.$this->escapeIdentifier($temporaryDatabase).'`']);
+                }
+            } catch (\Throwable) {
+                // El error original del preflight es más útil para el usuario.
+            }
+            $this->removeDirectory($tempDir);
+        }
+    }
+
+    private function temporaryDatabaseName(string $backupId): string
+    {
+        $prefix = (string) config('database_backups.integrity.temporary_database.prefix', 'backup_preflight_');
+        $prefix = preg_replace('/[^A-Za-z0-9_]/', '_', $prefix) ?: 'backup_preflight_';
+        $suffix = preg_replace('/[^A-Za-z0-9]/', '', $backupId) ?: bin2hex(random_bytes(6));
+
+        return substr($prefix.$suffix, 0, 60);
+    }
+
+    private function escapeIdentifier(string $identifier): string
+    {
+        return str_replace('`', '``', $identifier);
+    }
+
+    /** @param list<string> $arguments */
+    private function runMysql(array $arguments, mixed $input = null): void
+    {
+        $connection = (string) config('database.default', 'mysql');
+        $host = (string) config("database.connections.$connection.host", '127.0.0.1');
+        $port = (string) config("database.connections.$connection.port", '3306');
+        $username = (string) config("database.connections.$connection.username", 'root');
+        $password = config("database.connections.$connection.password", '');
+        $process = new Process([
+            (string) config('database_backups.mysql_binary', 'mysql'),
+            '--host='.$host,
+            '--port='.$port,
+            '--user='.$username,
+            ...$arguments,
+        ], null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
+        $process->setInput($input);
+        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $process->run();
+
+        if (! $process->isSuccessful()) {
+            throw new RuntimeException('La importación SQL temporal falló: '.trim($process->getErrorOutput()));
+        }
+    }
+
     private function tableExists(string $table): bool
     {
         return DB::connection()->table('information_schema.TABLES')
@@ -195,6 +404,11 @@ class DatabaseBackupIntegrityService
         $recommendations = [];
 
         foreach ($dependencies as $dependency) {
+            if (is_string($dependency['message'] ?? null) && $dependency['message'] !== '') {
+                $recommendations[] = $dependency['message'];
+                continue;
+            }
+
             if (($dependency['severity'] ?? null) === 'critical') {
                 $recommendations[] = sprintf(
                     'Incluye la tabla %s antes de restaurar %s; no existe en el respaldo ni en la base destino.',
@@ -211,5 +425,23 @@ class DatabaseBackupIntegrityService
         }
 
         return array_values(array_unique($recommendations));
+    }
+
+    private function removeDirectory(string $directory): void
+    {
+        if (! is_dir($directory)) {
+            return;
+        }
+
+        foreach (scandir($directory) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            $path = $directory.'/'.$entry;
+            is_dir($path) ? $this->removeDirectory($path) : @unlink($path);
+        }
+
+        @rmdir($directory);
     }
 }
