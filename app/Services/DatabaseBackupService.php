@@ -60,7 +60,7 @@ class DatabaseBackupService
             $cursor = $connection->getDatabase()->listCollections();
             foreach ($cursor as $collection) {
                 $name = $collection->getName();
-                if (is_string($name) && $name !== '') {
+                if ($name !== '') {
                     $collections[] = $name;
                 }
             }
@@ -84,7 +84,11 @@ class DatabaseBackupService
             }
 
             try {
-                $payload = json_decode($disk->get($path), true, 512, JSON_THROW_ON_ERROR);
+                $contents = $disk->get($path);
+                if (! is_string($contents)) {
+                    continue;
+                }
+                $payload = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
                 if (is_array($payload) && isset($payload['id'], $payload['status'])) {
                     $manifests[] = $payload;
                 }
@@ -192,10 +196,10 @@ class DatabaseBackupService
             $manifest['total_records'] = array_sum(array_map(fn (array $item): int => $this->componentInt($item, 'records'), $components));
             $manifest['completed_at'] = now()->toISOString();
             $storage = is_array($manifest['storage'] ?? null) ? $manifest['storage'] : [];
-            $storage['components'] = array_values(array_map(
+            $storage['components'] = array_map(
                 fn (array $item): string => $this->componentString($item, 'path'),
                 $components
-            ));
+            );
             $manifest['storage'] = $storage;
             $manifest['updated_at'] = now()->toISOString();
             $this->writeManifest($manifest);
@@ -287,7 +291,11 @@ class DatabaseBackupService
             throw new RuntimeException('Identificador de respaldo inválido.');
         }
         $path = $this->manifestPath($id);
-        $payload = json_decode(Storage::disk($this->diskName())->get($path), true, 512, JSON_THROW_ON_ERROR);
+        $contents = Storage::disk($this->diskName())->get($path);
+        if (! is_string($contents)) {
+            throw new RuntimeException('Manifiesto de respaldo vacío.');
+        }
+        $payload = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         if (! is_array($payload) || ($payload['id'] ?? null) !== $id) {
             throw new RuntimeException('Manifiesto de respaldo inválido.');
         }
@@ -360,7 +368,10 @@ class DatabaseBackupService
         fclose($stream);
     }
 
-    /** @param list<string> $allowed @return list<string> */
+    /**
+     * @param list<string> $allowed
+     * @return list<string>
+     */
     private function normalizeSelection(mixed $selected, array $allowed, bool $full, bool $sql = false): array
     {
         if ($full) {
@@ -372,7 +383,14 @@ class DatabaseBackupService
             $selected
         ), static fn (string $value): bool => $value !== ''));
 
-        return array_values(array_intersect($selected, $allowed));
+        $normalized = [];
+        foreach ($selected as $value) {
+            if (in_array($value, $allowed, true)) {
+                $normalized[] = $value;
+            }
+        }
+
+        return $normalized;
     }
 
     private function normalizeSqlTableName(string $table): string

@@ -63,10 +63,13 @@ class DatabaseBackupController extends Controller
         }
 
         $id = (string) Str::uuid();
-        $requestedBy = auth()->id();
-        $requestedBy = is_int($requestedBy)
-            ? $requestedBy
-            : (is_string($requestedBy) && ctype_digit($requestedBy) ? (int) $requestedBy : null);
+        $authId = auth()->id();
+        $requestedBy = null;
+        if (is_int($authId)) {
+            $requestedBy = $authId;
+        } elseif (is_string($authId) && ctype_digit($authId)) {
+            $requestedBy = (int) $authId;
+        }
 
         $this->backups->createPendingManifest($id, [
             'full' => $full,

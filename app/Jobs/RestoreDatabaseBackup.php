@@ -21,8 +21,10 @@ class RestoreDatabaseBackup implements ShouldQueue
         public readonly bool $allowIntegrityWarnings = false,
     )
     {
-        $this->onConnection((string) config('database_backups.queue_connection', 'redis'));
-        $this->onQueue((string) config('database_backups.queue', 'default'));
+        $connection = config('database_backups.queue_connection', 'redis');
+        $queue = config('database_backups.queue', 'default');
+        $this->onConnection(is_string($connection) ? $connection : 'redis');
+        $this->onQueue(is_string($queue) ? $queue : 'default');
     }
 
     public function handle(

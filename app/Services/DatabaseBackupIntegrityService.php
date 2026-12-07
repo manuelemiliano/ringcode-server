@@ -371,7 +371,7 @@ class DatabaseBackupIntegrityService
     }
 
     /** @param list<string> $arguments */
-    private function runMysql(array $arguments, string|resource|null $input = null): void
+    private function runMysql(array $arguments, mixed $input = null): void
     {
         $connection = $this->configString('database.default', 'mysql');
         $host = $this->configString("database.connections.$connection.host", '127.0.0.1');
@@ -385,6 +385,9 @@ class DatabaseBackupIntegrityService
             '--user='.$username,
             ...$arguments,
         ], null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
+        if ($input !== null && ! is_string($input) && ! is_resource($input) && ! $input instanceof \Traversable) {
+            throw new RuntimeException('La entrada de la importación SQL tiene un tipo inválido.');
+        }
         $process->setInput($input);
         $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $process->run();
