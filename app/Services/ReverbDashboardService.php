@@ -103,7 +103,7 @@ class ReverbDashboardService
             } elseif ($apiError === null && $channelsResult['error'] !== null) {
                 $apiError = $channelsResult['error'];
             }
-        } elseif ($health['online'] && ! $config['credentials_configured']) {
+        } elseif ($health['online']) {
             $apiError = 'Credenciales REVERB_APP_ID / REVERB_APP_KEY / REVERB_APP_SECRET incompletas.';
         }
 

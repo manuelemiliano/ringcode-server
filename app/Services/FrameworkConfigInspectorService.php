@@ -83,7 +83,15 @@ class FrameworkConfigInspectorService
                 return $this->fallbackError('Respuesta JSON inválida del auditor de configuraciones.');
             }
 
-            return $decoded;
+            /** @var array<string, mixed> $result */
+            $result = [];
+            foreach ($decoded as $key => $value) {
+                if (is_string($key)) {
+                    $result[$key] = $value;
+                }
+            }
+
+            return $result;
         } catch (\Throwable $e) {
             return $this->fallbackError($e->getMessage());
         }

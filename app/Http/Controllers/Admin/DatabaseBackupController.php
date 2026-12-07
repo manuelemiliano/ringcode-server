@@ -41,14 +41,33 @@ class DatabaseBackupController extends Controller
             'mongo_collections.*' => ['string', 'max:190'],
         ]);
         $full = (bool) ($validated['full'] ?? false);
-        $sqlTables = array_values($validated['sql_tables'] ?? []);
-        $mongoCollections = array_values($validated['mongo_collections'] ?? []);
+        $toStringList = static function (mixed $value): array {
+            if (! is_array($value)) {
+                return [];
+            }
+
+            $items = [];
+            foreach ($value as $item) {
+                if (is_string($item)) {
+                    $items[] = $item;
+                }
+            }
+
+            return $items;
+        };
+        $sqlTables = $toStringList($validated['sql_tables'] ?? []);
+        $mongoCollections = $toStringList($validated['mongo_collections'] ?? []);
 
         if (! $full && $sqlTables === [] && $mongoCollections === []) {
             return back()->withErrors(['selection' => 'Selecciona al menos una tabla o colección, o elige respaldo total.']);
         }
 
         $id = (string) Str::uuid();
+        $requestedBy = auth()->id();
+        $requestedBy = is_int($requestedBy)
+            ? $requestedBy
+            : (is_string($requestedBy) && ctype_digit($requestedBy) ? (int) $requestedBy : null);
+
         $this->backups->createPendingManifest($id, [
             'full' => $full,
             'sql_tables' => $sqlTables,
