@@ -36,7 +36,7 @@ class DatabaseBackupService
     public function sourceCatalog(): array
     {
         $tables = [];
-        foreach (Schema::getTableListing() as $table) {
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
             if (! is_string($table) || $table === '') {
                 continue;
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\View;
 
+use App\Services\Branding\LogoService;
 use App\View\Components\Backend\Sidebar;
 use App\View\Components\Backend\SidebarToggle;
 use App\View\Components\Backend\UserDropdown;
@@ -11,6 +12,7 @@ use App\View\Components\Shared\NotificationDropdown;
 use App\View\Components\Shared\SearchBox;
 use App\View\Components\Shared\ThemeMode;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -37,6 +39,41 @@ class ViewComponentsTest extends TestCase
         $view = $sidebar->render();
         $this->assertInstanceOf(View::class, $view);
         $this->assertSame('components.backend.sidebar', $view->name());
+    }
+
+    #[Test]
+    public function rutas_de_parametrizacion_no_activan_el_menu_de_administracion(): void
+    {
+        $logoService = $this->createMock(LogoService::class);
+        $logoService->method('urls')->willReturn(['light' => '/light.svg', 'dark' => '/dark.svg']);
+        $this->app->instance(LogoService::class, $logoService);
+
+        $sidebar = new Sidebar();
+
+        $adminItem = collect($sidebar->menu)->firstWhere('title', 'Administración');
+        $parametrizacionItem = collect($sidebar->menu)->firstWhere('title', 'Parametrización');
+
+        $this->assertIsArray($adminItem);
+        $this->assertIsArray($parametrizacionItem);
+
+        foreach (['admin.parametrizacion.logos.index', 'admin.parametrizacion.login-cover.index'] as $route) {
+            $this->assertFalse(
+                Str::startsWith($route, $adminItem['active_prefixes']),
+                "La ruta {$route} no debería desplegar Administración."
+            );
+            $this->assertTrue(
+                Str::startsWith($route, $parametrizacionItem['active_prefixes']),
+                "La ruta {$route} debería desplegar Parametrización."
+            );
+        }
+
+        // Rutas propias de Administración siguen activándolo
+        foreach (['admin.users.index', 'admin.roles.edit', 'admin.backups.index', 'horizon.index', 'architecture.index'] as $route) {
+            $this->assertTrue(
+                Str::startsWith($route, $adminItem['active_prefixes']),
+                "La ruta {$route} debería desplegar Administración."
+            );
+        }
     }
 
     #[Test]
