@@ -84,6 +84,34 @@ return Application::configure(basePath: dirname(__DIR__))
         // En Laravel, prepareException() convierte TokenMismatchException en HttpException(419)
         // antes de ejecutar render(), por eso debe interceptarse en respond().
         $exceptions->respond(function (Response $response, \Throwable $e, Request $request) {
+            // En system.lock.unlock, una petición sin sesión puede ser interceptada
+            // por auth antes de que la excepción CSRF llegue con estado 419. En ese
+            // caso conservamos el mismo contrato funcional: volver a login con el
+            // aviso de expiración. Las peticiones JSON continúan usando la respuesta
+            // 419 más abajo.
+            if (
+                ! $request->expectsJson()
+                && $request->routeIs('system.lock.unlock')
+                && ! Auth::check()
+                && $request->hasSession()
+                && $response->isRedirect()
+            ) {
+                $location = $response->headers->get('Location');
+                $loginPath = parse_url(route('login'), PHP_URL_PATH);
+                $redirectPath = is_string($location) ? parse_url($location, PHP_URL_PATH) : null;
+                $submittedToken = $request->input('_token');
+                $sessionToken = $request->session()->token();
+                $invalidToken = ! is_string($submittedToken)
+                    || ! is_string($sessionToken)
+                    || ! hash_equals($sessionToken, $submittedToken);
+
+                if ($redirectPath === $loginPath && $invalidToken) {
+                    return redirect()
+                        ->route('login')
+                        ->with('warning', 'La página expiró por inactividad. Por favor, ingrese sus credenciales nuevamente.');
+                }
+            }
+
             if ($response->getStatusCode() !== 419) {
                 return $response;
             }
