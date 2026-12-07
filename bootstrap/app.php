@@ -65,6 +65,18 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
         ]);
 
+        // CSRF debe ejecutarse antes de auth/guest. De lo contrario, los POST
+        // con token vencido pueden llegar al controlador y terminar como 302
+        // por credenciales o autenticación, en lugar de producir el 419 que
+        // procesa el handler global de excepciones.
+        $middleware->priority([
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            \Illuminate\Auth\Middleware\Authenticate::class,
+            \Illuminate\Auth\Middleware\RedirectIfAuthenticated::class,
+            \App\Http\Middleware\CheckActiveSession::class,
+            \App\Http\Middleware\CheckSessionLock::class,
+        ]);
+
         // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)
         $middleware->prepend(\App\Http\Middleware\CorrelationIdMiddleware::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);

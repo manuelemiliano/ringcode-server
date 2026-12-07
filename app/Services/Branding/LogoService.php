@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Branding;
 
 use App\Models\ConfiguracionSistema;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -101,7 +102,15 @@ class LogoService
      */
     public function customPath(string $slot): ?string
     {
-        $value = ConfiguracionSistema::getValor($this->configKey($slot), '');
+        try {
+            $value = ConfiguracionSistema::getValor($this->configKey($slot), '');
+        } catch (QueryException) {
+            // El componente visual también puede construirse durante el arranque,
+            // comandos o pruebas antes de que exista la tabla de configuración.
+            // En ese caso se usa el logotipo de fábrica sin ocultar otros errores.
+            return null;
+        }
+
         $path = is_string($value) ? ltrim(trim($value), '/') : '';
 
         return $path !== '' ? $path : null;
