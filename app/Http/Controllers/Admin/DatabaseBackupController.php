@@ -75,7 +75,7 @@ class DatabaseBackupController extends Controller
             'full' => $full,
             'sql_tables' => $sqlTables,
             'mongo_collections' => $mongoCollections,
-        ], auth()->id());
+        ], $requestedBy);
         CreateDatabaseBackup::dispatch($id);
 
         return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue agregado a la cola. Permanecerá como Pendiente hasta que un worker lo procese.');
