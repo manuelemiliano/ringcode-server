@@ -82,6 +82,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->web(append: [
+            // Se declara explícitamente porque esta aplicación personaliza el
+            // grupo web y debe garantizar CSRF incluso cuando el grupo base de
+            // Laravel no lo haya incorporado durante la configuración.
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
             \App\Http\Middleware\CheckSystemMaintenance::class,
             \App\Http\Middleware\CheckPendingDocuments::class,
             \App\Http\Middleware\UserTimezoneMiddleware::class,
