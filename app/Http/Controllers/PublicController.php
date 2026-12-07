@@ -15,8 +15,9 @@ class PublicController extends Controller
      * Despacha la página de inicio pública resolviendo el objetivo activo
      * en PublicSiteRegistry (framework base, package de terceros o app host).
      */
-    public function index(Request $request, PublicSiteRegistry $publicSite): Response|View|string
+    public function index(?Request $request = null, ?PublicSiteRegistry $publicSite = null): Response|View|string
     {
-        return $publicSite->dispatch($request);
+        return ($publicSite ?? app(PublicSiteRegistry::class))
+            ->dispatch($request ?? request());
     }
 }

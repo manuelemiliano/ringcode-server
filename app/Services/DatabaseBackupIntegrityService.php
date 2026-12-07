@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use MongoDB\Laravel\Connection as MongoConnection;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -41,7 +42,9 @@ class DatabaseBackupIntegrityService
             $dependencies[] = [
                 'type' => 'temporary_sql_import',
                 'severity' => 'critical',
-                'message' => (string) ($deepCheck['message'] ?? 'La validación profunda falló.'),
+                'message' => is_string($deepCheck['message'] ?? null)
+                    ? $deepCheck['message']
+                    : 'La validación profunda falló.',
             ];
         }
 
@@ -225,7 +228,12 @@ class DatabaseBackupIntegrityService
 
         $available = [];
         try {
-            foreach (DB::connection('mongodb')->getMongoDB()->listCollections() as $collection) {
+            $connection = DB::connection('mongodb');
+            if (! $connection instanceof MongoConnection) {
+                throw new RuntimeException('La conexión mongodb no utiliza el driver MongoDB esperado.');
+            }
+
+            foreach ($connection->getDatabase()->listCollections() as $collection) {
                 $available[$collection->getName()] = true;
             }
         } catch (\Throwable) {
@@ -249,12 +257,14 @@ class DatabaseBackupIntegrityService
             }
 
             $included = isset($selected[$to]);
+            $fromField = is_string($relation['from_field'] ?? null) ? $relation['from_field'] : '';
+            $toField = is_string($relation['to_field'] ?? null) ? $relation['to_field'] : '';
             $dependencies[] = [
                 'type' => 'mongodb_logical_reference',
                 'child_table' => $from,
-                'child_column' => (string) ($relation['from_field'] ?? ''),
+                'child_column' => $fromField,
                 'parent_table' => $to,
-                'parent_column' => (string) ($relation['to_field'] ?? ''),
+                'parent_column' => $toField,
                 'included' => $included,
                 'exists_in_destination' => isset($available[$to]),
                 'severity' => $included
@@ -283,8 +293,9 @@ class DatabaseBackupIntegrityService
             return ['status' => 'skipped', 'message' => 'El respaldo no contiene un componente SQL.'];
         }
 
-        $temporaryDatabase = $this->temporaryDatabaseName((string) ($manifest['id'] ?? ''));
-        $tempDir = storage_path('app/backup-temp/preflight-'.($manifest['id'] ?? 'unknown'));
+        $backupId = is_string($manifest['id'] ?? null) ? $manifest['id'] : '';
+        $temporaryDatabase = $this->temporaryDatabaseName($backupId);
+        $tempDir = storage_path('app/backup-temp/preflight-'.($backupId !== '' ? $backupId : 'unknown'));
         $localDump = $tempDir.'/database.sql';
         $created = false;
         $input = null;
@@ -346,7 +357,8 @@ class DatabaseBackupIntegrityService
 
     private function temporaryDatabaseName(string $backupId): string
     {
-        $prefix = (string) config('database_backups.integrity.temporary_database.prefix', 'backup_preflight_');
+        $prefixValue = config('database_backups.integrity.temporary_database.prefix', 'backup_preflight_');
+        $prefix = is_string($prefixValue) ? $prefixValue : 'backup_preflight_';
         $prefix = preg_replace('/[^A-Za-z0-9_]/', '_', $prefix) ?: 'backup_preflight_';
         $suffix = preg_replace('/[^A-Za-z0-9]/', '', $backupId) ?: bin2hex(random_bytes(6));
 
@@ -361,20 +373,23 @@ class DatabaseBackupIntegrityService
     /** @param list<string> $arguments */
     private function runMysql(array $arguments, mixed $input = null): void
     {
-        $connection = (string) config('database.default', 'mysql');
-        $host = (string) config("database.connections.$connection.host", '127.0.0.1');
-        $port = (string) config("database.connections.$connection.port", '3306');
-        $username = (string) config("database.connections.$connection.username", 'root');
+        $connection = $this->configString('database.default', 'mysql');
+        $host = $this->configString("database.connections.$connection.host", '127.0.0.1');
+        $port = $this->configString("database.connections.$connection.port", '3306');
+        $username = $this->configString("database.connections.$connection.username", 'root');
         $password = config("database.connections.$connection.password", '');
         $process = new Process([
-            (string) config('database_backups.mysql_binary', 'mysql'),
+            $this->configString('database_backups.mysql_binary', 'mysql'),
             '--host='.$host,
             '--port='.$port,
             '--user='.$username,
             ...$arguments,
         ], null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
+        if ($input !== null && ! is_string($input) && ! is_resource($input) && ! $input instanceof \Traversable) {
+            throw new RuntimeException('La entrada de la importación SQL tiene un tipo inválido.');
+        }
         $process->setInput($input);
-        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $process->run();
 
         if (! $process->isSuccessful()) {
@@ -410,21 +425,47 @@ class DatabaseBackupIntegrityService
             }
 
             if (($dependency['severity'] ?? null) === 'critical') {
+                $parentTable = is_string($dependency['parent_table'] ?? null) ? $dependency['parent_table'] : 'la tabla referenciada';
+                $childTable = is_string($dependency['child_table'] ?? null) ? $dependency['child_table'] : 'la tabla dependiente';
                 $recommendations[] = sprintf(
                     'Incluye la tabla %s antes de restaurar %s; no existe en el respaldo ni en la base destino.',
-                    $dependency['parent_table'],
-                    $dependency['child_table']
+                    $parentTable,
+                    $childTable
                 );
             } elseif (($dependency['severity'] ?? null) === 'warning') {
+                $parentTable = is_string($dependency['parent_table'] ?? null) ? $dependency['parent_table'] : 'la tabla referenciada';
+                $childTable = is_string($dependency['child_table'] ?? null) ? $dependency['child_table'] : 'la tabla dependiente';
                 $recommendations[] = sprintf(
                     'Verifica que la tabla destino %s tenga los datos compatibles con %s.',
-                    $dependency['parent_table'],
-                    $dependency['child_table']
+                    $parentTable,
+                    $childTable
                 );
             }
         }
 
         return array_values(array_unique($recommendations));
+    }
+
+    private function configString(string $key, string $default = ''): string
+    {
+        $value = config($key);
+
+        if (is_string($value)) {
+            return $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return $default;
+    }
+
+    private function configInt(string $key, int $default = 0): int
+    {
+        $value = config($key);
+
+        return is_numeric($value) ? (int) $value : $default;
     }
 
     private function removeDirectory(string $directory): void

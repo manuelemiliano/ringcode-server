@@ -41,19 +41,41 @@ class DatabaseBackupController extends Controller
             'mongo_collections.*' => ['string', 'max:190'],
         ]);
         $full = (bool) ($validated['full'] ?? false);
-        $sqlTables = array_values($validated['sql_tables'] ?? []);
-        $mongoCollections = array_values($validated['mongo_collections'] ?? []);
+        $toStringList = static function (mixed $value): array {
+            if (! is_array($value)) {
+                return [];
+            }
+
+            $items = [];
+            foreach ($value as $item) {
+                if (is_string($item)) {
+                    $items[] = $item;
+                }
+            }
+
+            return $items;
+        };
+        $sqlTables = $toStringList($validated['sql_tables'] ?? []);
+        $mongoCollections = $toStringList($validated['mongo_collections'] ?? []);
 
         if (! $full && $sqlTables === [] && $mongoCollections === []) {
             return back()->withErrors(['selection' => 'Selecciona al menos una tabla o colección, o elige respaldo total.']);
         }
 
         $id = (string) Str::uuid();
+        $authId = auth()->id();
+        $requestedBy = null;
+        if (is_int($authId)) {
+            $requestedBy = $authId;
+        } elseif (is_string($authId) && ctype_digit($authId)) {
+            $requestedBy = (int) $authId;
+        }
+
         $this->backups->createPendingManifest($id, [
             'full' => $full,
             'sql_tables' => $sqlTables,
             'mongo_collections' => $mongoCollections,
-        ], auth()->id());
+        ], $requestedBy);
         CreateDatabaseBackup::dispatch($id);
 
         return redirect()->route('admin.backups.index')->with('success', 'El respaldo fue agregado a la cola. Permanecerá como Pendiente hasta que un worker lo procese.');

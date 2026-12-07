@@ -65,11 +65,27 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
         ]);
 
+        // CSRF debe ejecutarse antes de auth/guest. De lo contrario, los POST
+        // con token vencido pueden llegar al controlador y terminar como 302
+        // por credenciales o autenticación, en lugar de producir el 419 que
+        // procesa el handler global de excepciones.
+        $middleware->priority([
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            \Illuminate\Auth\Middleware\Authenticate::class,
+            \Illuminate\Auth\Middleware\RedirectIfAuthenticated::class,
+            \App\Http\Middleware\CheckActiveSession::class,
+            \App\Http\Middleware\CheckSessionLock::class,
+        ]);
+
         // AGREGAR AL GRUPO GLOBAL (Se ejecuta siempre)
         $middleware->prepend(\App\Http\Middleware\CorrelationIdMiddleware::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->web(append: [
+            // Se declara explícitamente porque esta aplicación personaliza el
+            // grupo web y debe garantizar CSRF incluso cuando el grupo base de
+            // Laravel no lo haya incorporado durante la configuración.
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
             \App\Http\Middleware\CheckSystemMaintenance::class,
             \App\Http\Middleware\CheckPendingDocuments::class,
             \App\Http\Middleware\UserTimezoneMiddleware::class,
@@ -84,6 +100,34 @@ return Application::configure(basePath: dirname(__DIR__))
         // En Laravel, prepareException() convierte TokenMismatchException en HttpException(419)
         // antes de ejecutar render(), por eso debe interceptarse en respond().
         $exceptions->respond(function (Response $response, \Throwable $e, Request $request) {
+            // En system.lock.unlock, una petición sin sesión puede ser interceptada
+            // por auth antes de que la excepción CSRF llegue con estado 419. En ese
+            // caso conservamos el mismo contrato funcional: volver a login con el
+            // aviso de expiración. Las peticiones JSON continúan usando la respuesta
+            // 419 más abajo.
+            if (
+                ! $request->expectsJson()
+                && $request->routeIs('system.lock.unlock')
+                && ! Auth::check()
+                && $request->hasSession()
+                && $response->isRedirect()
+            ) {
+                $location = $response->headers->get('Location');
+                $loginPath = parse_url(route('login'), PHP_URL_PATH);
+                $redirectPath = is_string($location) ? parse_url($location, PHP_URL_PATH) : null;
+                $submittedToken = $request->input('_token');
+                $sessionToken = $request->session()->token();
+                $invalidToken = ! is_string($submittedToken)
+                    || ! is_string($sessionToken)
+                    || ! hash_equals($sessionToken, $submittedToken);
+
+                if ($redirectPath === $loginPath && $invalidToken) {
+                    return redirect()
+                        ->route('login')
+                        ->with('warning', 'La página expiró por inactividad. Por favor, ingrese sus credenciales nuevamente.');
+                }
+            }
+
             if ($response->getStatusCode() !== 419) {
                 return $response;
             }

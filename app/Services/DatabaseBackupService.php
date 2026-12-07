@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use MongoDB\Laravel\Connection as MongoConnection;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -51,10 +52,15 @@ class DatabaseBackupService
 
         $collections = [];
         try {
-            $cursor = DB::connection('mongodb')->getMongoDB()->listCollections();
+            $connection = DB::connection('mongodb');
+            if (! $connection instanceof MongoConnection) {
+                throw new RuntimeException('La conexión mongodb no utiliza el driver MongoDB esperado.');
+            }
+
+            $cursor = $connection->getDatabase()->listCollections();
             foreach ($cursor as $collection) {
                 $name = $collection->getName();
-                if (is_string($name) && $name !== '') {
+                if ($name !== '') {
                     $collections[] = $name;
                 }
             }
@@ -78,7 +84,11 @@ class DatabaseBackupService
             }
 
             try {
-                $payload = json_decode($disk->get($path), true, 512, JSON_THROW_ON_ERROR);
+                $contents = $disk->get($path);
+                if (! is_string($contents)) {
+                    continue;
+                }
+                $payload = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
                 if (is_array($payload) && isset($payload['id'], $payload['status'])) {
                     $manifests[] = $payload;
                 }
@@ -95,7 +105,10 @@ class DatabaseBackupService
         return $manifests;
     }
 
-    /** @param array<string, mixed> $selection */
+    /**
+     * @param array<string, mixed> $selection
+     * @return array<string, mixed>
+     */
     public function createPendingManifest(string $id, array $selection, ?int $requestedBy): array
     {
         $this->ensurePrefix();
@@ -108,8 +121,8 @@ class DatabaseBackupService
             'updated_at' => now()->toISOString(),
             'requested_by' => $requestedBy,
             'queue' => [
-                'connection' => (string) config('database_backups.queue_connection', 'redis'),
-                'name' => (string) config('database_backups.queue', 'default'),
+                'connection' => $this->configString('database_backups.queue_connection', 'redis'),
+                'name' => $this->configString('database_backups.queue', 'default'),
             ],
             'selection' => $selection,
             'components' => [],
@@ -143,8 +156,9 @@ class DatabaseBackupService
         try {
             $selection = is_array($manifest['selection'] ?? null) ? $manifest['selection'] : [];
             $catalog = $this->sourceCatalog();
-            $tables = $this->normalizeSelection($selection['sql_tables'] ?? [], $catalog['sql_tables'], (bool) ($selection['full'] ?? false), true);
-            $collections = $this->normalizeSelection($selection['mongo_collections'] ?? [], $catalog['mongo_collections'], (bool) ($selection['full'] ?? false));
+            $full = (bool) ($selection['full'] ?? false);
+            $tables = $this->normalizeSelection($selection['sql_tables'] ?? [], $catalog['sql_tables'], $full, true);
+            $collections = $this->normalizeSelection($selection['mongo_collections'] ?? [], $catalog['mongo_collections'], $full);
             $components = [];
 
             if ($tables !== []) {
@@ -178,13 +192,15 @@ class DatabaseBackupService
 
             $manifest['status'] = self::STATUS_SUCCEEDED;
             $manifest['components'] = $components;
-            $manifest['total_bytes'] = array_sum(array_map(static fn (array $item): int => (int) ($item['bytes'] ?? 0), $components));
-            $manifest['total_records'] = array_sum(array_map(static fn (array $item): int => (int) ($item['records'] ?? 0), $components));
+            $manifest['total_bytes'] = array_sum(array_map(fn (array $item): int => $this->componentInt($item, 'bytes'), $components));
+            $manifest['total_records'] = array_sum(array_map(fn (array $item): int => $this->componentInt($item, 'records'), $components));
             $manifest['completed_at'] = now()->toISOString();
-            $manifest['storage']['components'] = array_values(array_map(
-                static fn (array $item): string => (string) ($item['path'] ?? ''),
+            $storage = is_array($manifest['storage'] ?? null) ? $manifest['storage'] : [];
+            $storage['components'] = array_map(
+                fn (array $item): string => $this->componentString($item, 'path'),
                 $components
-            ));
+            );
+            $manifest['storage'] = $storage;
             $manifest['updated_at'] = now()->toISOString();
             $this->writeManifest($manifest);
         } catch (\Throwable $exception) {
@@ -200,7 +216,7 @@ class DatabaseBackupService
 
     public function runRestore(string $id): void
     {
-        $lock = Cache::lock('database-backup:restore:'.$id, (int) config('database_backups.process_timeout', 3600));
+        $lock = Cache::lock('database-backup:restore:'.$id, $this->configInt('database_backups.process_timeout', 3600));
         if (! $lock->get()) {
             throw new RuntimeException('Ya existe una restauración en curso para este respaldo.');
         }
@@ -225,7 +241,8 @@ class DatabaseBackupService
         }
 
         try {
-            foreach ((array) ($manifest['components'] ?? []) as $component) {
+            $components = is_array($manifest['components'] ?? null) ? $manifest['components'] : [];
+            foreach ($components as $component) {
                 if (! is_array($component) || ! is_string($component['path'] ?? null)) {
                     continue;
                 }
@@ -246,7 +263,8 @@ class DatabaseBackupService
                 if (($component['type'] ?? null) === 'sql') {
                     $this->restoreSql($local);
                 } elseif (($component['type'] ?? null) === 'mongo') {
-                    $this->restoreMongo($local, (string) ($component['collection'] ?? ''));
+                    $collection = is_string($component['collection'] ?? null) ? $component['collection'] : '';
+                    $this->restoreMongo($local, $collection);
                 }
             }
 
@@ -273,7 +291,11 @@ class DatabaseBackupService
             throw new RuntimeException('Identificador de respaldo inválido.');
         }
         $path = $this->manifestPath($id);
-        $payload = json_decode(Storage::disk($this->diskName())->get($path), true, 512, JSON_THROW_ON_ERROR);
+        $contents = Storage::disk($this->diskName())->get($path);
+        if (! is_string($contents)) {
+            throw new RuntimeException('Manifiesto de respaldo vacío.');
+        }
+        $payload = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         if (! is_array($payload) || ($payload['id'] ?? null) !== $id) {
             throw new RuntimeException('Manifiesto de respaldo inválido.');
         }
@@ -313,8 +335,13 @@ class DatabaseBackupService
     /** @param array<string, mixed> $manifest */
     private function writeManifest(array $manifest): void
     {
+        $id = $manifest['id'] ?? null;
+        if (! is_string($id) || $id === '') {
+            throw new RuntimeException('No se puede escribir un manifiesto sin identificador.');
+        }
+
         Storage::disk($this->diskName())->put(
-            $this->manifestPath((string) $manifest['id']),
+            $this->manifestPath($id),
             json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
         );
     }
@@ -341,18 +368,29 @@ class DatabaseBackupService
         fclose($stream);
     }
 
-    /** @param list<mixed> $selected @param list<string> $allowed */
-    private function normalizeSelection(array $selected, array $allowed, bool $full, bool $sql = false): array
+    /**
+     * @param list<string> $allowed
+     * @return list<string>
+     */
+    private function normalizeSelection(mixed $selected, array $allowed, bool $full, bool $sql = false): array
     {
         if ($full) {
             return $allowed;
         }
+        $selected = is_array($selected) ? $selected : [];
         $selected = array_values(array_filter(array_map(
             fn (mixed $value): string => is_string($value) ? ($sql ? $this->normalizeSqlTableName($value) : $value) : '',
             $selected
         ), static fn (string $value): bool => $value !== ''));
 
-        return array_values(array_intersect($selected, $allowed));
+        $normalized = [];
+        foreach ($selected as $value) {
+            if (in_array($value, $allowed, true)) {
+                $normalized[] = $value;
+            }
+        }
+
+        return $normalized;
     }
 
     private function normalizeSqlTableName(string $table): string
@@ -371,21 +409,18 @@ class DatabaseBackupService
     /** @param list<string> $tables */
     private function runSqlDump(string $output, array $tables): void
     {
-        $connection = (string) config('database.default', 'mysql');
-        $database = config("database.connections.$connection.database");
-        $host = config("database.connections.$connection.host", '127.0.0.1');
-        $port = config("database.connections.$connection.port", '3306');
-        $username = config("database.connections.$connection.username", 'root');
+        $connection = $this->configString('database.default', 'mysql');
+        $database = $this->configString("database.connections.$connection.database");
+        $host = $this->configString("database.connections.$connection.host", '127.0.0.1');
+        $port = $this->configString("database.connections.$connection.port", '3306');
+        $username = $this->configString("database.connections.$connection.username", 'root');
         $password = config("database.connections.$connection.password", '');
-        if (! is_string($database) || ! is_string($host) || ! is_string($username)) {
-            throw new RuntimeException('Configuración SQL inválida para el respaldo.');
-        }
         if (! in_array($connection, ['mysql', 'mariadb'], true)) {
             throw new RuntimeException('El respaldo SQL interactivo requiere una conexión MySQL/MariaDB.');
         }
-        $command = [(string) config('database_backups.mysql_dump_binary', 'mysqldump'), '--single-transaction', '--quick', '--routines', '--triggers', '--host='.$host, '--port='.(string) $port, '--user='.$username, $database, ...$tables];
+        $command = [$this->configString('database_backups.mysql_dump_binary', 'mysqldump'), '--single-transaction', '--quick', '--routines', '--triggers', '--host='.$host, '--port='.$port, '--user='.$username, $database, ...$tables];
         $process = new Process($command, null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
-        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $stream = fopen($output, 'wb');
         if ($stream === false) {
             throw new RuntimeException('No se pudo preparar el archivo SQL temporal.');
@@ -403,12 +438,12 @@ class DatabaseBackupService
 
     private function runMongoDump(string $output, string $collection): void
     {
-        $db = config('database.connections.mongodb.database', env('DB_MONGO_DATABASE', 'framedev_logs'));
-        $host = config('database.connections.mongodb.host', env('DB_MONGO_HOST', '127.0.0.1'));
-        $port = config('database.connections.mongodb.port', env('DB_MONGO_PORT', '27017'));
-        $command = [(string) config('database_backups.mongodb_dump_binary', 'mongodump'), '--host', (string) $host, '--port', (string) $port, '--db', (string) $db, '--collection', $collection, '--archive='.$output, '--gzip'];
+        $db = $this->configString('database.connections.mongodb.database', 'framedev_logs');
+        $host = $this->configString('database.connections.mongodb.host', '127.0.0.1');
+        $port = $this->configString('database.connections.mongodb.port', '27017');
+        $command = [$this->configString('database_backups.mongodb_dump_binary', 'mongodump'), '--host', $host, '--port', $port, '--db', $db, '--collection', $collection, '--archive='.$output, '--gzip'];
         $process = new Process($command);
-        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $process->run();
         if (! $process->isSuccessful()) {
             throw new RuntimeException('El dump MongoDB falló: '.trim($process->getErrorOutput()));
@@ -438,19 +473,19 @@ class DatabaseBackupService
 
     private function restoreSql(string $file): void
     {
-        $connection = (string) config('database.default', 'mysql');
-        $database = (string) config("database.connections.$connection.database");
-        $host = (string) config("database.connections.$connection.host", '127.0.0.1');
-        $port = (string) config("database.connections.$connection.port", '3306');
-        $username = (string) config("database.connections.$connection.username", 'root');
+        $connection = $this->configString('database.default', 'mysql');
+        $database = $this->configString("database.connections.$connection.database");
+        $host = $this->configString("database.connections.$connection.host", '127.0.0.1');
+        $port = $this->configString("database.connections.$connection.port", '3306');
+        $username = $this->configString("database.connections.$connection.username", 'root');
         $password = config("database.connections.$connection.password", '');
-        $process = new Process([(string) config('database_backups.mysql_binary', 'mysql'), '--host='.$host, '--port='.$port, '--user='.$username, $database], null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
+        $process = new Process([$this->configString('database_backups.mysql_binary', 'mysql'), '--host='.$host, '--port='.$port, '--user='.$username, $database], null, ['MYSQL_PWD' => is_scalar($password) ? (string) $password : '']);
         $stream = fopen($file, 'rb');
         if ($stream === false) {
             throw new RuntimeException('No se pudo leer el dump SQL.');
         }
         $process->setInput($stream);
-        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $process->run();
         fclose($stream);
         if (! $process->isSuccessful()) {
@@ -460,15 +495,53 @@ class DatabaseBackupService
 
     private function restoreMongo(string $file, string $collection): void
     {
-        $db = (string) config('database.connections.mongodb.database', env('DB_MONGO_DATABASE', 'framedev_logs'));
-        $host = (string) config('database.connections.mongodb.host', env('DB_MONGO_HOST', '127.0.0.1'));
-        $port = (string) config('database.connections.mongodb.port', env('DB_MONGO_PORT', '27017'));
-        $process = new Process([(string) config('database_backups.mongodb_restore_binary', 'mongorestore'), '--host', $host, '--port', $port, '--db', $db, '--collection', $collection, '--archive='.$file, '--gzip', '--drop']);
-        $process->setTimeout((int) config('database_backups.process_timeout', 3600));
+        $db = $this->configString('database.connections.mongodb.database', 'framedev_logs');
+        $host = $this->configString('database.connections.mongodb.host', '127.0.0.1');
+        $port = $this->configString('database.connections.mongodb.port', '27017');
+        $process = new Process([$this->configString('database_backups.mongodb_restore_binary', 'mongorestore'), '--host', $host, '--port', $port, '--db', $db, '--collection', $collection, '--archive='.$file, '--gzip', '--drop']);
+        $process->setTimeout($this->configInt('database_backups.process_timeout', 3600));
         $process->run();
         if (! $process->isSuccessful()) {
             throw new RuntimeException('La restauración MongoDB falló: '.trim($process->getErrorOutput()));
         }
+    }
+
+    private function configString(string $key, string $default = ''): string
+    {
+        $value = config($key);
+
+        if (is_string($value)) {
+            return $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return $default;
+    }
+
+    private function configInt(string $key, int $default = 0): int
+    {
+        $value = config($key);
+
+        return is_numeric($value) ? (int) $value : $default;
+    }
+
+    /** @param array<string, mixed> $component */
+    private function componentInt(array $component, string $key): int
+    {
+        $value = $component[$key] ?? null;
+
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    /** @param array<string, mixed> $component */
+    private function componentString(array $component, string $key): string
+    {
+        $value = $component[$key] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     private function removeDirectory(string $directory): void
