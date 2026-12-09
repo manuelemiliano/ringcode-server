@@ -17,6 +17,7 @@ use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
 use App\Services\Navigation\UserMenuRegistry;
+use App\Services\Organigrama\OrganigramaService;
 use App\Services\Routing\PublicSiteRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -51,6 +52,9 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(PublicSiteRegistry::class);
         $this->app->alias(PublicSiteRegistry::class, 'framework.public-site');
+
+        $this->app->singleton(OrganigramaService::class);
+        $this->app->alias(OrganigramaService::class, 'framework.organigrama');
     }
 
     /**

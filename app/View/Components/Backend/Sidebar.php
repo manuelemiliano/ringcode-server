@@ -170,6 +170,57 @@ class Sidebar extends Component
                     ['title' => 'Imagen de login', 'route' => 'admin.parametrizacion.login-cover.index', 'permission' => 'parametrizacion.view'],
                 ]
             ],
+
+            // SECCIÓN: ORGANIGRAMA
+            [
+                'title' => 'Organigrama',
+                'icon' => 'ki-abstract-26',
+                'active_prefixes' => ['admin.organigrama'],
+                'any_permission' => [
+                    'organigrama.view',
+                    'organigrama.mi_estructura.view',
+                    'organigrama.edit',
+                    'organigrama.emit',
+                    'organigrama.areas.manage',
+                ],
+                'submenu' => [
+                    [
+                        'title' => 'Organigrama',
+                        'route' => 'admin.organigrama.index',
+                        'permission' => 'organigrama.view',
+                    ],
+                    [
+                        'title' => 'Mi organigrama',
+                        'route' => 'admin.organigrama.mi_estructura',
+                        'permission' => 'organigrama.mi_estructura.view',
+                    ],
+                    [
+                        'title' => 'Dependencias',
+                        'route' => 'admin.organigrama.dependencias.index',
+                        'permission' => 'organigrama.areas.manage',
+                    ],
+                    [
+                        'title' => 'Áreas',
+                        'route' => 'admin.organigrama.areas.index',
+                        'permission' => 'organigrama.areas.manage',
+                    ],
+                    [
+                        'title' => 'Puestos y cargos',
+                        'route' => 'admin.organigrama.puestos.index',
+                        'permission' => 'organigrama.areas.manage',
+                    ],
+                    [
+                        'title' => 'Asignaciones',
+                        'route' => 'admin.organigrama.asignaciones.index',
+                        'permission' => 'organigrama.areas.manage',
+                    ],
+                    [
+                        'title' => 'Importación',
+                        'route' => 'admin.organigrama.importacion.index',
+                        'permission' => 'organigrama.edit',
+                    ],
+                ],
+            ],
         ];
     }
 }

@@ -33,6 +33,9 @@ use App\Http\Middleware\Api\VerifyWebhookSignature;
 use App\Http\Controllers\Admin\SystemErrorController;
 use App\Http\Controllers\Admin\ArchitectureController;
 use App\Http\Controllers\Admin\DatabaseBackupController;
+use App\Http\Controllers\Admin\Organigrama\OrganigramaAreasController;
+use App\Http\Controllers\Admin\Organigrama\OrganigramaController;
+use App\Http\Controllers\Admin\Organigrama\OrganigramaImportacionController;
 
 
 
@@ -451,6 +454,142 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             ->middleware(['can:backup.delete', 'password.confirm'])
             ->whereUuid('backup')
             ->name('destroy');
+    });
+
+    // ORGANIGRAMA INSTITUCIONAL, ÁREAS, PUESTOS Y ADSCRIPCIÓN DE USUARIOS
+    Route::prefix('organigrama')->name('admin.organigrama.')->group(function () {
+        // 1. Organigrama institucional (diagrama d3-org-chart + versionado + actas)
+        Route::get('/', [OrganigramaController::class, 'index'])
+            ->middleware('can:organigrama.view')
+            ->name('index');
+        Route::get('/api/arbol', [OrganigramaController::class, 'treeData'])
+            ->middleware('can:organigrama.view')
+            ->name('tree');
+        Route::get('/api/auditoria', [OrganigramaController::class, 'auditoria'])
+            ->middleware('can:organigrama.view')
+            ->name('auditoria');
+        Route::post('/borrador', [OrganigramaController::class, 'crearBorrador'])
+            ->middleware('can:organigrama.edit')
+            ->name('borrador.create');
+        Route::post('/nodos', [OrganigramaController::class, 'guardarNodo'])
+            ->middleware('can:organigrama.edit')
+            ->name('nodos.save');
+        Route::delete('/nodos/{area}', [OrganigramaController::class, 'eliminarNodo'])
+            ->middleware('can:organigrama.edit')
+            ->name('nodos.destroy');
+        Route::post('/emitir', [OrganigramaController::class, 'emitir'])
+            ->middleware('can:organigrama.emit')
+            ->name('emitir');
+        Route::get('/versiones/{version}/acta', [OrganigramaController::class, 'descargarActa'])
+            ->middleware('can:organigrama.view')
+            ->name('acta');
+        Route::get('/exportar/md', [OrganigramaController::class, 'exportarMd'])
+            ->middleware('can:organigrama.view')
+            ->name('export.md');
+
+        // 1b. Mi Organigrama (vista ilustrativa de solo lectura encapsulada al alcance jerárquico del usuario)
+        Route::get('/mi-estructura', [OrganigramaController::class, 'miEstructura'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('mi_estructura');
+        Route::get('/api/mi-arbol', [OrganigramaController::class, 'miTreeData'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('mi_tree');
+        Route::get('/exportar/mi-md', [OrganigramaController::class, 'exportarMiMd'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('mi_export_md');
+
+        // 2. Vistas dedicadas: Dependencias, Áreas, Puestos, Asignaciones e Importación
+        Route::get('/dependencias', [OrganigramaAreasController::class, 'dependenciasIndex'])
+            ->middleware('can:organigrama.areas.manage')
+            ->name('dependencias.index');
+        Route::get('/puestos', [OrganigramaAreasController::class, 'puestosIndex'])
+            ->middleware('can:organigrama.areas.manage')
+            ->name('puestos.index');
+        Route::get('/asignaciones', [OrganigramaAreasController::class, 'asignacionesIndex'])
+            ->middleware('can:organigrama.areas.manage')
+            ->name('asignaciones.index');
+
+        Route::prefix('importacion')->name('importacion.')->controller(OrganigramaImportacionController::class)->group(function () {
+            Route::get('/', 'index')
+                ->middleware('can:organigrama.edit')
+                ->name('index');
+            Route::post('/validar', 'validar')
+                ->middleware('can:organigrama.edit')
+                ->name('validar');
+            Route::post('/aplicar', 'aplicar')
+                ->middleware('can:organigrama.edit')
+                ->name('aplicar');
+            Route::get('/plantilla', 'descargarPlantilla')
+                ->middleware('can:organigrama.edit')
+                ->name('plantilla');
+            Route::get('/demo', 'descargarDemo')
+                ->middleware('can:organigrama.edit')
+                ->name('demo');
+        });
+
+        // 3. Áreas y endpoints CRUD/DataTable de Dependencias, Áreas, Puestos y Asignaciones
+        Route::prefix('areas')->name('areas.')->controller(OrganigramaAreasController::class)->group(function () {
+            Route::get('/', 'index')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('index');
+            Route::get('/api/dependencias', 'dataDependencias')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('dependencias.data');
+            Route::get('/api/unidades', 'dataAreas')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('unidades.data');
+            Route::get('/api/puestos', 'dataPuestos')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('puestos.data');
+            Route::get('/api/asignaciones', 'dataAsignaciones')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('asignaciones.data');
+            Route::post('/dependencias', 'storeDependencia')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('dependencias.store');
+            Route::put('/dependencias/{dependencia}', 'updateDependencia')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('dependencias.update');
+            Route::delete('/dependencias/{dependencia}', 'destroyDependencia')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('dependencias.destroy');
+
+            Route::post('/unidades', 'storeArea')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('unidades.store');
+            Route::put('/unidades/{area}', 'updateArea')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('unidades.update');
+            Route::delete('/unidades/{area}', 'destroyArea')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('unidades.destroy');
+
+            Route::post('/puestos', 'storePuesto')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('puestos.store');
+            Route::put('/puestos/{puesto}', 'updatePuesto')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('puestos.update');
+            Route::delete('/puestos/{puesto}', 'destroyPuesto')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('puestos.destroy');
+
+            Route::post('/asignaciones', 'storeAsignacion')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('asignaciones.store');
+            Route::put('/asignaciones/{asignacion}', 'updateAsignacion')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('asignaciones.update');
+            Route::delete('/asignaciones/{asignacion}', 'destroyAsignacion')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('asignaciones.destroy');
+            Route::get('/asignaciones/{asignacionId}/documento', 'descargarDocumentoAsignacion')
+                ->middleware('can:organigrama.view')
+                ->name('asignaciones.documento');
+            Route::post('/modo-asignaciones', 'actualizarModoAsignaciones')
+                ->middleware('can:system.config')
+                ->name('modo-asignaciones.update');
+        });
     });
 
     // Vista Principal

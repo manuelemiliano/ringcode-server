@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             UsuarioAdminSeeder::class,
             AclFullPermissionsSeeder::class,
             DatabaseBackupPermissionsSeeder::class,
+            OrganigramaSeeder::class,
             SystemConfigSeeder::class,
             TimezoneSeeder::class,
         ]);

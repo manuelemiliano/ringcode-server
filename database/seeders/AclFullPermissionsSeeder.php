@@ -143,6 +143,27 @@ class AclFullPermissionsSeeder extends Seeder
             $allPermissionIds[] = $perm->id;
         }
 
+        // --- MÓDULO: ORGANIGRAMA ---
+        $organigramaPermissions = [
+            'organigrama.view' => ['name' => 'Ver Organigrama', 'desc' => 'Consultar el diagrama organizacional, versiones vigentes e históricas y descargar actas.'],
+            'organigrama.mi_estructura.view' => ['name' => 'Ver Mi Organigrama (Solo lectura por alcance)', 'desc' => 'Visualizar únicamente la facción del organigrama correspondiente al área y subordinados del usuario, sin edición.'],
+            'organigrama.edit' => ['name' => 'Editar Organigrama (Borrador)', 'desc' => 'Modificar la jerarquía, nodos y estructura organizacional en borrador.'],
+            'organigrama.emit' => ['name' => 'Emitir Versión Definitiva de Organigrama', 'desc' => 'Oficializar un borrador como versión definitiva inmutable adjuntando el Acta PDF y verificando contraseña.'],
+            'organigrama.areas.manage' => ['name' => 'Gestionar Dependencias, Áreas y Adscripciones', 'desc' => 'Administrar dependencias, áreas y asignación de usuarios con sus puestos/cargos.'],
+            'organigrama.scope.all' => ['name' => 'Alcance Global en Estructura Organizacional', 'desc' => 'Permite consultar recursos de todas las áreas sin restricción de encapsulamiento jerárquico.'],
+            'organigrama.catalogos.manage' => ['name' => 'Gestionar Catálogos Organizacionales', 'desc' => 'Administrar el catálogo de Tipos de Unidad y el catálogo de Puestos y Cargos.'],
+        ];
+
+        foreach ($organigramaPermissions as $slug => $data) {
+            $perm = Permission::firstOrCreate(['slug' => $slug], [
+                'name' => $data['name'],
+                'description' => $data['desc'],
+                'module' => 'Organigrama',
+                'auditable' => true,
+            ]);
+            $allPermissionIds[] = $perm->id;
+        }
+
         // 2. Sincronizar todos los permisos al Super Admin
         $rolAdmin->permissions()->syncWithoutDetaching($allPermissionIds);
 
