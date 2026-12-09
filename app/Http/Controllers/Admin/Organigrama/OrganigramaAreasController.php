@@ -91,6 +91,37 @@ class OrganigramaAreasController extends Controller
         $puestos = PuestoCargo::query()->where('activo', true)->orderBy('nivel_sugerido')->orderBy('nombre')->get();
         $usuarios = Usuario::query()->orderBy('nombres')->orderBy('apellido_paterno')->get(['id', 'usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 'correo']);
 
+        $titularesActivosPorUsuario = [];
+        $areasConTitular = [];
+
+        if ($versionReferencia instanceof OrganigramaVersion) {
+            $asigsTitulares = OrganigramaAsignacion::query()
+                ->with(['area', 'usuario', 'puestoCargo'])
+                ->where('organigrama_version_id', $versionReferencia->id)
+                ->where('es_titular', true)
+                ->where('activo', true)
+                ->get();
+
+            foreach ($asigsTitulares as $asig) {
+                if (! $asig->area instanceof Area || ! $asig->usuario instanceof Usuario) {
+                    continue;
+                }
+                $nombreTitular = $this->organigramaService->formatearNombreUsuario($asig->usuario);
+                $titularesActivosPorUsuario[$asig->usuario_id][] = [
+                    'area_id' => $asig->area_id,
+                    'area_nombre' => "{$asig->area->codigo} - {$asig->area->nombre}",
+                ];
+                $areasConTitular[] = [
+                    'area_id' => $asig->area_id,
+                    'area_label' => "{$asig->area->codigo} - {$asig->area->nombre}",
+                    'titular_nombre' => $nombreTitular,
+                    'puesto_nombre' => $asig->puestoCargo->nombre ?? '',
+                ];
+            }
+
+            usort($areasConTitular, static fn (array $a, array $b): int => strcmp($a['area_label'], $b['area_label']));
+        }
+
         return view('admin.organigrama.asignaciones', [
             'pageTitle' => 'Asignaciones de Usuarios',
             'areas' => $areas,
@@ -101,6 +132,8 @@ class OrganigramaAreasController extends Controller
             'requiereNombramiento' => ! $asignacionesEnVivo && $requierePassword,
             'puestos' => $puestos,
             'usuarios' => $usuarios,
+            'titularesActivosPorUsuario' => $titularesActivosPorUsuario,
+            'areasConTitular' => $areasConTitular,
         ]);
     }
 
@@ -533,6 +566,7 @@ class OrganigramaAreasController extends Controller
             'usuario_id' => ['required', 'integer', 'exists:usuarios,id'],
             'puesto_cargo_id' => ['required', 'integer', 'exists:puestos_cargos,id'],
             'es_titular' => ['nullable', 'boolean'],
+            'cerrar_titularidad_anterior' => ['nullable', 'boolean'],
             'fecha_inicio' => ['nullable', 'date'],
             'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
             'activo' => ['nullable', 'boolean'],
@@ -568,6 +602,7 @@ class OrganigramaAreasController extends Controller
             'usuario_id' => ['required', 'integer', 'exists:usuarios,id'],
             'puesto_cargo_id' => ['required', 'integer', 'exists:puestos_cargos,id'],
             'es_titular' => ['nullable', 'boolean'],
+            'cerrar_titularidad_anterior' => ['nullable', 'boolean'],
             'fecha_inicio' => ['nullable', 'date'],
             'fecha_fin' => ['nullable', 'date', 'after_or_equal:fecha_inicio'],
             'activo' => ['nullable', 'boolean'],
@@ -595,6 +630,46 @@ class OrganigramaAreasController extends Controller
 
         return redirect()->route('admin.organigrama.asignaciones.index')
             ->with('success', 'Adscripción actualizada correctamente.');
+    }
+
+    public function intercambiarTitulares(Request $request): RedirectResponse
+    {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+
+        $validated = $request->validate([
+            'area_a_id' => ['required', 'integer', 'exists:areas,id'],
+            'area_b_id' => ['required', 'integer', 'exists:areas,id', 'different:area_a_id'],
+            'documento_numero' => ['nullable', 'string', 'max:120'],
+            'documento_fecha' => ['nullable', 'date'],
+            'documento_pdf' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+            'password' => ['nullable', 'string'],
+        ], [
+            'area_b_id.different' => 'Debes seleccionar dos áreas distintas para intercambiar sus titulares.',
+        ]);
+
+        $password = $request->input('password');
+        $docFile = $request->file('documento_pdf');
+        $documentoPdf = $docFile instanceof UploadedFile ? $docFile : null;
+        $docNumero = isset($validated['documento_numero']) && is_string($validated['documento_numero'])
+            ? $validated['documento_numero']
+            : null;
+        $docFecha = isset($validated['documento_fecha']) && is_string($validated['documento_fecha'])
+            ? $validated['documento_fecha']
+            : null;
+
+        $this->organigramaService->intercambiarTitulares(
+            (int) $validated['area_a_id'],
+            (int) $validated['area_b_id'],
+            $actor,
+            is_string($password) ? $password : null,
+            $docNumero,
+            $docFecha,
+            $documentoPdf
+        );
+
+        return redirect()->route('admin.organigrama.asignaciones.index')
+            ->with('success', 'Intercambio atómico de titulares aplicado correctamente.');
     }
 
     public function descargarDocumentoAsignacion(int $asignacionId): StreamedResponse

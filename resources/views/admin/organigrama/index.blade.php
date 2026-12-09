@@ -139,14 +139,20 @@
                     </select>
                 </div>
 
-                {{-- Orientación --}}
-                <div class="min-w-[175px]">
-                    <select id="org_layout_select" class="kt-select" data-kt-select="true">
-                        <option value="top" selected>Arriba → Abajo</option>
-                        <option value="left">Izquierda → Derecha</option>
-                        <option value="bottom">Abajo → Arriba</option>
-                        <option value="right">Derecha → Izquierda</option>
-                    </select>
+                {{-- Orientación por iconos --}}
+                <div id="org_layout_group" class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="Orientación del organigrama">
+                    <button type="button" data-org-layout="top" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-primary rounded-md" title="Arriba → Abajo" aria-label="Arriba a Abajo">
+                        <i class="ki-filled ki-arrow-down"></i>
+                    </button>
+                    <button type="button" data-org-layout="left" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Izquierda → Derecha" aria-label="Izquierda a Derecha">
+                        <i class="ki-filled ki-arrow-right"></i>
+                    </button>
+                    <button type="button" data-org-layout="bottom" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Abajo → Arriba" aria-label="Abajo a Arriba">
+                        <i class="ki-filled ki-arrow-up"></i>
+                    </button>
+                    <button type="button" data-org-layout="right" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Derecha → Izquierda" aria-label="Derecha a Izquierda">
+                        <i class="ki-filled ki-arrow-left"></i>
+                    </button>
                 </div>
 
                 {{-- Búsqueda en vivo --}}
@@ -353,7 +359,7 @@
                     </div>
                     <div class="kt-modal-footer justify-end gap-2">
                         <button type="button" class="kt-btn kt-btn-outline" data-kt-modal-dismiss="true">Cancelar</button>
-                        <button type="submit" class="kt-btn kt-btn-primary">Guardar en borrador</button>
+                        <button type="submit" id="btn_node_submit" class="kt-btn kt-btn-primary">Guardar en borrador</button>
                     </div>
                 </form>
             </div>
@@ -587,6 +593,7 @@
      data-create-draft-url="{{ route('admin.organigrama.borrador.create') }}"
      data-csrf="{{ csrf_token() }}"
      data-can-edit="{{ auth()->user()?->can('organigrama.edit') ? '1' : '0' }}"
+     data-asignaciones-en-vivo="{{ $asignacionesEnVivo ? '1' : '0' }}"
      data-can-emit="{{ auth()->user()?->can('organigrama.emit') ? '1' : '0' }}"
      data-requiere-password="{{ $requierePassword ? '1' : '0' }}"
      data-version-id="{{ $versionActual?->id }}"

@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
  * @property string|null $description
  * @property string|null $module
  * @property bool $auditable
+ * @property bool $es_delegable
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
  * @property-read Collection<int, \App\Models\Role> $roles
@@ -30,10 +31,11 @@ class Permission extends Model
 
     protected $table = 'permissions';
 
-    protected $fillable = ['slug', 'name', 'description', 'module', 'auditable'];
+    protected $fillable = ['slug', 'name', 'description', 'module', 'auditable', 'es_delegable'];
 
     protected $casts = [
         'auditable' => 'boolean',
+        'es_delegable' => 'boolean',
     ];
 
     /**

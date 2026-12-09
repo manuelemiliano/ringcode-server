@@ -8,12 +8,16 @@ use App\Exceptions\OrganigramaInmutableException;
 use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Models\Dependencia;
+use App\Models\OrganigramaAsignacion;
 use App\Models\OrganigramaAuditoria;
+use App\Models\OrganigramaDelegacion;
+use App\Models\OrganigramaNodo;
 use App\Models\OrganigramaVersion;
 use App\Models\PuestoCargo;
 use App\Models\Usuario;
 use App\Services\Organigrama\MermaidOrganigramaImportService;
 use App\Services\Organigrama\OrganigramaService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -80,6 +84,7 @@ class OrganigramaController extends Controller
             'borradorActivo' => $borradorActivo,
             'versionVigente' => $versionVigente,
             'requierePassword' => $this->organigramaService->requierePasswordParaModificar(),
+            'asignacionesEnVivo' => $this->organigramaService->asignacionesEnVivoHabilitadas(),
             'dependencias' => $dependencias,
             'tiposUnidad' => $tiposUnidad,
             'puestos' => $puestos,
@@ -128,6 +133,7 @@ class OrganigramaController extends Controller
             ],
             'nodos' => $nodos,
             'requiere_password' => $this->organigramaService->requierePasswordParaModificar(),
+            'asignaciones_en_vivo' => $this->organigramaService->asignacionesEnVivoHabilitadas(),
         ]);
     }
 
@@ -187,13 +193,90 @@ class OrganigramaController extends Controller
         ]);
 
         $password = $request->input('password');
+        $passwordStr = is_string($password) ? $password : null;
+
+        // En Modo Flexible, si solo cambió el titular desde la tarjeta sin alterar la estructura de la unidad,
+        // aplicamos el cambio en vivo sobre la versión definitiva vigente sin generar borrador ni exigir Acta PDF.
+        if (
+            $area instanceof Area
+            && ! ($borradorObjetivo instanceof OrganigramaVersion)
+            && $this->organigramaService->asignacionesEnVivoHabilitadas()
+        ) {
+            $vigente = $this->organigramaService->versionVigente();
+            $nodoVigente = $vigente instanceof OrganigramaVersion
+                ? OrganigramaNodo::query()
+                    ->where('organigrama_version_id', $vigente->id)
+                    ->where('area_id', $area->id)
+                    ->first()
+                : null;
+
+            if ($vigente instanceof OrganigramaVersion && $nodoVigente instanceof OrganigramaNodo) {
+                $nuevoPadre = isset($validated['area_padre_id']) && $validated['area_padre_id'] !== ''
+                    ? (int) $validated['area_padre_id']
+                    : null;
+                $sinCambiosEstructurales =
+                    (int) $validated['dependencia_id'] === $area->dependencia_id
+                    && $nuevoPadre === $nodoVigente->area_padre_id
+                    && (int) $validated['tipo_unidad_id'] === $nodoVigente->tipo_unidad_id
+                    && (int) $validated['nivel_jerarquico'] === $nodoVigente->nivel_jerarquico
+                    && trim((string) $validated['codigo']) === $area->codigo
+                    && (trim((string) ($validated['siglas'] ?? '')) ?: null) === ($area->siglas ?: null)
+                    && trim((string) $validated['nombre']) === $area->nombre;
+
+                if ($sinCambiosEstructurales) {
+                    $titularUsuarioId = isset($validated['titular_usuario_id']) && $validated['titular_usuario_id'] !== ''
+                        ? (int) $validated['titular_usuario_id']
+                        : null;
+                    $titularPuestoId = isset($validated['titular_puesto_cargo_id']) && $validated['titular_puesto_cargo_id'] !== ''
+                        ? (int) $validated['titular_puesto_cargo_id']
+                        : null;
+
+                    if ($titularUsuarioId !== null && $titularPuestoId !== null) {
+                        $this->organigramaService->guardarAsignacion([
+                            'area_id' => $area->id,
+                            'usuario_id' => $titularUsuarioId,
+                            'puesto_cargo_id' => $titularPuestoId,
+                            'es_titular' => true,
+                            'activo' => true,
+                        ], $actor, null, $passwordStr);
+
+                        return response()->json([
+                            'message' => "Titular actualizado en vivo sobre v{$vigente->numero_version} (Modo Flexible).",
+                            'area' => $area,
+                            'en_vivo' => true,
+                            'version_id' => $vigente->id,
+                        ]);
+                    }
+
+                    if ($titularUsuarioId === null) {
+                        $titularActual = OrganigramaAsignacion::query()
+                            ->where('organigrama_version_id', $vigente->id)
+                            ->where('area_id', $area->id)
+                            ->where('es_titular', true)
+                            ->where('activo', true)
+                            ->first();
+
+                        if ($titularActual instanceof OrganigramaAsignacion) {
+                            $this->organigramaService->eliminarAsignacion($titularActual, $actor, $passwordStr);
+
+                            return response()->json([
+                                'message' => "Titularidad cerrada en vivo sobre v{$vigente->numero_version} (Modo Flexible).",
+                                'area' => $area,
+                                'en_vivo' => true,
+                                'version_id' => $vigente->id,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
 
         try {
             $guardada = $this->organigramaService->guardarArea(
                 data: $validated,
                 actor: $actor,
                 area: $area,
-                password: is_string($password) ? $password : null,
+                password: $passwordStr,
                 borradorObjetivo: $borradorObjetivo
             );
         } catch (OrganigramaInmutableException $e) {
@@ -376,10 +459,32 @@ class OrganigramaController extends Controller
         $areasVisibles = $this->organigramaService->obtenerAreasVisiblesParaUsuario($actor, $version->id);
         $todosNodos = $this->organigramaService->obtenerNodosPlanosParaDiagrama($version);
 
+        $titularidadesPropias = OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('usuario_id', $actor->id)
+            ->where('es_titular', true)
+            ->where('activo', true)
+            ->pluck('area_id')
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
+            ->all();
+
+        $enriquecerNodos = static function (array $nodos) use ($titularidadesPropias): array {
+            return array_map(static function (array $nodo) use ($titularidadesPropias): array {
+                $areaId = is_int($nodo['area_id'] ?? null) ? $nodo['area_id'] : 0;
+                $totalAsig = is_int($nodo['total_asignaciones'] ?? null) ? $nodo['total_asignaciones'] : 0;
+                $tieneTitular = ! empty($nodo['titular']);
+                $esMiTitularidad = in_array($areaId, $titularidadesPropias, true);
+                $nodo['es_mi_titularidad'] = $esMiTitularidad;
+                $nodo['total_adscritos'] = max(0, $totalAsig - ($tieneTitular ? 1 : 0));
+
+                return $nodo;
+            }, $nodos);
+        };
+
         if ($alcance === 'completo') {
             return response()->json([
                 'version' => $versionPayload,
-                'nodos' => $todosNodos,
+                'nodos' => $enriquecerNodos($todosNodos),
                 'alcance' => 'completo',
                 'total_unidades' => count($todosNodos),
                 'areas_propias_ids' => $areasVisibles,
@@ -416,11 +521,90 @@ class OrganigramaController extends Controller
 
         return response()->json([
             'version' => $versionPayload,
-            'nodos' => $nodosFiltrados,
+            'nodos' => $enriquecerNodos($nodosFiltrados),
             'alcance' => 'mi_estructura',
             'total_unidades' => count($nodosFiltrados),
             'areas_propias_ids' => $areasVisibles,
             'requiere_password' => false,
+        ]);
+    }
+
+    /**
+     * Devuelve el equipo adscrito de un área y los permisos delegables disponibles para su Titular vigente.
+     */
+    public function miEquipo(Request $request, Area $area): JsonResponse
+    {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+
+        try {
+            $datos = $this->organigramaService->obtenerEquipoAdscritoDeArea($actor, $area->id);
+        } catch (AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+
+        return response()->json($datos);
+    }
+
+    /**
+     * Otorga o actualiza una delegación operativa de un Titular hacia un colaborador adscrito a su área.
+     */
+    public function guardarDelegacion(Request $request): JsonResponse
+    {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+
+        $validated = $request->validate([
+            'area_origen_id' => ['required', 'integer', 'exists:areas,id'],
+            'usuario_delegado_id' => ['required', 'integer', 'exists:usuarios,id'],
+            'heredar_subarbol' => ['required', 'boolean'],
+            'areas_especificas_ids' => ['nullable', 'array'],
+            'areas_especificas_ids.*' => ['integer', 'exists:areas,id'],
+            'permisos' => ['required', 'array', 'min:1'],
+            'permisos.*' => ['string', 'max:120'],
+            'vigente_desde' => ['nullable', 'date'],
+            'vigente_hasta' => ['nullable', 'date', 'after_or_equal:vigente_desde'],
+            'observaciones' => ['nullable', 'string', 'max:500'],
+        ], [
+            'permisos.required' => 'Debes seleccionar al menos un permiso operativo para delegar.',
+            'permisos.min' => 'Debes seleccionar al menos un permiso operativo para delegar.',
+            'vigente_hasta.after_or_equal' => 'La fecha de término debe ser igual o posterior a la fecha de inicio.',
+        ]);
+
+        try {
+            $delegacion = $this->organigramaService->guardarDelegacion($actor, $validated);
+        } catch (AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+
+        return response()->json([
+            'message' => 'Accesos delegados guardados correctamente.',
+            'delegacion' => $delegacion,
+        ]);
+    }
+
+    /**
+     * Revoca manualmente una delegación operativa vigente.
+     */
+    public function revocarDelegacion(Request $request, OrganigramaDelegacion $delegacion): JsonResponse
+    {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+
+        $motivo = $request->input('motivo');
+
+        try {
+            $this->organigramaService->revocarDelegacion(
+                $actor,
+                $delegacion,
+                is_string($motivo) ? $motivo : null
+            );
+        } catch (AuthorizationException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+
+        return response()->json([
+            'message' => 'Delegación revocada correctamente.',
         ]);
     }
 

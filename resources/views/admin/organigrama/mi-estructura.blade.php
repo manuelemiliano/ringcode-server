@@ -116,13 +116,20 @@
                     </button>
                 </div>
 
-                <div class="min-w-[175px]">
-                    <select id="org_layout_select" class="kt-select" data-kt-select="true">
-                        <option value="top" selected>Arriba → Abajo</option>
-                        <option value="left">Izquierda → Derecha</option>
-                        <option value="bottom">Abajo → Arriba</option>
-                        <option value="right">Derecha → Izquierda</option>
-                    </select>
+                {{-- Orientación por iconos --}}
+                <div id="org_layout_group" class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="Orientación del organigrama">
+                    <button type="button" data-org-layout="top" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-primary rounded-md" title="Arriba → Abajo" aria-label="Arriba a Abajo">
+                        <i class="ki-filled ki-arrow-down"></i>
+                    </button>
+                    <button type="button" data-org-layout="left" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Izquierda → Derecha" aria-label="Izquierda a Derecha">
+                        <i class="ki-filled ki-arrow-right"></i>
+                    </button>
+                    <button type="button" data-org-layout="bottom" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Abajo → Arriba" aria-label="Abajo a Arriba">
+                        <i class="ki-filled ki-arrow-up"></i>
+                    </button>
+                    <button type="button" data-org-layout="right" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-ghost rounded-md" title="Derecha → Izquierda" aria-label="Derecha a Izquierda">
+                        <i class="ki-filled ki-arrow-left"></i>
+                    </button>
                 </div>
 
                 <label class="kt-input" style="width: 220px;">
@@ -251,12 +258,105 @@
                 </div>
             </div>
         </div>
+
+        {{-- MODAL: Gestión de Accesos y Delegaciones de Equipo (solo Titular) --}}
+        <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_mi_equipo_delegaciones">
+            <div class="kt-modal-content max-w-[600px] w-full">
+                <div class="kt-modal-header">
+                    <h3 class="kt-modal-title flex items-center gap-2">
+                        <i class="ki-filled ki-people text-primary"></i>
+                        <span id="deleg_modal_title">Accesos de mi equipo</span>
+                    </h3>
+                    <button type="button" class="kt-modal-close" data-kt-modal-dismiss="true">
+                        <i class="ki-filled ki-cross"></i>
+                    </button>
+                </div>
+                <form id="form_mi_equipo_delegacion">
+                    <input type="hidden" id="deleg_area_origen_id" name="area_origen_id" value="">
+                    <input type="hidden" id="deleg_usuario_delegado_id" name="usuario_delegado_id" value="">
+                    <div class="kt-modal-body flex flex-col gap-4 max-h-[72vh] overflow-y-auto">
+                        <div class="rounded-lg px-3.5 py-2.5 text-xs flex items-center gap-2.5" style="background-color: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;">
+                            <i class="ki-filled ki-shield-tick text-base text-primary"></i>
+                            <span>Selecciona a un colaborador adscrito a tu área para autorizarle alcance sobre tu rama y actividades operativas específicas.</span>
+                        </div>
+
+                        <div>
+                            <label class="kt-form-label mb-1.5">1. Colaborador adscrito</label>
+                            <div id="deleg_equipo_list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        </div>
+
+                        <div id="deleg_config_panel" class="hidden flex flex-col gap-4 border-t border-border pt-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="text-xs font-semibold text-mono" id="deleg_selected_user_label"></div>
+                                <span id="deleg_selected_status_badge" class="kt-badge kt-badge-sm"></span>
+                            </div>
+
+                            <div>
+                                <label class="kt-form-label mb-1.5">2. Alcance dentro de tu rama</label>
+                                <div class="flex flex-col gap-1.5 text-xs">
+                                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                                        <input type="radio" name="deleg_alcance_modo" value="solo_area" class="kt-radio" checked>
+                                        <span><strong>Solo mi área</strong> (sin unidades subordinadas)</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                                        <input type="radio" name="deleg_alcance_modo" value="toda_rama" class="kt-radio">
+                                        <span><strong>Toda mi rama subordinada</strong> (mi área y todas sus dependencias)</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 cursor-pointer" id="deleg_modo_especificas_wrap">
+                                        <input type="radio" name="deleg_alcance_modo" value="especificas" class="kt-radio">
+                                        <span><strong>Áreas específicas de mi rama</strong></span>
+                                    </label>
+                                </div>
+                                <div id="deleg_subareas_box" class="hidden mt-2 rounded-lg border border-border p-2.5 bg-muted/20 flex flex-col gap-1.5 max-h-32 overflow-y-auto text-xs"></div>
+                            </div>
+
+                            <div>
+                                <label class="kt-form-label mb-1.5">3. Actividades y procesos permitidos *</label>
+                                <div id="deleg_permisos_box" class="flex flex-col gap-2.5 rounded-lg border border-border p-3 bg-muted/20 max-h-44 overflow-y-auto text-xs"></div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="kt-form-label mb-1">Vigente desde (opcional)</label>
+                                    <input type="date" id="deleg_vigente_desde" name="vigente_desde" class="kt-input w-full">
+                                </div>
+                                <div>
+                                    <label class="kt-form-label mb-1">Vigente hasta (opcional)</label>
+                                    <input type="date" id="deleg_vigente_hasta" name="vigente_hasta" class="kt-input w-full">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="kt-form-label mb-1">Observaciones (opcional)</label>
+                                <input type="text" id="deleg_observaciones" name="observaciones" class="kt-input w-full" maxlength="500" placeholder="Ej. Apoyo en correspondencia y seguimiento de Logística">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="kt-modal-footer justify-between">
+                        <button type="button" id="btn_deleg_revocar" class="kt-btn kt-btn-danger kt-btn-outline kt-btn-sm hidden">
+                            <i class="ki-filled ki-trash"></i>
+                            Revocar delegación
+                        </button>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <button type="button" class="kt-btn kt-btn-outline kt-btn-sm" data-kt-modal-dismiss="true">Cancelar</button>
+                            <button type="submit" id="btn_deleg_guardar" class="kt-btn kt-btn-primary kt-btn-sm hidden">
+                                <i class="ki-filled ki-check-circle"></i>
+                                Guardar accesos
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </div>
 
 <div id="organigrama-config"
      data-tree-url="{{ route('admin.organigrama.mi_tree') }}"
      data-export-md-url="{{ route('admin.organigrama.mi_export_md') }}"
+     data-mi-equipo-url="{{ url('/organigrama/mi-organigrama/equipo') }}"
+     data-delegaciones-store-url="{{ route('admin.organigrama.delegaciones.store') }}"
+     data-delegaciones-destroy-url="{{ url('/organigrama/mi-organigrama/delegaciones') }}"
      data-csrf="{{ csrf_token() }}"
      data-can-edit="0"
      data-can-emit="0"

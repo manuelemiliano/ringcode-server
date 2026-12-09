@@ -13,9 +13,12 @@ use App\Models\ConfiguracionUsuario;
 use App\Models\Dependencia;
 use App\Models\OrganigramaAsignacion;
 use App\Models\OrganigramaAuditoria;
+use App\Models\OrganigramaDelegacion;
 use App\Models\OrganigramaNodo;
 use App\Models\OrganigramaVersion;
+use App\Models\Permission;
 use App\Models\Usuario;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -533,7 +536,7 @@ class OrganigramaService
             }
         }
 
-        if ($asignaciones === []) {
+        if ($asignaciones === [] && $usuario instanceof OrganigramaActor) {
             return [];
         }
 
@@ -553,7 +556,48 @@ class OrganigramaService
             }
         }
 
+        if (! $usuario instanceof OrganigramaActor) {
+            $usuarioId = $usuario instanceof Usuario ? $usuario->id : $usuario;
+            foreach ($this->obtenerDelegacionesEfectivasDeUsuario($usuarioId, $version->id) as $delegacion) {
+                foreach ($delegacion['areas_ids'] as $idDelegado) {
+                    $visibles[$idDelegado] = $idDelegado;
+                }
+            }
+        }
+
         return array_values($visibles);
+    }
+
+    /**
+     * Verifica si un usuario tiene facultad operativa (por rol propio o por delegación vigente de un titular)
+     * para ejecutar una acción (`$permisoSlug`) sobre recursos de un `area_id`.
+     */
+    public function usuarioPuedeEnArea(
+        Usuario|OrganigramaActor $usuario,
+        string $permisoSlug,
+        int $areaId,
+        ?int $versionId = null,
+        ?string $permisoBypass = 'organigrama.scope.all'
+    ): bool {
+        if ($usuario instanceof OrganigramaActor) {
+            return $this->usuarioPuedeAccederAArea($usuario, $areaId, $permisoBypass, $versionId);
+        }
+
+        if ($this->usuarioTieneAlcanceGlobal($usuario, $permisoBypass) && $usuario->hasPermission($permisoSlug)) {
+            return true;
+        }
+
+        if ($usuario->hasPermission($permisoSlug) && $this->usuarioPuedeAccederAArea($usuario, $areaId, $permisoBypass, $versionId)) {
+            return true;
+        }
+
+        foreach ($this->obtenerDelegacionesEfectivasDeUsuario($usuario->id, $versionId) as $delegacion) {
+            if (in_array($areaId, $delegacion['areas_ids'], true) && in_array($permisoSlug, $delegacion['permisos'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -1370,8 +1414,10 @@ class OrganigramaService
             $antes = $esEdicion ? $asignacion->only(['area_id', 'usuario_id', 'puesto_cargo_id', 'es_titular', 'activo', 'documento_numero']) : null;
 
             $areaId = $this->toInt($data['area_id'] ?? 0);
+            $usuarioId = $this->toInt($data['usuario_id'] ?? 0);
             $esTitular = (bool) ($data['es_titular'] ?? false);
             $activo = array_key_exists('activo', $data) ? (bool) $data['activo'] : true;
+            $cerrarTitularidadAnterior = ! empty($data['cerrar_titularidad_anterior']);
 
             if ($esTitular && $activo) {
                 $asignacionIdExcluir = $asignacion?->id;
@@ -1386,6 +1432,27 @@ class OrganigramaService
                         'activo' => false,
                         'fecha_fin' => now()->toDateString(),
                     ]);
+
+                // Si es traslado definitivo (en lugar de Encargado de despacho), cerrar titularidades previas de este usuario en otras áreas
+                if ($cerrarTitularidadAnterior && $usuarioId > 0) {
+                    $otrasTitularidades = OrganigramaAsignacion::query()
+                        ->where('organigrama_version_id', $versionObjetivo->id)
+                        ->where('area_id', '!=', $areaId)
+                        ->where('usuario_id', $usuarioId)
+                        ->where('es_titular', true)
+                        ->where('activo', true)
+                        ->get();
+
+                    foreach ($otrasTitularidades as $otra) {
+                        $otra->activo = false;
+                        $otra->fecha_fin = \Illuminate\Support\Carbon::today();
+                        $otra->save();
+
+                        if ($versionObjetivo->esDefinitiva()) {
+                            $this->revocarDelegacionesPorCambioDeAsignacion($otra->area_id, $usuarioId, $actor, $versionObjetivo->id);
+                        }
+                    }
+                }
             }
 
             $docNumero = isset($data['documento_numero']) && $this->toString($data['documento_numero']) !== ''
@@ -1429,6 +1496,14 @@ class OrganigramaService
                     : "Cambio de personal registrado en borrador v{$versionObjetivo->numero_version} con sustento documental."
             );
 
+            $this->limpiarCacheDelegacionesDeUsuario($modelo->usuario_id, $versionObjetivo->id);
+            if ($antes !== null) {
+                $this->limpiarCacheDelegacionesDeUsuario($antes['usuario_id'], $versionObjetivo->id);
+            }
+            if ($versionObjetivo->esDefinitiva() && ! $modelo->activo) {
+                $this->revocarDelegacionesPorCambioDeAsignacion($modelo->area_id, $modelo->usuario_id, $actor, $versionObjetivo->id);
+            }
+
             return $modelo;
         });
     }
@@ -1470,6 +1545,197 @@ class OrganigramaService
                     'baja_logica' => true,
                 ]
             );
+
+            $this->limpiarCacheDelegacionesDeUsuario($asignacion->usuario_id, $asignacion->organigrama_version_id);
+            if ($version instanceof OrganigramaVersion && $version->esDefinitiva()) {
+                $this->revocarDelegacionesPorCambioDeAsignacion($asignacion->area_id, $asignacion->usuario_id, $actor, $version->id);
+            }
+        });
+    }
+
+    /**
+     * Intercambia de forma atómica (enroque) las titularidades activas entre dos áreas en una sola transacción,
+     * evitando estados intermedios de doble titularidad o áreas vacantes.
+     *
+     * @return array{asignacion_a: OrganigramaAsignacion, asignacion_b: OrganigramaAsignacion, version: OrganigramaVersion}
+     */
+    public function intercambiarTitulares(
+        int $areaAId,
+        int $areaBId,
+        Usuario $actor,
+        ?string $password = null,
+        ?string $documentoNumero = null,
+        ?string $documentoFecha = null,
+        ?UploadedFile $documentoPdf = null
+    ): array {
+        if ($areaAId === $areaBId) {
+            throw ValidationException::withMessages([
+                'area_b_id' => ['Debes seleccionar dos áreas distintas para realizar el intercambio de titulares.'],
+            ]);
+        }
+
+        $passwordVerificado = $this->exigirPasswordSiAplica($actor, $password, null, 'titulares_intercambiados');
+        $enVivo = $this->asignacionesEnVivoHabilitadas();
+        $existeDefinitiva = $this->existeVersionDefinitiva();
+
+        if (! $enVivo && $existeDefinitiva) {
+            if (! $documentoPdf instanceof UploadedFile) {
+                throw ValidationException::withMessages([
+                    'documento_pdf' => ['En modo estricto es obligatorio adjuntar el documento PDF que avala el intercambio de titulares.'],
+                ]);
+            }
+            if (trim((string) $documentoNumero) === '') {
+                throw ValidationException::withMessages([
+                    'documento_numero' => ['En modo estricto debes indicar el número o folio del documento que avala el intercambio.'],
+                ]);
+            }
+        }
+
+        $docMeta = [];
+        if ($documentoPdf instanceof UploadedFile) {
+            $realPath = $documentoPdf->getRealPath();
+            $rawBytes = $documentoPdf->get();
+            $bytes = is_string($rawBytes) ? $rawBytes : '';
+            $docSha256 = is_string($realPath) && file_exists($realPath)
+                ? (hash_file('sha256', $realPath) ?: hash('sha256', $bytes))
+                : hash('sha256', $bytes);
+
+            $nombreSeguro = sprintf('intercambio_%s_%s.pdf', now()->format('Ymd_His'), substr($docSha256, 0, 8));
+            $rutaDoc = Storage::disk($this->actasDisk())->putFileAs(
+                $this->nombramientosDir(),
+                $documentoPdf,
+                $nombreSeguro,
+                ['visibility' => 'private']
+            );
+
+            if (! is_string($rutaDoc) || $rutaDoc === '') {
+                throw ValidationException::withMessages([
+                    'documento_pdf' => ['No se pudo almacenar el documento de aval en el almacenamiento distribuido (S3).'],
+                ]);
+            }
+
+            $docMeta = [
+                'documento_archivo_path' => $rutaDoc,
+                'documento_archivo_nombre' => $documentoPdf->getClientOriginalName(),
+                'documento_archivo_sha256' => $docSha256,
+            ];
+        }
+
+        return DB::transaction(function () use (
+            $areaAId,
+            $areaBId,
+            $actor,
+            $passwordVerificado,
+            $enVivo,
+            $documentoNumero,
+            $documentoFecha,
+            $docMeta
+        ): array {
+            $vigente = $enVivo ? $this->versionVigente() : null;
+            $versionObjetivo = $vigente ?? $this->obtenerOCrearBorradorActivo($actor);
+
+            /** @var OrganigramaAsignacion|null $asigA */
+            $asigA = OrganigramaAsignacion::query()
+                ->where('organigrama_version_id', $versionObjetivo->id)
+                ->where('area_id', $areaAId)
+                ->where('es_titular', true)
+                ->where('activo', true)
+                ->first();
+
+            /** @var OrganigramaAsignacion|null $asigB */
+            $asigB = OrganigramaAsignacion::query()
+                ->where('organigrama_version_id', $versionObjetivo->id)
+                ->where('area_id', $areaBId)
+                ->where('es_titular', true)
+                ->where('activo', true)
+                ->first();
+
+            if (! $asigA instanceof OrganigramaAsignacion) {
+                throw ValidationException::withMessages([
+                    'area_a_id' => ['El Área A no cuenta con un titular activo en la versión actual.'],
+                ]);
+            }
+            if (! $asigB instanceof OrganigramaAsignacion) {
+                throw ValidationException::withMessages([
+                    'area_b_id' => ['El Área B no cuenta con un titular activo en la versión actual.'],
+                ]);
+            }
+            if ($asigA->usuario_id === $asigB->usuario_id) {
+                throw ValidationException::withMessages([
+                    'area_b_id' => ['Ambas áreas ya tienen asignado al mismo titular.'],
+                ]);
+            }
+
+            $hoyCarbon = \Illuminate\Support\Carbon::today();
+            $hoy = $hoyCarbon->toDateString();
+            $antes = [
+                'area_a' => ['area_id' => $areaAId, 'usuario_id' => $asigA->usuario_id, 'asignacion_id' => $asigA->id],
+                'area_b' => ['area_id' => $areaBId, 'usuario_id' => $asigB->usuario_id, 'asignacion_id' => $asigB->id],
+            ];
+
+            $asigA->activo = false;
+            $asigA->fecha_fin = $hoyCarbon;
+            $asigA->save();
+
+            $asigB->activo = false;
+            $asigB->fecha_fin = $hoyCarbon;
+            $asigB->save();
+
+            $baseDoc = array_merge([
+                'documento_numero' => trim((string) $documentoNumero) !== '' ? trim((string) $documentoNumero) : null,
+                'documento_fecha' => $documentoFecha ?: $hoy,
+            ], $docMeta);
+
+            $nuevaA = OrganigramaAsignacion::create(array_merge([
+                'organigrama_version_id' => $versionObjetivo->id,
+                'area_id' => $areaAId,
+                'usuario_id' => $asigB->usuario_id,
+                'puesto_cargo_id' => $asigA->puesto_cargo_id,
+                'es_titular' => true,
+                'fecha_inicio' => $hoy,
+                'fecha_fin' => null,
+                'activo' => true,
+            ], $baseDoc));
+
+            $nuevaB = OrganigramaAsignacion::create(array_merge([
+                'organigrama_version_id' => $versionObjetivo->id,
+                'area_id' => $areaBId,
+                'usuario_id' => $asigA->usuario_id,
+                'puesto_cargo_id' => $asigB->puesto_cargo_id,
+                'es_titular' => true,
+                'fecha_inicio' => $hoy,
+                'fecha_fin' => null,
+                'activo' => true,
+            ], $baseDoc));
+
+            $this->registrarAuditoria(
+                accion: 'titulares_intercambiados',
+                actor: $actor,
+                version: $versionObjetivo,
+                entidadTipo: OrganigramaAsignacion::class,
+                entidadId: $nuevaA->id,
+                passwordVerificado: $passwordVerificado,
+                datosAnteriores: $antes,
+                datosNuevos: [
+                    'area_a' => ['area_id' => $areaAId, 'usuario_id' => $nuevaA->usuario_id, 'asignacion_id' => $nuevaA->id],
+                    'area_b' => ['area_id' => $areaBId, 'usuario_id' => $nuevaB->usuario_id, 'asignacion_id' => $nuevaB->id],
+                ],
+                observaciones: "Intercambio atómico (enroque) de titulares entre áreas #{$areaAId} y #{$areaBId} en v{$versionObjetivo->numero_version}."
+            );
+
+            $this->limpiarCacheDelegacionesDeUsuario($asigA->usuario_id, $versionObjetivo->id);
+            $this->limpiarCacheDelegacionesDeUsuario($asigB->usuario_id, $versionObjetivo->id);
+
+            if ($versionObjetivo->esDefinitiva()) {
+                $this->revocarDelegacionesPorCambioDeAsignacion($areaAId, $asigA->usuario_id, $actor, $versionObjetivo->id);
+                $this->revocarDelegacionesPorCambioDeAsignacion($areaBId, $asigB->usuario_id, $actor, $versionObjetivo->id);
+            }
+
+            return [
+                'asignacion_a' => $nuevaA,
+                'asignacion_b' => $nuevaB,
+                'version' => $versionObjetivo,
+            ];
         });
     }
 
@@ -1710,5 +1976,550 @@ class OrganigramaService
         }
 
         return $query->get();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Delegaciones Operativas por Área y Subárbol (Mi Organigrama)
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Devuelve el equipo adscrito de un área y los permisos delegables disponibles para el Titular vigente.
+     *
+     * @return array{
+     *     area: array{id: int, codigo: string, nombre: string},
+     *     subareas: array<int, array{id: int, codigo: string, nombre: string, nivel_jerarquico: int}>,
+     *     permisos_delegables: array<string, array<int, array{slug: string, name: string, description: string}>>,
+     *     equipo: array<int, array{
+     *         usuario_id: int,
+     *         nombre_completo: string,
+     *         correo: string,
+     *         avatar_url: string,
+     *         puesto: string,
+     *         delegacion_activa: array{
+     *             id: int,
+     *             heredar_subarbol: bool,
+     *             areas_especificas_ids: array<int, int>,
+     *             permisos: array<int, string>,
+     *             vigente_desde: string|null,
+     *             vigente_hasta: string|null,
+     *             observaciones: string|null
+     *         }|null
+     *     }>
+     * }
+     *
+     * @throws AuthorizationException
+     */
+    public function obtenerEquipoAdscritoDeArea(Usuario $titular, int $areaId): array
+    {
+        $version = $this->versionVigente();
+        if (! $version instanceof OrganigramaVersion) {
+            throw new AuthorizationException('No existe una versión oficial vigente del organigrama.');
+        }
+
+        $esTitular = OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('area_id', $areaId)
+            ->where('usuario_id', $titular->id)
+            ->where('es_titular', true)
+            ->where('activo', true)
+            ->exists();
+
+        if (! $esTitular) {
+            throw new AuthorizationException('Solo el titular vigente de esta área puede gestionar las delegaciones de su equipo.');
+        }
+
+        /** @var Area $area */
+        $area = Area::findOrFail($areaId);
+        $mapa = $this->obtenerMapaDescendientes($version->id);
+        $descendientesIds = array_values(array_filter(
+            $mapa[$areaId] ?? [$areaId],
+            static fn (int $id): bool => $id !== $areaId
+        ));
+
+        $subareas = [];
+        if ($descendientesIds !== []) {
+            $subareas = $version->nodos()
+                ->with('area')
+                ->whereIn('area_id', $descendientesIds)
+                ->orderBy('nivel_jerarquico')
+                ->orderBy('orden')
+                ->get()
+                ->filter(static fn (OrganigramaNodo $n): bool => $n->area instanceof Area)
+                ->map(static fn (OrganigramaNodo $n): array => [
+                    'id' => $n->area_id,
+                    'codigo' => $n->area->codigo ?? '',
+                    'nombre' => $n->area->nombre ?? '',
+                    'nivel_jerarquico' => $n->nivel_jerarquico,
+                ])
+                ->values()
+                ->all();
+        }
+
+        // Permisos delegables que el titular realmente posee (principio de no-escalación)
+        $permisosDelegables = [];
+        Permission::query()
+            ->where('es_delegable', true)
+            ->orderBy('module')
+            ->orderBy('name')
+            ->get()
+            ->each(function (Permission $perm) use ($titular, &$permisosDelegables): void {
+                if (! $titular->hasPermission($perm->slug)) {
+                    return;
+                }
+                $modulo = is_string($perm->module) && $perm->module !== '' ? $perm->module : 'General';
+                $permisosDelegables[$modulo][] = [
+                    'slug' => $perm->slug,
+                    'name' => $perm->name,
+                    'description' => (string) ($perm->description ?? ''),
+                ];
+            });
+
+        $asignacionesAdscritas = OrganigramaAsignacion::query()
+            ->with(['usuario', 'puestoCargo'])
+            ->where('organigrama_version_id', $version->id)
+            ->where('area_id', $areaId)
+            ->where('es_titular', false)
+            ->where('activo', true)
+            ->where('usuario_id', '!=', $titular->id)
+            ->get();
+
+        $delegadosIds = $asignacionesAdscritas->pluck('usuario_id')->unique()->values()->all();
+
+        $delegacionesPorUsuario = collect();
+        $avataresPorUsuario = [];
+        if ($delegadosIds !== []) {
+            $delegacionesPorUsuario = OrganigramaDelegacion::query()
+                ->where('area_origen_id', $areaId)
+                ->whereIn('usuario_delegado_id', $delegadosIds)
+                ->where('activo', true)
+                ->orderByDesc('id')
+                ->get()
+                ->unique('usuario_delegado_id')
+                ->keyBy('usuario_delegado_id');
+
+            $idCfgActivo = Catalogo::where('catalogo', 'CFG_ACTIVO')->value('id');
+            if ($idCfgActivo !== null) {
+                $rows = ConfiguracionUsuario::query()
+                    ->whereIn('usuario_id', $delegadosIds)
+                    ->where('clave', 'avatar')
+                    ->where('cat_status', $idCfgActivo)
+                    ->pluck('valor', 'usuario_id')
+                    ->all();
+                foreach ($rows as $uid => $path) {
+                    if (is_string($path) && trim($path) !== '') {
+                        $avataresPorUsuario[(int) $uid] = Storage::url($path);
+                    }
+                }
+            }
+        }
+
+        $avatarGenericoUrl = asset('assets/media/avatars/blank.png');
+        $equipo = [];
+
+        foreach ($asignacionesAdscritas as $asig) {
+            if (! $asig->usuario instanceof Usuario) {
+                continue;
+            }
+            $uid = $asig->usuario->id;
+            /** @var OrganigramaDelegacion|null $del */
+            $del = $delegacionesPorUsuario->get($uid);
+
+            $equipo[] = [
+                'usuario_id' => $uid,
+                'nombre_completo' => $this->formatearNombreUsuario($asig->usuario),
+                'correo' => $asig->usuario->correo,
+                'avatar_url' => $avataresPorUsuario[$uid] ?? $avatarGenericoUrl,
+                'puesto' => $asig->puestoCargo->nombre ?? 'Personal adscrito',
+                'delegacion_activa' => $del instanceof OrganigramaDelegacion ? [
+                    'id' => $del->id,
+                    'heredar_subarbol' => $del->heredar_subarbol,
+                    'areas_especificas_ids' => array_values(array_map('intval', $del->areas_especificas_json ?? [])),
+                    'permisos' => array_values(array_map('strval', $del->permisos_json)),
+                    'vigente_desde' => $del->vigente_desde?->format('Y-m-d'),
+                    'vigente_hasta' => $del->vigente_hasta?->format('Y-m-d'),
+                    'observaciones' => $del->observaciones,
+                ] : null,
+            ];
+        }
+
+        return [
+            'area' => [
+                'id' => $area->id,
+                'codigo' => $area->codigo,
+                'nombre' => $area->nombre,
+            ],
+            'subareas' => $subareas,
+            'permisos_delegables' => $permisosDelegables,
+            'equipo' => $equipo,
+        ];
+    }
+
+    /**
+     * Otorga o actualiza una delegación operativa de un Titular hacia un colaborador adscrito a su área.
+     * Aplica las 5 invariantes de seguridad (titularidad vigente, adscripción activa, no-escalación,
+     * confinamiento a la rama y auditoría).
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function guardarDelegacion(Usuario $titular, array $data): OrganigramaDelegacion
+    {
+        $version = $this->versionVigente();
+        if (! $version instanceof OrganigramaVersion) {
+            throw ValidationException::withMessages([
+                'area_origen_id' => ['Debe existir una versión oficial vigente del organigrama para delegar accesos.'],
+            ]);
+        }
+
+        $areaOrigenId = $this->toInt($data['area_origen_id'] ?? 0);
+        $delegadoId = $this->toInt($data['usuario_delegado_id'] ?? 0);
+
+        // Invariante 1: Titularidad vigente verificada
+        $esTitular = OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('area_id', $areaOrigenId)
+            ->where('usuario_id', $titular->id)
+            ->where('es_titular', true)
+            ->where('activo', true)
+            ->exists();
+
+        if (! $esTitular) {
+            throw new AuthorizationException('Solo el titular vigente de esta área puede otorgar o modificar delegaciones.');
+        }
+
+        // Invariante 2: El delegado no puede ser el mismo titular y debe estar adscrito activo en el área
+        if ($delegadoId === $titular->id) {
+            throw ValidationException::withMessages([
+                'usuario_delegado_id' => ['No puedes otorgarte una delegación a ti mismo.'],
+            ]);
+        }
+
+        $estaAdscrito = OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('area_id', $areaOrigenId)
+            ->where('usuario_id', $delegadoId)
+            ->where('activo', true)
+            ->exists();
+
+        if (! $estaAdscrito) {
+            throw ValidationException::withMessages([
+                'usuario_delegado_id' => ['El usuario seleccionado no tiene una adscripción activa en esta área.'],
+            ]);
+        }
+
+        // Invariante 3: No-escalación de privilegios (solo permisos con es_delegable=true que el titular posea)
+        $permisosSolicitados = array_values(array_unique(array_filter(
+            array_map(fn (mixed $p): string => trim($this->toString($p)), (array) ($data['permisos'] ?? [])),
+            static fn (string $p): bool => $p !== ''
+        )));
+
+        if ($permisosSolicitados === []) {
+            throw ValidationException::withMessages([
+                'permisos' => ['Debes seleccionar al menos un permiso operativo para delegar.'],
+            ]);
+        }
+
+        $slugsPermitidos = Permission::query()
+            ->where('es_delegable', true)
+            ->whereIn('slug', $permisosSolicitados)
+            ->pluck('slug')
+            ->all();
+
+        foreach ($permisosSolicitados as $slug) {
+            if (! in_array($slug, $slugsPermitidos, true)) {
+                throw ValidationException::withMessages([
+                    'permisos' => ["El permiso '{$slug}' no está habilitado como delegable en el sistema."],
+                ]);
+            }
+            if (! $titular->hasPermission($slug)) {
+                throw ValidationException::withMessages([
+                    'permisos' => ["No puedes delegar el permiso '{$slug}' porque tu usuario no lo posee."],
+                ]);
+            }
+        }
+
+        // Invariante 4: Confinamiento territorial estrictamente dentro de la rama del área origen
+        $heredarSubarbol = (bool) ($data['heredar_subarbol'] ?? false);
+        $areasEspecificasRaw = array_values(array_unique(array_filter(
+            array_map(fn (mixed $id): int => $this->toInt($id), (array) ($data['areas_especificas_ids'] ?? [])),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        $mapa = $this->obtenerMapaDescendientes($version->id);
+        $ramaPermitida = $mapa[$areaOrigenId] ?? [$areaOrigenId];
+
+        foreach ($areasEspecificasRaw as $subId) {
+            if (! in_array($subId, $ramaPermitida, true)) {
+                throw ValidationException::withMessages([
+                    'areas_especificas_ids' => ['Se intentó incluir una unidad que no pertenece a tu rama jerárquica.'],
+                ]);
+            }
+        }
+
+        $areasEspecificasJson = ($heredarSubarbol && $areasEspecificasRaw !== [])
+            ? $areasEspecificasRaw
+            : null;
+
+        return DB::transaction(function () use (
+            $areaOrigenId,
+            $titular,
+            $delegadoId,
+            $heredarSubarbol,
+            $areasEspecificasJson,
+            $permisosSolicitados,
+            $data,
+            $version
+        ): OrganigramaDelegacion {
+            /** @var OrganigramaDelegacion|null $existente */
+            $existente = OrganigramaDelegacion::query()
+                ->where('area_origen_id', $areaOrigenId)
+                ->where('usuario_delegado_id', $delegadoId)
+                ->where('activo', true)
+                ->first();
+
+            $antes = $existente?->only([
+                'id', 'heredar_subarbol', 'areas_especificas_json', 'permisos_json', 'vigente_desde', 'vigente_hasta', 'activo',
+            ]);
+
+            $payload = [
+                'area_origen_id' => $areaOrigenId,
+                'usuario_otorgante_id' => $titular->id,
+                'usuario_delegado_id' => $delegadoId,
+                'heredar_subarbol' => $heredarSubarbol,
+                'areas_especificas_json' => $areasEspecificasJson,
+                'permisos_json' => $permisosSolicitados,
+                'vigente_desde' => ! empty($data['vigente_desde']) ? $data['vigente_desde'] : null,
+                'vigente_hasta' => ! empty($data['vigente_hasta']) ? $data['vigente_hasta'] : null,
+                'activo' => true,
+                'observaciones' => isset($data['observaciones']) && $this->toString($data['observaciones']) !== ''
+                    ? trim($this->toString($data['observaciones']))
+                    : null,
+            ];
+
+            if ($existente instanceof OrganigramaDelegacion) {
+                $existente->update($payload);
+                $modelo = $existente->fresh() ?? $existente;
+                $accion = 'delegacion_actualizada';
+            } else {
+                $modelo = OrganigramaDelegacion::create($payload);
+                $accion = 'delegacion_otorgada';
+            }
+
+            $this->registrarAuditoria(
+                accion: $accion,
+                actor: $titular,
+                version: $version,
+                entidadTipo: OrganigramaDelegacion::class,
+                entidadId: $modelo->id,
+                passwordVerificado: false,
+                datosAnteriores: $antes,
+                datosNuevos: $modelo->only([
+                    'id', 'area_origen_id', 'usuario_otorgante_id', 'usuario_delegado_id',
+                    'heredar_subarbol', 'areas_especificas_json', 'permisos_json', 'vigente_desde', 'vigente_hasta',
+                ]),
+                observaciones: $modelo->observaciones ?? 'Delegación de facultades configurada desde Mi organigrama.'
+            );
+
+            $this->limpiarCacheDelegacionesDeUsuario($delegadoId, $version->id);
+
+            return $modelo;
+        });
+    }
+
+    /**
+     * Revoca una delegación operativa de forma inmediata (baja lógica + auditoría).
+     *
+     * @throws AuthorizationException
+     */
+    public function revocarDelegacion(Usuario $titular, OrganigramaDelegacion $delegacion, ?string $motivo = null): void
+    {
+        $version = $this->versionVigente();
+        $esTitular = $version instanceof OrganigramaVersion && OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('area_id', $delegacion->area_origen_id)
+            ->where('usuario_id', $titular->id)
+            ->where('es_titular', true)
+            ->where('activo', true)
+            ->exists();
+
+        if (! $esTitular && ! $titular->hasPermission('organigrama.areas.manage')) {
+            throw new AuthorizationException('No tienes permiso para revocar esta delegación.');
+        }
+
+        DB::transaction(function () use ($titular, $delegacion, $motivo, $version): void {
+            $antes = $delegacion->only([
+                'id', 'area_origen_id', 'usuario_otorgante_id', 'usuario_delegado_id',
+                'heredar_subarbol', 'areas_especificas_json', 'permisos_json', 'activo',
+            ]);
+
+            $delegacion->activo = false;
+            $delegacion->revocado_por = $titular->id;
+            $delegacion->revocado_en = \Illuminate\Support\Carbon::now();
+            $delegacion->save();
+            $delegacion->delete();
+
+            $this->registrarAuditoria(
+                accion: 'delegacion_revocada',
+                actor: $titular,
+                version: $version instanceof OrganigramaVersion ? $version : null,
+                entidadTipo: OrganigramaDelegacion::class,
+                entidadId: $delegacion->id,
+                passwordVerificado: false,
+                datosAnteriores: $antes,
+                datosNuevos: null,
+                observaciones: $motivo !== null && trim($motivo) !== '' ? trim($motivo) : 'Delegación revocada manualmente.'
+            );
+
+            $this->limpiarCacheDelegacionesDeUsuario($delegacion->usuario_delegado_id, $version?->id);
+        });
+    }
+
+    /**
+     * Devuelve las delegaciones activas y efectivas de un usuario sobre la versión oficial vigente,
+     * validando en tiempo real que tanto el titular otorgante como el delegado sigan vigentes
+     * y recortando por intersección contra el árbol actual.
+     *
+     * @return array<int, array{area_origen_id: int, areas_ids: array<int, int>, permisos: array<int, string>}>
+     */
+    public function obtenerDelegacionesEfectivasDeUsuario(int $usuarioId, ?int $versionId = null): array
+    {
+        $version = $versionId !== null
+            ? OrganigramaVersion::find($versionId)
+            : $this->versionVigente();
+
+        if (! $version instanceof OrganigramaVersion) {
+            return [];
+        }
+
+        $cacheKey = "org_delegaciones_v{$version->id}_u{$usuarioId}";
+
+        /** @var array<int, array{area_origen_id: int, areas_ids: array<int, int>, permisos: array<int, string>}> */
+        return Cache::remember($cacheKey, now()->addMinutes(15), function () use ($usuarioId, $version): array {
+            $delegaciones = OrganigramaDelegacion::query()
+                ->vigentes()
+                ->where('usuario_delegado_id', $usuarioId)
+                ->get();
+
+            if ($delegaciones->isEmpty()) {
+                return [];
+            }
+
+            $mapa = $this->obtenerMapaDescendientes($version->id);
+            $resultado = [];
+
+            foreach ($delegaciones as $del) {
+                $areaOrigenId = $del->area_origen_id;
+
+                // Invariante 5a: El otorgante debe seguir siendo titular activo del área origen en esta versión
+                $otorganteVigente = OrganigramaAsignacion::query()
+                    ->where('organigrama_version_id', $version->id)
+                    ->where('area_id', $areaOrigenId)
+                    ->where('usuario_id', $del->usuario_otorgante_id)
+                    ->where('es_titular', true)
+                    ->where('activo', true)
+                    ->exists();
+
+                if (! $otorganteVigente) {
+                    continue;
+                }
+
+                // Invariante 5b: El delegado debe seguir adscrito activo en el área origen en esta versión
+                $delegadoVigente = OrganigramaAsignacion::query()
+                    ->where('organigrama_version_id', $version->id)
+                    ->where('area_id', $areaOrigenId)
+                    ->where('usuario_id', $usuarioId)
+                    ->where('activo', true)
+                    ->exists();
+
+                if (! $delegadoVigente) {
+                    continue;
+                }
+
+                $ramaActual = $mapa[$areaOrigenId] ?? [$areaOrigenId];
+                $areasIds = [$areaOrigenId];
+
+                if ($del->heredar_subarbol) {
+                    $especificas = $del->areas_especificas_json;
+                    if (is_array($especificas) && $especificas !== []) {
+                        $especificasInt = array_map('intval', $especificas);
+                        $areasIds = array_values(array_unique(array_merge(
+                            [$areaOrigenId],
+                            array_intersect($especificasInt, $ramaActual)
+                        )));
+                    } else {
+                        $areasIds = $ramaActual;
+                    }
+                }
+
+                $permisos = array_values(array_filter(
+                    array_map(fn (mixed $p): string => $this->toString($p), $del->permisos_json),
+                    static fn (string $p): bool => $p !== ''
+                ));
+
+                if ($permisos === []) {
+                    continue;
+                }
+
+                $resultado[] = [
+                    'area_origen_id' => $areaOrigenId,
+                    'areas_ids' => $areasIds,
+                    'permisos' => $permisos,
+                ];
+            }
+
+            return $resultado;
+        });
+    }
+
+    public function limpiarCacheDelegacionesDeUsuario(int $usuarioId, ?int $versionId = null): void
+    {
+        if ($versionId !== null) {
+            Cache::forget("org_delegaciones_v{$versionId}_u{$usuarioId}");
+
+            return;
+        }
+
+        $vigente = $this->versionVigente();
+        if ($vigente instanceof OrganigramaVersion) {
+            Cache::forget("org_delegaciones_v{$vigente->id}_u{$usuarioId}");
+        }
+    }
+
+    private function revocarDelegacionesPorCambioDeAsignacion(int $areaId, int $usuarioId, Usuario $actor, int $versionId): void
+    {
+        $delegaciones = OrganigramaDelegacion::query()
+            ->where('area_origen_id', $areaId)
+            ->where('activo', true)
+            ->where(static function ($q) use ($usuarioId): void {
+                $q->where('usuario_delegado_id', $usuarioId)
+                    ->orWhere('usuario_otorgante_id', $usuarioId);
+            })
+            ->get();
+
+        foreach ($delegaciones as $del) {
+            $del->activo = false;
+            $del->revocado_por = $actor->id;
+            $del->revocado_en = \Illuminate\Support\Carbon::now();
+            $del->save();
+            $del->delete();
+
+            $this->limpiarCacheDelegacionesDeUsuario($del->usuario_delegado_id, $versionId);
+
+            $this->registrarAuditoria(
+                accion: 'delegacion_revocada_por_cambio_asignacion',
+                actor: $actor,
+                version: OrganigramaVersion::find($versionId),
+                entidadTipo: OrganigramaDelegacion::class,
+                entidadId: $del->id,
+                passwordVerificado: false,
+                datosAnteriores: ['area_origen_id' => $areaId, 'usuario_delegado_id' => $del->usuario_delegado_id],
+                datosNuevos: null,
+                observaciones: 'Delegación revocada automáticamente por cierre o cambio de adscripción.'
+            );
+        }
     }
 }

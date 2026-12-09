@@ -497,6 +497,15 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
         Route::get('/exportar/mi-md', [OrganigramaController::class, 'exportarMiMd'])
             ->middleware('can:organigrama.mi_estructura.view')
             ->name('mi_export_md');
+        Route::get('/mi-organigrama/equipo/{area}', [OrganigramaController::class, 'miEquipo'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('mi_equipo');
+        Route::post('/mi-organigrama/delegaciones', [OrganigramaController::class, 'guardarDelegacion'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('delegaciones.store');
+        Route::delete('/mi-organigrama/delegaciones/{delegacion}', [OrganigramaController::class, 'revocarDelegacion'])
+            ->middleware('can:organigrama.mi_estructura.view')
+            ->name('delegaciones.destroy');
 
         // 2. Vistas dedicadas: Dependencias, Áreas, Puestos, Asignaciones e Importación
         Route::get('/dependencias', [OrganigramaAreasController::class, 'dependenciasIndex'])
@@ -577,6 +586,9 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             Route::post('/asignaciones', 'storeAsignacion')
                 ->middleware('can:organigrama.areas.manage')
                 ->name('asignaciones.store');
+            Route::post('/asignaciones/intercambiar', 'intercambiarTitulares')
+                ->middleware('can:organigrama.areas.manage')
+                ->name('asignaciones.swap');
             Route::put('/asignaciones/{asignacion}', 'updateAsignacion')
                 ->middleware('can:organigrama.areas.manage')
                 ->name('asignaciones.update');

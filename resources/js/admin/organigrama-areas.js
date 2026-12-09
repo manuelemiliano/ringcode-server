@@ -27,6 +27,13 @@ const initOrganigramaAreas = () => {
         asigUpdate: configEl.dataset.asigUpdate || '',
         asigDestroy: configEl.dataset.asigDestroy || '',
         today: configEl.dataset.today || '',
+        titularesMap: (() => {
+            try {
+                return JSON.parse(configEl.dataset.titularesMap || '{}');
+            } catch {
+                return {};
+            }
+        })(),
     };
 
     const escapeHtml = (str) => {
@@ -399,6 +406,33 @@ const initOrganigramaAreas = () => {
         showModal('modal_puesto');
     };
 
+    const syncEncargadoDespachoNotice = () => {
+        const noticeEl = document.getElementById('encargado_despacho_notice');
+        const textoEl = document.getElementById('encargado_despacho_texto');
+        if (!noticeEl || !textoEl) return;
+
+        const usuarioId = String(document.getElementById('asig_usuario_id')?.value || '');
+        const areaId = Number(document.getElementById('asig_area_id')?.value || 0);
+        const esTitular = document.getElementById('asig_es_titular')?.value === '1';
+
+        const areasTitular = Array.isArray(cfg.titularesMap?.[usuarioId]) ? cfg.titularesMap[usuarioId] : [];
+        const otras = areasTitular.filter((a) => Number(a.area_id) !== areaId);
+
+        if (esTitular && usuarioId !== '' && otras.length > 0) {
+            const nombres = otras.map((a) => a.area_nombre).join(', ');
+            textoEl.textContent = `Este usuario ya es titular de: ${nombres}.`;
+            noticeEl.classList.remove('hidden');
+        } else {
+            noticeEl.classList.add('hidden');
+            const defaultRadio = document.querySelector('input[name="cerrar_titularidad_anterior"][value="0"]');
+            if (defaultRadio) defaultRadio.checked = true;
+        }
+    };
+
+    ['asig_area_id', 'asig_usuario_id', 'asig_es_titular'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('change', syncEncargadoDespachoNotice);
+    });
+
     window.openAsignacionModal = () => {
         const form = document.getElementById('form_asignacion');
         form.reset();
@@ -412,6 +446,7 @@ const initOrganigramaAreas = () => {
         setKtSelectValue(document.getElementById('asig_puesto_cargo_id'), '');
         setKtSelectValue(document.getElementById('asig_es_titular'), '0');
         setKtSelectValue(document.getElementById('asig_activo'), '1');
+        syncEncargadoDespachoNotice();
         showModal('modal_asignacion');
     };
 
@@ -435,7 +470,14 @@ const initOrganigramaAreas = () => {
         setKtSelectValue(document.getElementById('asig_activo'), row.activo ? '1' : '0');
         const pwd = document.getElementById('asig_password');
         if (pwd) pwd.value = '';
+        syncEncargadoDespachoNotice();
         showModal('modal_asignacion');
+    };
+
+    window.openIntercambioTitularesModal = () => {
+        setKtSelectValue(document.getElementById('swap_area_a_id'), '');
+        setKtSelectValue(document.getElementById('swap_area_b_id'), '');
+        showModal('modal_intercambio_titulares');
     };
 
     window.openModoAsignacionesModal = () => {

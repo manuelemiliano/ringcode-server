@@ -17,6 +17,9 @@ const initOrganigramaDiagram = () => {
     const cfg = {
         treeUrl: configEl.dataset.treeUrl || '',
         exportMdUrl: configEl.dataset.exportMdUrl || '',
+        miEquipoUrl: configEl.dataset.miEquipoUrl || '',
+        delegacionesStoreUrl: configEl.dataset.delegacionesStoreUrl || '',
+        delegacionesDestroyUrl: configEl.dataset.delegacionesDestroyUrl || '',
         saveNodeUrl: configEl.dataset.saveNodeUrl || '',
         destroyNodeUrl: configEl.dataset.destroyNodeUrl || '',
         emitUrl: configEl.dataset.emitUrl || '',
@@ -25,6 +28,7 @@ const initOrganigramaDiagram = () => {
         canEdit: configEl.dataset.canEdit === '1',
         canEmit: configEl.dataset.canEmit === '1',
         requierePassword: configEl.dataset.requierePassword === '1',
+        asignacionesEnVivo: configEl.dataset.asignacionesEnVivo === '1',
         initialVersionId: configEl.dataset.versionId || '',
         borradorId: configEl.dataset.borradorId || '',
         borradorVersion: configEl.dataset.borradorVersion || '',
@@ -35,7 +39,7 @@ const initOrganigramaDiagram = () => {
     const emptyStateEl = document.getElementById('organigrama_empty');
     const versionSelect = document.getElementById('org_version_select');
     const depSelect = document.getElementById('org_dependencia_select');
-    const layoutSelect = document.getElementById('org_layout_select');
+    const layoutGroupEl = document.getElementById('org_layout_group');
     const searchInput = document.getElementById('org_search_input');
     const versionBadgeEl = document.getElementById('org_version_badge');
     const actaLinkEl = document.getElementById('org_acta_link');
@@ -145,12 +149,162 @@ const initOrganigramaDiagram = () => {
         return { minX, minY, maxX, maxY };
     };
 
-    const boxesOverlap = (a, b, margin = 8) => (
-        a.minX - margin < b.right
-        && a.maxX + margin > b.left
-        && a.minY - margin < b.bottom
-        && a.maxY + margin > b.top
+    const boxesOverlap = (a, b, margin = 4) => (
+        a.left - margin < b.right
+        && a.right + margin > b.left
+        && a.top - margin < b.bottom
+        && a.bottom + margin > b.top
     );
+
+    const mergeRectsBounds = (a, b) => ({
+        left: Math.min(a.left, b.left),
+        right: Math.max(a.right, b.right),
+        top: Math.min(a.top, b.top),
+        bottom: Math.max(a.bottom, b.bottom),
+    });
+
+    const buildRoundedOrthoUnionPath = (rects, forbiddenBoxes) => {
+        if (!rects || rects.length === 0) return { pathD: '', anchor: null };
+
+        const xsSet = new Set();
+        const ysSet = new Set();
+        rects.forEach((r) => {
+            xsSet.add(Math.round(r.left));
+            xsSet.add(Math.round(r.right));
+            ysSet.add(Math.round(r.top));
+            ysSet.add(Math.round(r.bottom));
+        });
+
+        const xs = Array.from(xsSet).sort((a, b) => a - b);
+        const ys = Array.from(ysSet).sort((a, b) => a - b);
+        const W = xs.length - 1;
+        const H = ys.length - 1;
+        if (W <= 0 || H <= 0) return { pathD: '', anchor: null };
+
+        const grid = Array.from({ length: H }, () => Array(W).fill(false));
+        for (let r = 0; r < H; r += 1) {
+            const cy = (ys[r] + ys[r + 1]) / 2;
+            for (let c = 0; c < W; c += 1) {
+                const cx = (xs[c] + xs[c + 1]) / 2;
+                const insideOwn = rects.some(
+                    (rect) => cx >= rect.left && cx <= rect.right && cy >= rect.top && cy <= rect.bottom
+                );
+                if (!insideOwn) continue;
+                const insideForeign = forbiddenBoxes.some(
+                    (fb) => cx >= fb.left && cx <= fb.right && cy >= fb.top && cy <= fb.bottom
+                );
+                if (!insideForeign) {
+                    grid[r][c] = true;
+                }
+            }
+        }
+
+        // Extraer aristas de contorno orientadas en sentido horario alrededor de las celdas activas
+        const edgesByStart = new Map();
+        const addEdge = (x1, y1, x2, y2, dir) => {
+            const key = `${x1},${y1}`;
+            if (!edgesByStart.has(key)) edgesByStart.set(key, []);
+            edgesByStart.get(key).push({ x1, y1, x2, y2, dir, used: false });
+        };
+
+        for (let r = 0; r < H; r += 1) {
+            for (let c = 0; c < W; c += 1) {
+                if (!grid[r][c]) continue;
+                if (r === 0 || !grid[r - 1][c]) addEdge(c, r, c + 1, r, 0); // Top -> Right
+                if (c === W - 1 || !grid[r][c + 1]) addEdge(c + 1, r, c + 1, r + 1, 1); // Right -> Down
+                if (r === H - 1 || !grid[r + 1][c]) addEdge(c + 1, r + 1, c, r + 1, 2); // Bottom -> Left
+                if (c === 0 || !grid[r][c - 1]) addEdge(c, r + 1, c, r, 3); // Left -> Up
+            }
+        }
+
+        const loops = [];
+        for (const list of edgesByStart.values()) {
+            for (const startEdge of list) {
+                if (startEdge.used) continue;
+                const loop = [];
+                let curr = startEdge;
+                let safety = 0;
+                while (curr && !curr.used && safety < 10000) {
+                    safety += 1;
+                    curr.used = true;
+                    loop.push({ x: xs[curr.x1], y: ys[curr.y1] });
+                    const nextKey = `${curr.x2},${curr.y2}`;
+                    const candidates = (edgesByStart.get(nextKey) || []).filter((e) => !e.used);
+                    if (candidates.length === 0) break;
+                    if (candidates.length === 1) {
+                        curr = candidates[0];
+                    } else {
+                        const rightTurnDir = (curr.dir + 1) % 4;
+                        curr = candidates.find((e) => e.dir === rightTurnDir) || candidates[0];
+                    }
+                }
+                if (loop.length >= 4) {
+                    // Eliminar vértices colineales
+                    const simplified = [];
+                    for (let i = 0; i < loop.length; i += 1) {
+                        const prev = loop[(i - 1 + loop.length) % loop.length];
+                        const p = loop[i];
+                        const next = loop[(i + 1) % loop.length];
+                        const sameX = prev.x === p.x && p.x === next.x;
+                        const sameY = prev.y === p.y && p.y === next.y;
+                        if (!sameX && !sameY) {
+                            simplified.push(p);
+                        }
+                    }
+                    if (simplified.length >= 4) {
+                        loops.push(simplified);
+                    }
+                }
+            }
+        }
+
+        if (loops.length === 0) return { pathD: '', anchor: null };
+
+        let bestAnchor = null;
+        const segments = loops.map((pts) => {
+            const n = pts.length;
+            let minY = Infinity;
+            let minXAtMinY = Infinity;
+            let maxX = -Infinity;
+            pts.forEach((p) => {
+                if (p.y < minY || (p.y === minY && p.x < minXAtMinY)) {
+                    minY = p.y;
+                    minXAtMinY = p.x;
+                }
+                maxX = Math.max(maxX, p.x);
+            });
+            if (!bestAnchor || minY < bestAnchor.y || (minY === bestAnchor.y && minXAtMinY < bestAnchor.x)) {
+                bestAnchor = { x: minXAtMinY, y: minY, maxWidth: Math.max(120, maxX - minXAtMinY) };
+            }
+
+            let d = '';
+            for (let i = 0; i < n; i += 1) {
+                const prev = pts[(i - 1 + n) % n];
+                const curr = pts[i];
+                const next = pts[(i + 1) % n];
+
+                const dx1 = prev.x - curr.x;
+                const dy1 = prev.y - curr.y;
+                const len1 = Math.hypot(dx1, dy1) || 1;
+
+                const dx2 = next.x - curr.x;
+                const dy2 = next.y - curr.y;
+                const len2 = Math.hypot(dx2, dy2) || 1;
+
+                const r = Math.min(14, len1 / 2, len2 / 2);
+                const sx = curr.x + (dx1 / len1) * r;
+                const sy = curr.y + (dy1 / len1) * r;
+                const ex = curr.x + (dx2 / len2) * r;
+                const ey = curr.y + (dy2 / len2) * r;
+
+                d += i === 0 ? `M ${sx} ${sy} ` : `L ${sx} ${sy} `;
+                d += `Q ${curr.x} ${curr.y} ${ex} ${ey} `;
+            }
+            return `${d}Z`;
+        });
+
+        return { pathD: segments.join(' '), anchor: bestAnchor };
+    };
 
     const drawDependencyFrames = () => {
         if (!chart || !chartContainer) return;
@@ -193,16 +347,26 @@ const initOrganigramaDiagram = () => {
         );
         if (visibleNodes.length === 0) return;
 
-        // Precomputar bounds y relaciones padre->hijos dentro de la misma dependencia
+        const padX = 10;
+        const padTop = 30;
+        const padBottom = 10;
+
         const wrappedById = new Map();
         const wrappedList = visibleNodes.map((d) => {
+            const b = getNodeBounds(d, currentLayout);
             const w = {
                 node: d,
                 id: String(d.data.id),
                 depKey: String(d.data.dependencia_id),
-                bounds: getNodeBounds(d, currentLayout),
-                sameDepParentId: null,
-                sameDepChildren: [],
+                nivel: Number(d.data.nivel_jerarquico || 1),
+                bounds: b,
+                padded: {
+                    left: b.left - padX,
+                    right: b.right + padX,
+                    top: b.top - padTop,
+                    bottom: b.bottom + padBottom,
+                },
+                sameDepParent: null,
             };
             wrappedById.set(w.id, w);
             return w;
@@ -213,105 +377,143 @@ const initOrganigramaDiagram = () => {
             if (rp) {
                 const parentWrap = wrappedById.get(String(rp.data.id));
                 if (parentWrap && parentWrap.depKey === w.depKey) {
-                    w.sameDepParentId = parentWrap.id;
-                    parentWrap.sameDepChildren.push(w);
+                    w.sameDepParent = parentWrap;
                 }
             }
         });
-
-        const collectSubtree = (rootWrap) => {
-            const out = [];
-            const stack = [rootWrap];
-            while (stack.length > 0) {
-                const cur = stack.pop();
-                out.push(cur);
-                cur.sameDepChildren.forEach((ch) => stack.push(ch));
-            }
-            return out;
-        };
-
-        // Divide cualquier bloque cuyo rectángulo envolvente invada nodos de otra dependencia
-        const finalBoxes = [];
-        const splitIfOverlapping = (rootWrap) => {
-            const members = collectSubtree(rootWrap);
-            const rect = computeBoundsForGroup(members);
-            const hasForeignOverlap = wrappedList.some(
-                (other) => other.depKey !== rootWrap.depKey && boxesOverlap(rect, other.bounds, 10)
-            );
-
-            if (!hasForeignOverlap || members.length === 1) {
-                finalBoxes.push({
-                    key: rootWrap.depKey,
-                    ...rect,
-                    count: members.length,
-                });
-                return;
-            }
-
-            // Separar la raíz del bloque y evaluar cada subárbol hijo de forma independiente
-            finalBoxes.push({
-                key: rootWrap.depKey,
-                ...computeBoundsForGroup([rootWrap]),
-                count: 1,
-            });
-            rootWrap.sameDepChildren.forEach((childWrap) => {
-                splitIfOverlapping(childWrap);
-            });
-        };
-
-        // Iniciar desde cada raíz de componente conectado (nodos cuyo padre real es de otra dependencia o raíz)
-        wrappedList
-            .filter((w) => w.sameDepParentId === null)
-            .forEach((compRoot) => splitIfOverlapping(compRoot));
-
-        const orderedBoxes = finalBoxes.sort(
-            (a, b) => (b.maxX - b.minX) * (b.maxY - b.minY) - (a.maxX - a.minX) * (a.maxY - a.minY)
-        );
 
         const framesLayer = chartGroup
             .insert('g', ':first-child')
             .attr('class', 'org-dep-frames')
             .style('pointer-events', 'none');
 
-        const padX = 20;
-        const padTop = 38;
-        const padBottom = 18;
+        const isHoriz = currentLayout === 'left' || currentLayout === 'right';
 
-        orderedBoxes.forEach((box) => {
-            const meta = depMeta.get(box.key) || { nombre: `Dependencia ${box.key}`, siglas: '' };
-            const color = depColorMap.get(box.key);
+        // Construir UN ÚNICO contorno unificado por dependencia sin colisionar con otras dependencias
+        sortedDepKeys.forEach((depKey) => {
+            const members = wrappedList.filter((w) => w.depKey === depKey);
+            if (members.length === 0) return;
+
+            const foreignPadded = wrappedList
+                .filter((w) => w.depKey !== depKey)
+                .map((w) => w.padded);
+
+            const rects = members.map((m) => ({ ...m.padded }));
+
+            // Puentes padre -> hijo de la misma dependencia
+            members.forEach((m) => {
+                if (!m.sameDepParent) return;
+                const p = m.sameDepParent;
+                const fullBridge = mergeRectsBounds(p.padded, m.padded);
+                if (!foreignPadded.some((fb) => boxesOverlap(fullBridge, fb, 2))) {
+                    rects.push(fullBridge);
+                    return;
+                }
+
+                // Corredor en L sin tocar dependencias ajenas
+                const halfCorridor = 22;
+                const pCx = (p.bounds.left + p.bounds.right) / 2;
+                const pCy = (p.bounds.top + p.bounds.bottom) / 2;
+                const mCx = (m.bounds.left + m.bounds.right) / 2;
+                const mCy = (m.bounds.top + m.bounds.bottom) / 2;
+
+                if (isHoriz) {
+                    const midX = (pCx + mCx) / 2;
+                    const leg1 = {
+                        left: Math.min(p.padded.left, midX),
+                        right: Math.max(p.padded.right, midX),
+                        top: pCy - halfCorridor,
+                        bottom: pCy + halfCorridor,
+                    };
+                    const trunk = {
+                        left: midX - halfCorridor,
+                        right: midX + halfCorridor,
+                        top: Math.min(pCy, mCy) - halfCorridor,
+                        bottom: Math.max(pCy, mCy) + halfCorridor,
+                    };
+                    const leg2 = {
+                        left: Math.min(m.padded.left, midX),
+                        right: Math.max(m.padded.right, midX),
+                        top: mCy - halfCorridor,
+                        bottom: mCy + halfCorridor,
+                    };
+                    [leg1, trunk, leg2].forEach((seg) => {
+                        if (!foreignPadded.some((fb) => boxesOverlap(seg, fb, 2))) {
+                            rects.push(seg);
+                        }
+                    });
+                } else {
+                    const midY = (pCy + mCy) / 2;
+                    const leg1 = {
+                        left: pCx - halfCorridor,
+                        right: pCx + halfCorridor,
+                        top: Math.min(p.padded.top, midY),
+                        bottom: Math.max(p.padded.bottom, midY),
+                    };
+                    const trunk = {
+                        left: Math.min(pCx, mCx) - halfCorridor,
+                        right: Math.max(pCx, mCx) + halfCorridor,
+                        top: midY - halfCorridor,
+                        bottom: midY + halfCorridor,
+                    };
+                    const leg2 = {
+                        left: mCx - halfCorridor,
+                        right: mCx + halfCorridor,
+                        top: Math.min(m.padded.top, midY),
+                        bottom: Math.max(m.padded.bottom, midY),
+                    };
+                    [leg1, trunk, leg2].forEach((seg) => {
+                        if (!foreignPadded.some((fb) => boxesOverlap(seg, fb, 2))) {
+                            rects.push(seg);
+                        }
+                    });
+                }
+            });
+
+            // Puentes entre hermanos/nodos del mismo nivel de la misma dependencia
+            const byLevel = new Map();
+            members.forEach((m) => {
+                if (!byLevel.has(m.nivel)) byLevel.set(m.nivel, []);
+                byLevel.get(m.nivel).push(m);
+            });
+            byLevel.forEach((lvlNodes) => {
+                lvlNodes.sort((a, b) => (isHoriz ? a.bounds.top - b.bounds.top : a.bounds.left - b.bounds.left));
+                for (let i = 0; i < lvlNodes.length - 1; i += 1) {
+                    const span = mergeRectsBounds(lvlNodes[i].padded, lvlNodes[i + 1].padded);
+                    if (!foreignPadded.some((fb) => boxesOverlap(span, fb, 2))) {
+                        rects.push(span);
+                    }
+                }
+            });
+
+            const { pathD, anchor } = buildRoundedOrthoUnionPath(rects, foreignPadded);
+            if (!pathD || !anchor) return;
+
+            const meta = depMeta.get(depKey) || { nombre: `Dependencia ${depKey}`, siglas: '' };
+            const color = depColorMap.get(depKey);
             if (!color) return;
 
-            const x = box.minX - padX;
-            const y = box.minY - padTop;
-            const width = Math.max(120, box.maxX - box.minX + padX * 2);
-            const height = Math.max(90, box.maxY - box.minY + padTop + padBottom);
-
-            const group = framesLayer.append('g').attr('data-dependencia-id', box.key);
+            const group = framesLayer.append('g').attr('data-dependencia-id', depKey);
 
             group
-                .append('rect')
-                .attr('x', x)
-                .attr('y', y)
-                .attr('width', width)
-                .attr('height', height)
-                .attr('rx', 16)
-                .attr('ry', 16)
+                .append('path')
+                .attr('d', pathD)
                 .attr('fill', color.fill)
+                .attr('fill-rule', 'evenodd')
                 .attr('stroke', color.stroke)
                 .attr('stroke-width', 1.75);
 
             const rawLabel = meta.siglas ? `${meta.siglas} · ${meta.nombre}` : meta.nombre;
-            const maxChars = Math.max(16, Math.floor((width - 36) / 7.1));
+            const maxChars = Math.max(16, Math.floor((anchor.maxWidth - 32) / 7.0));
             const displayLabel = rawLabel.length > maxChars ? `${rawLabel.slice(0, maxChars - 1)}…` : rawLabel;
-            const pillWidth = Math.min(width - 20, Math.max(84, displayLabel.length * 7.0 + 20));
+            const pillWidth = Math.min(anchor.maxWidth - 16, Math.max(84, displayLabel.length * 6.9 + 20));
 
             group
                 .append('rect')
-                .attr('x', x + 10)
-                .attr('y', y + 8)
+                .attr('x', anchor.x + 10)
+                .attr('y', anchor.y + 6)
                 .attr('width', pillWidth)
-                .attr('height', 22)
+                .attr('height', 21)
                 .attr('rx', 7)
                 .attr('ry', 7)
                 .attr('fill', color.pillBg)
@@ -320,11 +522,11 @@ const initOrganigramaDiagram = () => {
 
             group
                 .append('text')
-                .attr('x', x + 19)
-                .attr('y', y + 23)
+                .attr('x', anchor.x + 19)
+                .attr('y', anchor.y + 20)
                 .attr('fill', color.pillText)
                 .attr('font-family', 'Inter, sans-serif')
-                .attr('font-size', '11px')
+                .attr('font-size', '10.5px')
                 .attr('font-weight', '700')
                 .text(displayLabel);
         });
@@ -396,13 +598,34 @@ const initOrganigramaDiagram = () => {
     const buildChartData = (nodes) => {
         if (!Array.isArray(nodes) || nodes.length === 0) return [];
 
-        const cloned = nodes.map((n) => ({
+        const cloned = nodes.map((n, idx) => ({
             ...n,
             id: String(n.area_id),
             parentId: n.area_padre_id ? String(n.area_padre_id) : null,
             _virtual: false,
             _spacer: false,
+            _origIdx: idx,
         }));
+
+        // Agrupar hermanos por dependencia para que cada dependencia forme un bloque contiguo
+        const firstDepOrderByParent = new Map();
+        cloned.forEach((n) => {
+            const pKey = n.parentId || '__root__';
+            if (!firstDepOrderByParent.has(pKey)) firstDepOrderByParent.set(pKey, new Map());
+            const depOrder = firstDepOrderByParent.get(pKey);
+            const depKey = String(n.dependencia_id || '');
+            if (!depOrder.has(depKey)) depOrder.set(depKey, depOrder.size);
+        });
+        cloned.sort((a, b) => {
+            const pA = a.parentId || '__root__';
+            const pB = b.parentId || '__root__';
+            if (pA !== pB) return a._origIdx - b._origIdx;
+            const depMap = firstDepOrderByParent.get(pA);
+            const gA = depMap.get(String(a.dependencia_id || '')) ?? 0;
+            const gB = depMap.get(String(b.dependencia_id || '')) ?? 0;
+            if (gA !== gB) return gA - gB;
+            return a._origIdx - b._origIdx;
+        });
 
         const byId = new Map(cloned.map((n) => [n.id, n]));
         const roots = cloned.filter((n) => !n.parentId || !byId.has(n.parentId));
@@ -492,6 +715,8 @@ const initOrganigramaDiagram = () => {
         const svgW = Math.max(320, Math.floor(rect.width || chartContainer.clientWidth || 900));
         const svgH = Math.max(400, Math.floor(rect.height || chartContainer.clientHeight || 560));
 
+        const isHorizontalLayout = currentLayout === 'left' || currentLayout === 'right';
+
         chart = new OrgChart()
             .container('#organigrama_chart')
             .svgWidth(svgW)
@@ -500,19 +725,21 @@ const initOrganigramaDiagram = () => {
             .layout(currentLayout)
             .compact(isCompact)
             .nodeWidth((d) => {
-                if (d.data._spacer) return 40;
+                if (d.data._spacer) return isHorizontalLayout ? (isCompact ? 200 : 240) : 40;
                 if (d.data._virtual) return 240;
                 return isCompact ? 240 : 285;
             })
             .nodeHeight((d) => {
-                if (d.data._spacer) return isCompact ? 110 : 148;
+                if (d.data._spacer) return isHorizontalLayout ? 40 : (isCompact ? 110 : 148);
                 if (d.data._virtual) return 64;
+                const hasTeamBtn = !cfg.canEdit && Boolean(d.data.es_mi_titularidad) && Number(d.data.total_adscritos || 0) > 0;
+                if (hasTeamBtn) return isCompact ? 138 : 182;
                 return isCompact ? 115 : 158;
             })
-            .childrenMargin(() => 48)
+            .childrenMargin(() => 56)
             .compactMarginBetween(() => 28)
             .compactMarginPair(() => 36)
-            .siblingsMargin(() => 28)
+            .siblingsMargin(() => (isHorizontalLayout ? 48 : 28))
             .buttonContent(({ node }) => {
                 if (node.data._spacer) return '';
                 const count = node.data._directSubordinates || 0;
@@ -523,13 +750,17 @@ const initOrganigramaDiagram = () => {
             .nodeContent((d) => {
                 const item = d.data;
 
-                // Nodo espaciador para saltos de nivel: dibuja conector vertical continuo sin tarjeta
+                // Nodo espaciador para saltos de nivel: dibuja conector continuo (vertical u horizontal según orientación)
                 if (item._spacer) {
-                    const lineStyle = item.es_staff
-                        ? 'border-left: 2px dashed #d97706;'
-                        : `border-left: 2px solid ${isDark ? '#475569' : '#94a3b8'};`;
+                    const strokeColor = item.es_staff ? '#d97706' : (isDark ? '#475569' : '#94a3b8');
+                    const strokeStyle = item.es_staff ? 'dashed' : 'solid';
+                    if (isHorizontalLayout) {
+                        return `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:stretch;pointer-events:none;">
+                            <div style="width:100%;height:0;border-top:2px ${strokeStyle} ${strokeColor};"></div>
+                        </div>`;
+                    }
                     return `<div style="width:100%;height:100%;display:flex;justify-content:center;align-items:stretch;pointer-events:none;">
-                        <div style="height:100%;${lineStyle}"></div>
+                        <div style="height:100%;width:0;border-left:2px ${strokeStyle} ${strokeColor};"></div>
                     </div>`;
                 }
 
@@ -582,6 +813,16 @@ const initOrganigramaDiagram = () => {
                             <span style="font-size:11px;font-style:italic;color:${textSecondary};">Sin titular asignado</span>
                        </div>`;
 
+                const hasTeamBtn = !cfg.canEdit && Boolean(item.es_mi_titularidad) && Number(item.total_adscritos || 0) > 0;
+                const teamBtnHtml = hasTeamBtn
+                    ? `<div style="margin-top:6px;">
+                            <button type="button" data-org-action="manage-team" data-area-id="${item.area_id}"
+                                style="width:100%;padding:4px 8px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid #0284c7;background:rgba(2,132,199,0.08);color:#0369a1;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;">
+                                Equipo (${Number(item.total_adscritos)}) · Gestionar accesos
+                            </button>
+                       </div>`
+                    : '';
+
                 const actionsHtml = cfg.canEdit
                     ? `<div style="display:flex;gap:6px;margin-top:8px;">
                             <button type="button" data-org-action="add-sub" data-area-id="${item.area_id}"
@@ -593,7 +834,7 @@ const initOrganigramaDiagram = () => {
                                 Editar
                             </button>
                        </div>`
-                    : '';
+                    : teamBtnHtml;
 
                 const isOwnAreaInFullView = Boolean(scopeSwitchEl)
                     && currentScope === 'completo'
@@ -733,6 +974,9 @@ const initOrganigramaDiagram = () => {
             });
             const json = await resp.json();
             cfg.requierePassword = Boolean(json.requiere_password);
+            if (typeof json.asignaciones_en_vivo === 'boolean') {
+                cfg.asignacionesEnVivo = json.asignaciones_en_vivo;
+            }
             rawNodes = Array.isArray(json.nodos) ? json.nodos : [];
             areasPropiasSet = new Set(
                 Array.isArray(json.areas_propias_ids) ? json.areas_propias_ids.map((id) => Number(id)) : []
@@ -761,12 +1005,48 @@ const initOrganigramaDiagram = () => {
         }
     };
 
+    let editingOriginalNode = null;
+
+    const syncNodeSubmitLabel = () => {
+        const submitBtn = document.getElementById('btn_node_submit');
+        if (!submitBtn) return;
+
+        if (
+            cfg.asignacionesEnVivo
+            && currentVersion?.estado === 'definitiva'
+            && editingOriginalNode !== null
+        ) {
+            const sinCambioEstructural =
+                String(document.getElementById('node_dependencia_id')?.value || '') === String(editingOriginalNode.dependencia_id || '')
+                && String(document.getElementById('node_area_padre_id')?.value || '') === String(editingOriginalNode.area_padre_id || '')
+                && String(document.getElementById('node_tipo_unidad_id')?.value || '') === String(editingOriginalNode.tipo_unidad_id || '')
+                && String(document.getElementById('node_nivel_jerarquico')?.value || '') === String(editingOriginalNode.nivel_jerarquico || '')
+                && (document.getElementById('node_codigo')?.value || '').trim() === (editingOriginalNode.codigo || '').trim()
+                && (document.getElementById('node_siglas')?.value || '').trim() === (editingOriginalNode.siglas || '').trim()
+                && (document.getElementById('node_nombre')?.value || '').trim() === (editingOriginalNode.nombre || '').trim();
+
+            if (sinCambioEstructural) {
+                submitBtn.textContent = 'Guardar cambio (En vivo)';
+                return;
+            }
+        }
+
+        submitBtn.textContent = 'Guardar en borrador';
+    };
+
+    ['node_dependencia_id', 'node_area_padre_id', 'node_tipo_unidad_id', 'node_nivel_jerarquico', 'node_codigo', 'node_siglas', 'node_nombre'].forEach((id) => {
+        const el = document.getElementById(id);
+        el?.addEventListener('input', syncNodeSubmitLabel);
+        el?.addEventListener('change', syncNodeSubmitLabel);
+    });
+
     const openNodeModal = ({ mode, node = null, parentNode = null }) => {
         const form = document.getElementById('form_organigrama_nodo');
         const titleEl = document.getElementById('modal_nodo_title');
         if (!form) return;
 
         form.reset();
+        editingOriginalNode = mode === 'edit' && node ? node : null;
         document.getElementById('node_area_id').value = '';
         document.getElementById('node_password').value = '';
         const nodeVerInput = document.getElementById('node_version_id');
@@ -805,6 +1085,7 @@ const initOrganigramaDiagram = () => {
         });
 
         syncPasswordFieldVisibility();
+        syncNodeSubmitLabel();
         openKtModal('modal_organigrama_nodo');
     };
 
@@ -823,6 +1104,256 @@ const initOrganigramaDiagram = () => {
             openNodeModal({ mode: 'add-sub', parentNode: node });
         } else if (action === 'edit') {
             openNodeModal({ mode: 'edit', node });
+        } else if (action === 'manage-team') {
+            openTeamDelegationModal(areaId);
+        }
+    });
+
+    // Gestión de delegaciones del equipo desde Mi Organigrama
+    let currentTeamPayload = null;
+    let selectedMemberId = null;
+
+    const renderMemberConfigPanel = (member) => {
+        const panel = document.getElementById('deleg_config_panel');
+        const btnGuardar = document.getElementById('btn_deleg_guardar');
+        const btnRevocar = document.getElementById('btn_deleg_revocar');
+        const subareasBox = document.getElementById('deleg_subareas_box');
+        const permisosBox = document.getElementById('deleg_permisos_box');
+        const modoEspecificasWrap = document.getElementById('deleg_modo_especificas_wrap');
+        if (!panel || !currentTeamPayload || !member) return;
+
+        selectedMemberId = member.usuario_id;
+        document.getElementById('deleg_usuario_delegado_id').value = String(member.usuario_id);
+        document.getElementById('deleg_selected_user_label').textContent = `${member.nombre_completo} · ${member.puesto}`;
+
+        const badge = document.getElementById('deleg_selected_status_badge');
+        const del = member.delegacion_activa;
+        if (badge) {
+            badge.className = del
+                ? 'kt-badge kt-badge-sm kt-badge-success kt-badge-outline'
+                : 'kt-badge kt-badge-sm kt-badge-secondary kt-badge-outline';
+            badge.textContent = del ? 'Delegación activa' : 'Sin delegación';
+        }
+
+        // Alcance territorial
+        const subareas = Array.isArray(currentTeamPayload.subareas) ? currentTeamPayload.subareas : [];
+        if (modoEspecificasWrap) {
+            modoEspecificasWrap.classList.toggle('hidden', subareas.length === 0);
+        }
+
+        let modo = 'solo_area';
+        if (del?.heredar_subarbol) {
+            modo = Array.isArray(del.areas_especificas_ids) && del.areas_especificas_ids.length > 0
+                ? 'especificas'
+                : 'toda_rama';
+        }
+
+        document.querySelectorAll('input[name="deleg_alcance_modo"]').forEach((r) => {
+            r.checked = r.value === modo;
+        });
+
+        const selectedSubIds = new Set(Array.isArray(del?.areas_especificas_ids) ? del.areas_especificas_ids.map(Number) : []);
+        if (subareasBox) {
+            subareasBox.classList.toggle('hidden', modo !== 'especificas');
+            subareasBox.innerHTML = subareas.length > 0
+                ? subareas.map((sa) => `
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" class="kt-checkbox deleg-subarea-check" value="${sa.id}" ${selectedSubIds.has(Number(sa.id)) ? 'checked' : ''}>
+                        <span><strong>N${escapeHtml(sa.nivel_jerarquico)}</strong> · ${escapeHtml(sa.nombre)} <span class="text-muted-foreground">(${escapeHtml(sa.codigo)})</span></span>
+                    </label>`).join('')
+                : '<span class="text-muted-foreground">Tu área no tiene unidades subordinadas.</span>';
+        }
+
+        // Permisos delegables agrupados por módulo
+        const selectedPerms = new Set(Array.isArray(del?.permisos) ? del.permisos : []);
+        const grupos = currentTeamPayload.permisos_delegables || {};
+        const modulos = Object.keys(grupos);
+        if (permisosBox) {
+            if (modulos.length === 0) {
+                permisosBox.innerHTML = '<div class="text-muted-foreground italic">No hay permisos marcados como delegables para tu rol en este momento. Los módulos y packages registran sus permisos operativos con <code>es_delegable = true</code>.</div>';
+            } else {
+                permisosBox.innerHTML = modulos.map((mod) => {
+                    const items = grupos[mod] || [];
+                    return `<div>
+                        <div class="font-semibold text-mono mb-1">${escapeHtml(mod)}</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            ${items.map((p) => `
+                                <label class="inline-flex items-start gap-2 cursor-pointer" title="${escapeHtml(p.description || '')}">
+                                    <input type="checkbox" class="kt-checkbox mt-0.5 deleg-perm-check" value="${escapeHtml(p.slug)}" ${selectedPerms.has(p.slug) ? 'checked' : ''}>
+                                    <span>${escapeHtml(p.name)}</span>
+                                </label>`).join('')}
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+
+        document.getElementById('deleg_vigente_desde').value = del?.vigente_desde || '';
+        document.getElementById('deleg_vigente_hasta').value = del?.vigente_hasta || '';
+        document.getElementById('deleg_observaciones').value = del?.observaciones || '';
+
+        panel.classList.remove('hidden');
+        btnGuardar?.classList.toggle('hidden', modulos.length === 0);
+        if (btnRevocar) {
+            btnRevocar.classList.toggle('hidden', !del);
+            btnRevocar.dataset.delegacionId = del ? String(del.id) : '';
+        }
+
+        // Resaltar tarjeta seleccionada en la lista de equipo
+        document.querySelectorAll('#deleg_equipo_list button[data-member-id]').forEach((b) => {
+            const isSel = Number(b.dataset.memberId) === Number(member.usuario_id);
+            b.style.borderColor = isSel ? '#2563eb' : '';
+            b.style.backgroundColor = isSel ? 'rgba(37, 99, 235, 0.06)' : '';
+        });
+    };
+
+    const openTeamDelegationModal = async (areaId) => {
+        if (!cfg.miEquipoUrl) return;
+        const equipoListEl = document.getElementById('deleg_equipo_list');
+        const panel = document.getElementById('deleg_config_panel');
+        const btnGuardar = document.getElementById('btn_deleg_guardar');
+        const btnRevocar = document.getElementById('btn_deleg_revocar');
+
+        if (panel) panel.classList.add('hidden');
+        btnGuardar?.classList.add('hidden');
+        btnRevocar?.classList.add('hidden');
+        if (equipoListEl) {
+            equipoListEl.innerHTML = '<div class="col-span-full text-xs text-secondary-foreground py-2">Cargando equipo adscrito...</div>';
+        }
+        openKtModal('modal_mi_equipo_delegaciones');
+
+        try {
+            const resp = await fetch(`${cfg.miEquipoUrl}/${areaId}`, { headers: { Accept: 'application/json' } });
+            const json = await resp.json();
+            if (!resp.ok) {
+                closeKtModal('modal_mi_equipo_delegaciones');
+                notify('error', 'Acceso denegado', json.message || 'No se pudo cargar el equipo.');
+                return;
+            }
+
+            currentTeamPayload = json;
+            document.getElementById('deleg_area_origen_id').value = String(json.area.id);
+            document.getElementById('deleg_modal_title').textContent = `Equipo · ${json.area.nombre}`;
+
+            const equipo = Array.isArray(json.equipo) ? json.equipo : [];
+            if (!equipoListEl) return;
+
+            if (equipo.length === 0) {
+                equipoListEl.innerHTML = '<div class="col-span-full text-xs text-secondary-foreground py-2">No tienes personal adscrito registrado en esta área.</div>';
+                return;
+            }
+
+            equipoListEl.innerHTML = equipo.map((m) => `
+                <button type="button" data-member-id="${m.usuario_id}"
+                    class="flex items-center gap-2.5 rounded-lg border border-border p-2.5 text-left hover:bg-muted/40 transition-colors cursor-pointer">
+                    <img src="${escapeHtml(m.avatar_url || '/assets/media/avatars/blank.png')}"
+                         alt="${escapeHtml(m.nombre_completo)}"
+                         class="w-9 h-9 rounded-full object-cover shrink-0 border border-border">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-semibold text-mono truncate">${escapeHtml(m.nombre_completo)}</div>
+                        <div class="text-[11px] text-secondary-foreground truncate">${escapeHtml(m.puesto)}</div>
+                        <span class="inline-block mt-0.5 text-[10px] font-semibold ${m.delegacion_activa ? 'text-emerald-600' : 'text-slate-500'}">
+                            ${m.delegacion_activa ? '● Delegación activa' : '○ Sin delegación'}
+                        </span>
+                    </div>
+                </button>`).join('');
+
+            const preselected = (selectedMemberId && equipo.find((m) => m.usuario_id === selectedMemberId)) || equipo[0];
+            if (preselected) {
+                renderMemberConfigPanel(preselected);
+            }
+        } catch (err) {
+            closeKtModal('modal_mi_equipo_delegaciones');
+            notify('error', 'Error de red', err?.message || '');
+        }
+    };
+
+    document.getElementById('deleg_equipo_list')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('button[data-member-id]');
+        if (!btn || !currentTeamPayload) return;
+        const memberId = Number(btn.dataset.memberId);
+        const member = (currentTeamPayload.equipo || []).find((m) => Number(m.usuario_id) === memberId);
+        if (member) {
+            renderMemberConfigPanel(member);
+        }
+    });
+
+    document.querySelectorAll('input[name="deleg_alcance_modo"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            const subareasBox = document.getElementById('deleg_subareas_box');
+            if (subareasBox) {
+                subareasBox.classList.toggle('hidden', radio.value !== 'especificas');
+            }
+        });
+    });
+
+    document.getElementById('form_mi_equipo_delegacion')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!cfg.delegacionesStoreUrl) return;
+
+        const modo = document.querySelector('input[name="deleg_alcance_modo"]:checked')?.value || 'solo_area';
+        const heredarSubarbol = modo === 'toda_rama' || modo === 'especificas';
+        const areasEspecificasIds = modo === 'especificas'
+            ? Array.from(document.querySelectorAll('.deleg-subarea-check:checked')).map((c) => Number(c.value))
+            : [];
+        const permisos = Array.from(document.querySelectorAll('.deleg-perm-check:checked')).map((c) => c.value);
+
+        const payload = {
+            area_origen_id: Number(document.getElementById('deleg_area_origen_id').value),
+            usuario_delegado_id: Number(document.getElementById('deleg_usuario_delegado_id').value),
+            heredar_subarbol: heredarSubarbol,
+            areas_especificas_ids: areasEspecificasIds,
+            permisos,
+            vigente_desde: document.getElementById('deleg_vigente_desde').value || null,
+            vigente_hasta: document.getElementById('deleg_vigente_hasta').value || null,
+            observaciones: document.getElementById('deleg_observaciones').value || null,
+        };
+
+        try {
+            const resp = await fetch(cfg.delegacionesStoreUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': cfg.csrfToken,
+                    Accept: 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+            const json = await resp.json();
+            if (!resp.ok) {
+                const firstErr = json.errors ? Object.values(json.errors).flat()[0] : (json.message || 'No se pudo guardar.');
+                notify('error', 'No se pudo guardar la delegación', firstErr);
+                return;
+            }
+            notify('success', json.message || 'Accesos delegados guardados');
+            await openTeamDelegationModal(payload.area_origen_id);
+        } catch (err) {
+            notify('error', 'Error de red', err?.message || '');
+        }
+    });
+
+    document.getElementById('btn_deleg_revocar')?.addEventListener('click', async (event) => {
+        const delegacionId = event.currentTarget.dataset.delegacionId;
+        const areaId = Number(document.getElementById('deleg_area_origen_id').value);
+        if (!delegacionId || !cfg.delegacionesDestroyUrl) return;
+
+        try {
+            const resp = await fetch(`${cfg.delegacionesDestroyUrl}/${delegacionId}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': cfg.csrfToken,
+                    Accept: 'application/json',
+                },
+            });
+            const json = await resp.json();
+            if (!resp.ok) {
+                notify('error', 'No se pudo revocar', json.message || '');
+                return;
+            }
+            notify('success', json.message || 'Delegación revocada');
+            await openTeamDelegationModal(areaId);
+        } catch (err) {
+            notify('error', 'Error de red', err?.message || '');
         }
     });
 
@@ -984,12 +1515,20 @@ const initOrganigramaDiagram = () => {
         drawDependencyFrames();
     });
 
-    layoutSelect?.addEventListener('change', () => {
-        currentLayout = layoutSelect.value || 'top';
-        if (chart) {
-            chart.layout(currentLayout).render().fit();
-            scheduleDrawDependencyFrames();
-        }
+    layoutGroupEl?.addEventListener('click', (event) => {
+        const btn = event.target.closest('button[data-org-layout]');
+        if (!btn) return;
+        const nextLayout = btn.dataset.orgLayout || 'top';
+        if (nextLayout === currentLayout) return;
+        currentLayout = nextLayout;
+
+        layoutGroupEl.querySelectorAll('button[data-org-layout]').forEach((b) => {
+            const active = b.dataset.orgLayout === currentLayout;
+            b.classList.toggle('kt-btn-primary', active);
+            b.classList.toggle('kt-btn-ghost', !active);
+        });
+
+        renderChart(rawNodes);
     });
 
     btnCompact?.addEventListener('click', () => {
