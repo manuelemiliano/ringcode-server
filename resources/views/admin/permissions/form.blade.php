@@ -40,6 +40,16 @@
                 />
              Auditar
             </label>
+            <label class="kt-label" title="Permite que un Titular de Área delegue este permiso a su personal adscrito desde el Organigrama">
+             <input type="checkbox" 
+                    name="es_delegable" 
+                    id="chk_delegable" 
+                    class="kt-switch kt-switch-sm" 
+                    {{ old('es_delegable', $permission->es_delegable) ? 'checked' : '' }}
+                    value="1"
+                />
+             Delegable
+            </label>
             @can('audit.policies.manage')
                 @php
                     $policyLinkUrl = ($permission->exists && isset($auditPolicy) && $auditPolicy instanceof \App\Models\AuditPolicy)
@@ -151,6 +161,7 @@
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Slug:</span> Identificador único para validación en código y directivas @@can(). Clave única e inmutable utilizada para controlar el acceso en el código. Use puntos para definir jerarquías vgr: <code style="background-color: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 0.2rem;">modulo.seccion.accion</code>. Solo se permiten letras, números y puntos. No use espacios ni guiones.</li>
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Módulo:</span> Categoría para agrupar permisos por área funcional.</li>
                     <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Auditoría:</span> Active esta casilla si requiere que el uso de este permiso quede registrado en el historial del sistema.</li>
+                    <li class="p-2 bg-gray-100 rounded-md"><span class="font-medium text-heading">Delegable:</span> Active esta casilla si un Titular de Área puede delegar este permiso a su personal adscrito desde <strong>Organigrama → Gestionar accesos</strong>.</li>
                 </ol>
             </p>
            </div>

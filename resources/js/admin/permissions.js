@@ -52,6 +52,15 @@ var KTPermissionsTable = (function () {
                         return `<div class="flex items-center flex-wrap gap-1"><span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Sí</span>${policyBtn}</div>`;
                     }
                 },
+                es_delegable: {
+                    title: 'Delegable',
+                    render: function (val) {
+                        if (!val) {
+                            return '<span class="text-gray-300 text-xs">No</span>';
+                        }
+                        return '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">Sí</span>';
+                    }
+                },
                 actions: {
                     title: 'Acciones',
                     render: function(value, row) {

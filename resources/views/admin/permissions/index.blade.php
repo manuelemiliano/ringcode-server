@@ -86,6 +86,15 @@
                 </span>
                </span>
               </th>
+              <th class="min-w-[120px]" data-kt-datatable-column="es_delegable" data-adaptive-mobile="detalle" data-adaptive-title="Delegable">
+               <span class="kt-table-col">
+                <span class="kt-table-col-label">
+                 Delegable
+                </span>
+                <span class="kt-table-col-sort">
+                </span>
+               </span>
+              </th>
               <th class="min-w-[180px]" data-kt-datatable-column="actions" data-adaptive-mobile="acciones" data-adaptive-title="Acciones">
                <span class="kt-table-col">
                 <span class="kt-table-col-label">

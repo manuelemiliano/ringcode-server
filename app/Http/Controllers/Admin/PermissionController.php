@@ -80,6 +80,7 @@ class PermissionController extends Controller
                 'module' => $perm->module,
                 'description' => $perm->description ?? '-',
                 'auditable' => $perm->auditable,
+                'es_delegable' => (bool) $perm->es_delegable,
                 'actions' => 'view',
             ];
         });
@@ -123,6 +124,7 @@ class PermissionController extends Controller
 
         $data = $request->all();
         $data['auditable'] = $request->has('auditable');
+        $data['es_delegable'] = $request->has('es_delegable');
 
         Permission::create($data);
 
@@ -157,6 +159,7 @@ class PermissionController extends Controller
 
         $data = $request->all();
         $data['auditable'] = $request->has('auditable');
+        $data['es_delegable'] = $request->has('es_delegable');
 
         $permission->update($data);
 
