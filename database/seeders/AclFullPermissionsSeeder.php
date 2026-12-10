@@ -47,6 +47,7 @@ class AclFullPermissionsSeeder extends Seeder
             'permissions.create' => 'Crear nuevos Permisos',
             'permissions.edit' => 'Editar Permisos',
             'permissions.delete' => 'Eliminar Permisos',
+            'permissions.delegar' => 'Delegar Permisos',
         ];
 
         foreach ($rolePermissions as $slug => $name) {

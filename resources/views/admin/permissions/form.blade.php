@@ -40,6 +40,7 @@
                 />
              Auditar
             </label>
+            @can('permissions.delegar')
             <label class="kt-label" title="Permite que un Titular de Área delegue este permiso a su personal adscrito desde el Organigrama">
              <input type="checkbox" 
                     name="es_delegable" 
@@ -50,6 +51,7 @@
                 />
              Delegable
             </label>
+            @endcan
             @can('audit.policies.manage')
                 @php
                     $policyLinkUrl = ($permission->exists && isset($auditPolicy) && $auditPolicy instanceof \App\Models\AuditPolicy)

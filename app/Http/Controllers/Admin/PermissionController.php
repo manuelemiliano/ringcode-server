@@ -124,7 +124,8 @@ class PermissionController extends Controller
 
         $data = $request->all();
         $data['auditable'] = $request->has('auditable');
-        $data['es_delegable'] = $request->has('es_delegable');
+        $data['es_delegable'] = ($request->user()?->can('permissions.delegar') ?? false)
+            && $request->has('es_delegable');
 
         Permission::create($data);
 
@@ -159,7 +160,11 @@ class PermissionController extends Controller
 
         $data = $request->all();
         $data['auditable'] = $request->has('auditable');
-        $data['es_delegable'] = $request->has('es_delegable');
+        if ($request->user()?->can('permissions.delegar')) {
+            $data['es_delegable'] = $request->has('es_delegable');
+        } else {
+            unset($data['es_delegable']);
+        }
 
         $permission->update($data);
 
