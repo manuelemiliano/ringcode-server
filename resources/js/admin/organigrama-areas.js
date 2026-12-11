@@ -58,6 +58,18 @@ const initOrganigramaAreas = () => {
         el.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
+    const modoAsignacionesSelect = document.getElementById('modo_asignaciones_select');
+    const modoAsignacionesValue = document.getElementById('modo_asignaciones_value');
+    const sincronizarModoAsignaciones = () => {
+        if (modoAsignacionesSelect && modoAsignacionesValue) {
+            modoAsignacionesValue.value = modoAsignacionesSelect.value === '1' ? '1' : '0';
+        }
+    };
+    modoAsignacionesSelect?.addEventListener('change', sincronizarModoAsignaciones);
+    modoAsignacionesSelect?.addEventListener('input', sincronizarModoAsignaciones);
+    modoAsignacionesSelect?.form?.addEventListener('submit', sincronizarModoAsignaciones);
+    sincronizarModoAsignaciones();
+
     const showModal = (id) => {
         const modalEl = document.getElementById(id);
         if (!modalEl) return;

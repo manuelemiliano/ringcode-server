@@ -376,10 +376,11 @@
             <div class="kt-modal-body flex flex-col gap-4">
                 <div>
                     <label class="kt-form-label mb-1">Selecciona el modo de operación *</label>
-                    <select name="asignaciones_en_vivo" class="kt-select w-full" data-kt-select="true" required>
+                    <select id="modo_asignaciones_select" name="asignaciones_en_vivo_select" class="kt-select w-full" data-kt-select="true" required>
                         <option value="0" @selected(! $asignacionesEnVivo)>Modo Estricto — Exige Nombramiento PDF en cada cambio de personal y Acta para estructura</option>
                         <option value="1" @selected($asignacionesEnVivo)>Modo Flexible — Acta solo para estructura; cambios de personal en vivo en el diagrama</option>
                     </select>
+                    <input type="hidden" id="modo_asignaciones_value" name="asignaciones_en_vivo" value="{{ $asignacionesEnVivo ? '1' : '0' }}">
                 </div>
                 @if($requierePassword)
                 <div class="rounded-lg p-3" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
