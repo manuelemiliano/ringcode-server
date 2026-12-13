@@ -81,6 +81,10 @@
                 <i class="ki-filled ki-file-down"></i>
                 Descargar plantilla .mmd
             </a>
+            <a href="{{ route('admin.organigrama.importacion.plantilla_excel') }}" class="kt-btn kt-btn-outline kt-btn-sm">
+                <i class="ki-filled ki-file-down"></i>
+                Descargar plantilla excel
+            </a>
             <a href="{{ route('admin.organigrama.index') }}" class="kt-btn kt-btn-outline kt-btn-sm">
                 <i class="ki-filled ki-abstract-26"></i>
                 Ver diagrama

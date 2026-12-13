@@ -191,13 +191,20 @@ const initOrganigramaImportacion = () => {
     });
 
     btnCargarEjemplo?.addEventListener('click', () => {
-        if (contentTextarea && exampleHidden) {
-            contentTextarea.value = exampleHidden.value;
-            selectedFile = null;
-            filenameBadge?.classList.add('hidden');
-            resetPreview();
-            notify('info', 'Plantilla de ejemplo cargada');
+        if (!contentTextarea || !exampleHidden) return;
+        const ejemplo = exampleHidden.value || exampleHidden.textContent || '';
+        if (!ejemplo.trim()) {
+            notify('warning', 'No hay plantilla de ejemplo disponible');
+            return;
         }
+        contentTextarea.value = ejemplo;
+        selectedFile = null;
+        if (fileInput) fileInput.value = '';
+        filenameBadge?.classList.add('hidden');
+        resetPreview();
+        contentTextarea.focus();
+        contentTextarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        notify('success', 'Plantilla de ejemplo cargada', 'Puedes editarla o ejecutar la prueba de validación.');
     });
 
     btnLimpiar?.addEventListener('click', () => {

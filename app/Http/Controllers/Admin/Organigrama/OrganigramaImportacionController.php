@@ -15,6 +15,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class OrganigramaImportacionController extends Controller
 {
@@ -119,6 +120,18 @@ class OrganigramaImportacionController extends Controller
         return response($this->importService->plantillaEjemplo(), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="plantilla_organigrama.mmd"',
+        ]);
+    }
+
+    public function descargarPlantillaExcel(): BinaryFileResponse
+    {
+        $path = resource_path('organigrama/plantilla_organigrama.xlsx');
+        if (! is_file($path)) {
+            abort(404, 'La plantilla Excel no se encuentra disponible.');
+        }
+
+        return response()->download($path, 'plantilla_organigrama.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
 

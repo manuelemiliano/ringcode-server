@@ -531,6 +531,9 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             Route::get('/plantilla', 'descargarPlantilla')
                 ->middleware('can:organigrama.edit')
                 ->name('plantilla');
+            Route::get('/plantilla-excel', 'descargarPlantillaExcel')
+                ->middleware('can:organigrama.edit')
+                ->name('plantilla_excel');
             Route::get('/demo', 'descargarDemo')
                 ->middleware('can:organigrama.edit')
                 ->name('demo');

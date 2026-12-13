@@ -413,10 +413,15 @@ class OrganigramaTest extends TestCase
             ->withoutMiddleware([CheckActiveSession::class, CheckPendingDocuments::class]);
 
         // Vista y descarga de plantilla
-        $this->get(route('admin.organigrama.importacion.index'))->assertOk();
+        $this->get(route('admin.organigrama.importacion.index'))
+            ->assertOk()
+            ->assertSee('Descargar plantilla excel');
         $this->get(route('admin.organigrama.importacion.plantilla'))
             ->assertOk()
             ->assertSee('flowchart TD');
+        $this->get(route('admin.organigrama.importacion.plantilla_excel'))
+            ->assertOk()
+            ->assertDownload('plantilla_organigrama.xlsx');
 
         /** @var MermaidOrganigramaImportService $importer */
         $importer = app(MermaidOrganigramaImportService::class);
