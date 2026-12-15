@@ -36,6 +36,15 @@ class AuditMiddleware
         'new_password',
         '_token',
         '_method',
+        'llave_privada',
+        'key_file',
+        'key_base64',
+        'key_pem',
+        'contrasena_llave',
+        'password_llave',
+        'passphrase',
+        'tsa_password',
+        'ca_api_token',
     ];
 
     /**

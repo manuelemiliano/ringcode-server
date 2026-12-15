@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Http\Controllers\PublicController;
 use App\Models\ConfiguracionSistema;
+use App\Models\FirmaElectronicaCertificadoUsuario;
 use App\Models\Usuario;
+use App\Policies\FirmaCertificadoUsuarioPolicy;
 use App\Services\Audit\AuditChangeCollector;
 use App\Services\Audit\AuditDashboardService;
 use App\Services\Audit\AuditDiffCalculator;
@@ -16,6 +18,7 @@ use App\Services\Audit\AuditRetentionService;
 use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
+use App\Services\FirmaElectronica\FirmaCertificadoUsuarioService;
 use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
 use App\Services\FirmaElectronica\FirmaElectronicaDiagnosticoService;
 use App\Services\FirmaElectronica\FirmaElectronicaManager;
@@ -66,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(X509CertificateParser::class);
         $this->app->singleton(FirmaElectronicaManager::class);
         $this->app->singleton(FirmaElectronicaDiagnosticoService::class);
+        $this->app->singleton(FirmaCertificadoUsuarioService::class);
     }
 
     /**
@@ -112,6 +116,8 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable $e) {
             View::share('config', []);
         }
+
+        Gate::policy(FirmaElectronicaCertificadoUsuario::class, FirmaCertificadoUsuarioPolicy::class);
 
         // 3. SEGURIDAD (Gates) - Código Limpio Nivel 8
         Gate::before(function (mixed $user, string $ability) {

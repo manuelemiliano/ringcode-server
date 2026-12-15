@@ -98,6 +98,12 @@ class Usuario extends Authenticatable implements FirmaActor
         return $this->hasMany(DocumentoAceptacion::class, 'usuario_id');
     }
 
+    /** @return HasMany<FirmaElectronicaCertificadoUsuario, $this> */
+    public function certificadosFirmaElectronica(): HasMany
+    {
+        return $this->hasMany(FirmaElectronicaCertificadoUsuario::class, 'usuario_id');
+    }
+
     /** @return BelongsToMany<Role, $this> */
     public function roles(): BelongsToMany
     {
