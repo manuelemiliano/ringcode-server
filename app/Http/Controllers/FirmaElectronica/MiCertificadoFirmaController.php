@@ -15,6 +15,7 @@ use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Throwable;
@@ -42,6 +43,7 @@ class MiCertificadoFirmaController extends Controller
             'storeUserCertificatesEnabled' => $config->storeUserCertificates(),
             'usuarioRfc' => $usuario->firmaActorRfc(),
             'usuarioCurp' => $usuario->firmaActorCurp(),
+            'requireRfcMatch' => $config->requireRfcMatch(),
             'maxCertSizeKb' => $config->maxCertSizeKb(),
         ]);
     }
@@ -72,19 +74,27 @@ class MiCertificadoFirmaController extends Controller
             $aliasInput = $request->input('alias');
             $alias = is_string($aliasInput) && trim($aliasInput) !== '' ? trim($aliasInput) : null;
             $predeterminado = $request->boolean('es_predeterminado', true);
+            $rfcInput = $request->input('rfc');
+            $rfc = is_string($rfcInput) && trim($rfcInput) !== '' ? strtoupper(trim($rfcInput)) : null;
 
-            $service->registrarCertificado(
-                usuario: $usuario,
-                contenidoCer: $content,
-                alias: $alias,
-                predeterminado: $predeterminado,
-            );
+            DB::transaction(function () use ($usuario, $rfc, $service, $content, $alias, $predeterminado): void {
+                if ($usuario->firmaActorRfc() === null && $rfc !== null) {
+                    $usuario->setConfig('rfc', $rfc);
+                }
+
+                $service->registrarCertificado(
+                    usuario: $usuario,
+                    contenidoCer: $content,
+                    alias: $alias,
+                    predeterminado: $predeterminado,
+                );
+            });
 
             return back()->with('success', 'Certificado público (.cer) guardado en tu bóveda personal de forma segura.');
         } catch (FirmaElectronicaException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->withInput($request->except('certificado'))->with('error', $e->getMessage());
         } catch (Throwable) {
-            return back()->with('error', 'No fue posible registrar el certificado en tu bóveda personal.');
+            return back()->withInput($request->except('certificado'))->with('error', 'No fue posible registrar el certificado en tu bóveda personal.');
         }
     }
 

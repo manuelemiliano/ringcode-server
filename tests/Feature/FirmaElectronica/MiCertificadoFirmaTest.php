@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\FirmaElectronica;
 
 use App\Http\Middleware\CheckActiveSession;
+use App\Models\Catalogo;
 use App\Models\FirmaElectronicaCertificadoUsuario;
 use App\Models\Permission;
 use App\Models\Role;
@@ -150,6 +151,76 @@ class MiCertificadoFirmaTest extends TestCase
                 'contrasena_llave' => $material['passphrase'],
             ])
             ->assertForbidden();
+    }
+
+    public function test_usuario_sin_rfc_puede_capturarlo_en_el_formulario_y_se_registra_en_configuracion_usuarios(): void
+    {
+        Catalogo::query()->firstOrCreate(
+            ['catalogo' => 'CFG_ACTIVO'],
+            ['etiqueta' => 'Activo', 'activo' => 'true', 'orden' => 1]
+        );
+        Catalogo::query()->firstOrCreate(
+            ['catalogo' => 'CFG_HISTORICO'],
+            ['etiqueta' => 'Histórico', 'activo' => 'true', 'orden' => 2]
+        );
+
+        config()->set('firma_electronica.policies.require_rfc_match', true);
+
+        $usuario = $this->crearUsuarioConPermisos([
+            'firma_electronica.certificados.view',
+            'firma_electronica.certificados.manage',
+        ]);
+
+        $material = OpenSslTestCertificateFactory::createSelfSigned(
+            commonName: 'JUAN PEREZ',
+            rfc: 'PERJ850101ABC',
+        );
+
+        // Sin RFC cuando require_rfc_match = true debe fallar validación
+        $cerSinRfc = UploadedFile::fake()->createWithContent('juan.cer', $material['cert_der']);
+        $this->actingAs($usuario)
+            ->post(route('firma-electronica.mis-certificados.store'), [
+                'certificado' => $cerSinRfc,
+            ])
+            ->assertSessionHasErrors('rfc');
+
+        // Con RFC que no coincide con el certificado debe fallar y no guardar el RFC en configuracion_usuarios
+        $cerMismatch = UploadedFile::fake()->createWithContent('juan.cer', $material['cert_der']);
+        $this->actingAs($usuario)
+            ->post(route('firma-electronica.mis-certificados.store'), [
+                'certificado' => $cerMismatch,
+                'rfc' => 'OTRO900101XYZ',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertNull($usuario->fresh()?->firmaActorRfc());
+        $this->assertDatabaseMissing('configuracion_usuarios', [
+            'usuario_id' => $usuario->id,
+            'clave' => 'rfc',
+        ]);
+
+        // Con RFC coincidente (en minúsculas para probar normalización) debe guardar RFC y certificado
+        $cerOk = UploadedFile::fake()->createWithContent('juan.cer', $material['cert_der']);
+        $this->actingAs($usuario)
+            ->post(route('firma-electronica.mis-certificados.store'), [
+                'certificado' => $cerOk,
+                'rfc' => 'perj850101abc',
+                'alias' => 'e.firma Juan',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('PERJ850101ABC', $usuario->fresh()?->firmaActorRfc());
+        $this->assertDatabaseHas('configuracion_usuarios', [
+            'usuario_id' => $usuario->id,
+            'clave' => 'rfc',
+            'valor' => 'PERJ850101ABC',
+        ]);
+        $this->assertDatabaseHas('firma_electronica_certificados_usuario', [
+            'usuario_id' => $usuario->id,
+            'certificado_sujeto_rfc' => 'PERJ850101ABC',
+        ]);
     }
 
     /**

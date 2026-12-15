@@ -13,6 +13,21 @@
         white-space: nowrap;
         border: 0;
     }
+    .channel-stats-bg {
+        background-image: url('{{ asset('assets/media/images/2600x1600/bg-3.png') }}');
+    }
+    .dark .channel-stats-bg {
+        background-image: url('{{ asset('assets/media/images/2600x1600/bg-3-dark.png') }}');
+    }
+    #resumen-kpi {
+        display: grid;
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    @media (min-width: 768px) {
+        #resumen-kpi {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
 </style>
 @endpush
 
@@ -149,43 +164,71 @@
         @endif
     </div>
 
-    {{-- Resumen KPI de la bóveda --}}
+    {{-- Resumen KPI --}}
     @if ($totalCertificados > 0)
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5 p-4">
-            <div class="kt-card p-4 flex items-center gap-4">
-                <div class="flex items-center justify-center size-10 rounded-xl bg-primary/10 text-primary shrink-0">
-                    <i class="ki-filled ki-folder text-xl"></i>
+        @php
+            $predeterminadoNombre = $certificadoPredeterminado
+                ? ($certificadoPredeterminado->alias ?: ($certificadoPredeterminado->certificado_sujeto_nombre ?: 'Certificado X.509'))
+                : 'Sin definir';
+        @endphp
+        <div id="resumen-kpi" class="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5 items-stretch mb-5">
+            <!-- KPI 1: Certificados en bóveda -->
+            <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                <div class="flex items-center justify-between gap-2 mt-4 px-4 sm:px-5">
+                    <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-primary/10 text-primary">
+                        <i class="ki-filled ki-folder text-lg sm:text-xl"></i>
+                    </span>
+                    <span class="kt-badge kt-badge-xs kt-badge-outline shrink-0">
+                        Bóveda
+                    </span>
                 </div>
-                <div>
-                    <div class="text-xs text-muted-foreground">Certificados en bóveda</div>
-                    <div class="text-xl font-semibold text-mono leading-none mt-1">{{ $totalCertificados }}</div>
+                <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5 min-w-0">
+                    <span class="text-2xl sm:text-3xl font-semibold text-mono truncate">
+                        {{ number_format($totalCertificados) }}
+                    </span>
+                    <span class="text-xs sm:text-sm font-normal text-secondary-foreground leading-snug">
+                        Certificados en bóveda
+                    </span>
                 </div>
             </div>
 
-            <div class="kt-card p-4 flex items-center gap-4">
-                <div class="flex items-center justify-center size-10 rounded-xl bg-success/10 text-success shrink-0">
-                    <i class="ki-filled ki-verify text-xl"></i>
+            <!-- KPI 2: Vigentes y activos -->
+            <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                <div class="flex items-center justify-between gap-2 mt-4 px-4 sm:px-5">
+                    <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg {{ $certificadosAlerta > 0 ? 'bg-warning/10 text-warning' : 'bg-green-50 dark:bg-green-950/30 text-green-600' }}">
+                        <i class="ki-filled ki-verify text-lg sm:text-xl"></i>
+                    </span>
+                    <span class="kt-badge kt-badge-xs shrink-0 {{ $certificadosAlerta > 0 ? 'kt-badge-warning' : 'kt-badge-success' }}">
+                        {{ $certificadosAlerta > 0 ? $certificadosAlerta . ($certificadosAlerta === 1 ? ' alerta' : ' alertas') : 'OK' }}
+                    </span>
                 </div>
-                <div>
-                    <div class="text-xs text-muted-foreground">Vigentes y activos</div>
-                    <div class="flex items-baseline gap-2 mt-1">
-                        <span class="text-xl font-semibold text-mono leading-none">{{ $certificadosVigentes }}</span>
-                        @if ($certificadosAlerta > 0)
-                            <span class="text-xs font-medium text-warning">{{ $certificadosAlerta }} con alerta</span>
-                        @endif
-                    </div>
+                <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5 min-w-0">
+                    <span class="text-2xl sm:text-3xl font-semibold text-mono truncate">
+                        {{ number_format($certificadosVigentes) }}
+                    </span>
+                    <span class="text-xs sm:text-sm font-normal text-secondary-foreground leading-snug">
+                        Vigentes y activos{{ $certificadosAlerta > 0 ? " ({$certificadosAlerta} con alerta)" : '' }}
+                    </span>
                 </div>
             </div>
 
-            <div class="kt-card p-4 flex items-center gap-4">
-                <div class="flex items-center justify-center size-10 rounded-xl bg-info/10 text-info shrink-0">
-                    <i class="ki-filled ki-star text-xl"></i>
+            <!-- KPI 3: Predeterminado para firmar -->
+            <div class="kt-card flex-col justify-between gap-4 sm:gap-6 h-full min-w-0 bg-cover rtl:bg-[left_top_-1.7rem] bg-[right_top_-1.7rem] bg-no-repeat channel-stats-bg">
+                <div class="flex items-center justify-between gap-2 mt-4 px-4 sm:px-5">
+                    <span class="inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-violet-50 dark:bg-violet-950/30 text-violet-600">
+                        <i class="ki-filled ki-star text-lg sm:text-xl"></i>
+                    </span>
+                    <span class="kt-badge kt-badge-xs shrink-0 {{ $certificadoPredeterminado ? 'kt-badge-success' : 'kt-badge-outline' }}">
+                        {{ $certificadoPredeterminado ? 'Activo' : 'Sin definir' }}
+                    </span>
                 </div>
-                <div class="min-w-0">
-                    <div class="text-xs text-muted-foreground">Predeterminado para firmar</div>
-                    <div class="text-sm font-semibold text-mono truncate mt-1">
-                        {{ $certificadoPredeterminado ? ($certificadoPredeterminado->alias ?: ($certificadoPredeterminado->certificado_sujeto_nombre ?: 'Certificado X.509')) : 'Sin definir' }}
-                    </div>
+                <div class="flex flex-col gap-1 pb-4 px-4 sm:px-5 min-w-0">
+                    <span class="text-xl sm:text-2xl font-semibold text-mono truncate" title="{{ $predeterminadoNombre }}">
+                        {{ $predeterminadoNombre }}
+                    </span>
+                    <span class="text-xs sm:text-sm font-normal text-secondary-foreground leading-snug">
+                        Predeterminado para firmar
+                    </span>
                 </div>
             </div>
         </div>
@@ -247,8 +290,52 @@
                             </label>
                         </div>
 
-                        {{-- Alias y predeterminado --}}
+                        {{-- RFC, alias y predeterminado --}}
                         <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                            <div class="sm:col-span-2">
+                                <label for="input-rfc-usuario" class="block text-xs font-semibold text-foreground mb-2">
+                                    RFC del titular
+                                    @if ($usuarioRfc)
+                                        <span class="text-success font-normal">(vinculado)</span>
+                                    @elseif ($requireRfcMatch)
+                                        <span class="text-destructive">*</span>
+                                    @else
+                                        <span class="text-muted-foreground font-normal">(opcional)</span>
+                                    @endif
+                                </label>
+                                @if ($usuarioRfc)
+                                    <input
+                                        id="input-rfc-usuario"
+                                        type="text"
+                                        value="{{ $usuarioRfc }}"
+                                        readonly
+                                        class="kt-input w-full text-sm font-mono uppercase bg-muted/40 text-muted-foreground cursor-not-allowed"
+                                    >
+                                    <p class="text-[11px] text-muted-foreground mt-1">
+                                        RFC actualmente vinculado a tu cuenta. El certificado debe pertenecer a este RFC.
+                                    </p>
+                                @else
+                                    <input
+                                        id="input-rfc-usuario"
+                                        type="text"
+                                        name="rfc"
+                                        minlength="12"
+                                        maxlength="13"
+                                        value="{{ old('rfc') }}"
+                                        placeholder="Ej. VECJ880326XXX"
+                                        oninput="this.value = this.value.toUpperCase().replace(/[^A-ZÑ&0-9]/g, '')"
+                                        class="kt-input w-full text-sm font-mono uppercase"
+                                        @if ($requireRfcMatch) required @endif
+                                    >
+                                    @error('rfc')
+                                        <p class="text-[11px] text-destructive mt-1">{{ $message }}</p>
+                                    @enderror
+                                    <p class="text-[11px] text-muted-foreground mt-1">
+                                        Se registrará en tu perfil para validar que coincida con el RFC de tus certificados.
+                                    </p>
+                                @endif
+                            </div>
+
                             <div class="sm:col-span-2">
                                 <label for="input-alias-cer" class="block text-xs font-semibold text-foreground mb-2">
                                     Alias descriptivo <span class="text-muted-foreground font-normal">(opcional)</span>
@@ -352,7 +439,7 @@
                     };
                 @endphp
 
-                <div class="kt-card border-t-[3px] {{ $accentBorder }} flex flex-col justify-between overflow-hidden hover:shadow-md transition-shadow">
+                <div class="p-5 kt-card border-t-[3px] {{ $accentBorder }} flex flex-col justify-between overflow-hidden hover:shadow-md transition-shadow">
                     <div class="kt-card-content p-6 space-y-4">
                         {{-- Cabecera de la credencial --}}
                         <div class="flex items-start justify-between gap-4">

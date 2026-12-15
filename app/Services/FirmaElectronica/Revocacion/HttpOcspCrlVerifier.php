@@ -9,6 +9,7 @@ use App\Enums\FirmaElectronica\EstadoRevocacionCertificado;
 use App\Services\FirmaElectronica\Data\CertificadoInfoData;
 use App\Services\FirmaElectronica\Data\RevocacionResultadoData;
 use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
+use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +20,8 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
 {
     public function __construct(
         private readonly FirmaElectronicaConfigResolver $config,
+        private readonly FirmaElectronicaStorageService $storage,
+        private readonly OcspRfc6960Codec $ocspCodec,
     ) {}
 
     public function verificar(CertificadoInfoData $certificado): RevocacionResultadoData
@@ -100,16 +103,27 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
         $token = $this->config->caApiToken();
 
         try {
+            $issuerPem = $this->resolveIssuerPem($certificado, $timeout);
+            if ($issuerPem === null) {
+                return new RevocacionResultadoData(
+                    estado: EstadoRevocacionCertificado::DESCONOCIDO,
+                    verificadoEn: CarbonImmutable::now(),
+                    fuente: 'ocsp',
+                    detalle: 'No se encontró el certificado emisor (CA) para construir la petición OCSP RFC 6960.',
+                    metadatos: ['endpoint' => $ocspUrl],
+                );
+            }
+
+            $ocspRequestDer = $this->ocspCodec->buildOcspRequest($certificado->certificadoPem, $issuerPem);
+
             $request = Http::timeout($timeout)
                 ->accept('application/ocsp-response, application/json')
                 ->withHeaders(array_filter([
                     'Authorization' => $token !== null ? "Bearer {$token}" : null,
-                ]));
+                ]))
+                ->withBody($ocspRequestDer, 'application/ocsp-request');
 
-            $response = $request->post($ocspUrl, [
-                'serial_number' => $certificado->numeroSerie,
-                'fingerprint_sha256' => $certificado->huellaSha256,
-            ]);
+            $response = $request->post($ocspUrl);
 
             if (! $response->successful()) {
                 return new RevocacionResultadoData(
@@ -126,26 +140,59 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
                 return $this->interpretarRespuestaJson($json, 'ocsp');
             }
 
-            // Respuesta binaria OCSPResponse (RFC 6960): primer byte 0x30 (SEQUENCE),
-            // OCSPResponseStatus == 0 (successful) suele iniciar con 30 ... 0A 01 00
             $body = $response->body();
-            if ($body !== '' && str_contains($body, "\x0a\x01\x00")) {
+            if ($body === '') {
                 return new RevocacionResultadoData(
-                    estado: EstadoRevocacionCertificado::VIGENTE,
+                    estado: EstadoRevocacionCertificado::DESCONOCIDO,
                     verificadoEn: CarbonImmutable::now(),
                     fuente: 'ocsp',
-                    detalle: 'Respuesta OCSP binaria recibida con estado exitoso.',
+                    detalle: 'El respondedor OCSP devolvió una respuesta vacía.',
                     metadatos: ['endpoint' => $ocspUrl],
                 );
             }
 
-            return new RevocacionResultadoData(
-                estado: EstadoRevocacionCertificado::DESCONOCIDO,
-                verificadoEn: CarbonImmutable::now(),
-                fuente: 'ocsp',
-                detalle: 'No fue posible interpretar la respuesta del respondedor OCSP.',
-                metadatos: ['endpoint' => $ocspUrl],
-            );
+            $parsed = $this->ocspCodec->parseOcspResponse($body, $certificado->numeroSerie);
+            if ($parsed['response_status'] !== 0) {
+                return new RevocacionResultadoData(
+                    estado: EstadoRevocacionCertificado::DESCONOCIDO,
+                    verificadoEn: CarbonImmutable::now(),
+                    fuente: 'ocsp',
+                    detalle: "El respondedor OCSP devolvió estado '{$parsed['response_status_label']}'.",
+                    metadatos: [
+                        'endpoint' => $ocspUrl,
+                        'ocsp_response_status' => $parsed['response_status'],
+                    ],
+                );
+            }
+
+            return match ($parsed['cert_status']) {
+                'good' => new RevocacionResultadoData(
+                    estado: EstadoRevocacionCertificado::VIGENTE,
+                    verificadoEn: CarbonImmutable::now(),
+                    fuente: 'ocsp',
+                    detalle: 'Certificado reportado como vigente (good) por el respondedor OCSP.',
+                    metadatos: ['endpoint' => $ocspUrl],
+                ),
+                'revoked' => new RevocacionResultadoData(
+                    estado: EstadoRevocacionCertificado::REVOCADO,
+                    verificadoEn: CarbonImmutable::now(),
+                    fuente: 'ocsp',
+                    detalle: $parsed['revoked_at'] !== null
+                        ? 'Certificado revocado según el respondedor OCSP desde '.$parsed['revoked_at']->toIso8601String().'.'
+                        : 'Certificado reportado como revocado (revoked) por el respondedor OCSP.',
+                    metadatos: array_filter([
+                        'endpoint' => $ocspUrl,
+                        'revoked_at' => $parsed['revoked_at']?->toIso8601String(),
+                    ]),
+                ),
+                default => new RevocacionResultadoData(
+                    estado: EstadoRevocacionCertificado::DESCONOCIDO,
+                    verificadoEn: CarbonImmutable::now(),
+                    fuente: 'ocsp',
+                    detalle: 'El respondedor OCSP reportó el estado del certificado como desconocido (unknown).',
+                    metadatos: ['endpoint' => $ocspUrl],
+                ),
+            };
         } catch (Throwable $e) {
             return new RevocacionResultadoData(
                 estado: EstadoRevocacionCertificado::DESCONOCIDO,
@@ -155,6 +202,53 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
                 metadatos: ['endpoint' => $ocspUrl],
             );
         }
+    }
+
+    private function resolveIssuerPem(CertificadoInfoData $certificado, int $timeout): ?string
+    {
+        $caBundle = $this->storage->leerCaBundleActivo();
+        if ($caBundle !== null) {
+            foreach ($this->ocspCodec->splitPemCertificates($caBundle) as $candidatePem) {
+                if ($this->ocspCodec->isIssuerCertificate($certificado->certificadoPem, $candidatePem)) {
+                    return $candidatePem;
+                }
+            }
+        }
+
+        if ($this->ocspCodec->isIssuerCertificate($certificado->certificadoPem, $certificado->certificadoPem)) {
+            return $certificado->certificadoPem;
+        }
+
+        $aia = $certificado->extensiones['authorityInfoAccess'] ?? null;
+        if (is_string($aia) && preg_match('/CA Issuers\s*-\s*URI:(\S+)/i', $aia, $match) === 1) {
+            $caIssuersUrl = trim($match[1]);
+            $cacheKey = 'firma_electronica:ca_issuer:'.sha1($caIssuersUrl);
+            $cache = $this->cache();
+            $cachedPem = $cache->get($cacheKey);
+            if (is_string($cachedPem) && $this->ocspCodec->isIssuerCertificate($certificado->certificadoPem, $cachedPem)) {
+                return $cachedPem;
+            }
+
+            try {
+                $resp = Http::timeout($timeout)->get($caIssuersUrl);
+                if ($resp->successful() && $resp->body() !== '') {
+                    $der = $this->ocspCodec->normalizeToDer($resp->body());
+                    $pem = "-----BEGIN CERTIFICATE-----\n"
+                        .chunk_split(base64_encode($der), 64, "\n")
+                        ."-----END CERTIFICATE-----\n";
+
+                    if ($this->ocspCodec->isIssuerCertificate($certificado->certificadoPem, $pem)) {
+                        $cache->put($cacheKey, $pem, 86400);
+
+                        return $pem;
+                    }
+                }
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     private function consultarCrl(string $crlUrl, CertificadoInfoData $certificado): RevocacionResultadoData
@@ -247,7 +341,7 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
     }
 
     /**
-     * @param array<mixed, mixed> $json
+     * @param  array<mixed, mixed>  $json
      */
     private function interpretarRespuestaJson(array $json, string $fuente): RevocacionResultadoData
     {

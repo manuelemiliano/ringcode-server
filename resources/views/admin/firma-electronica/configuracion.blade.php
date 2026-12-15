@@ -148,7 +148,7 @@
                     Secciones
                 </div>
                 <a href="#sec-motor" class="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-muted/60 hover:text-primary transition-colors">
-                    <i class="ki-filled ki-cpu text-base text-muted-foreground"></i>
+                    <i class="ki-filled ki-technology-4 text-base text-muted-foreground"></i>
                     <span>1. General y Motor</span>
                 </a>
                 <a href="#sec-ca" class="flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-foreground hover:bg-muted/60 hover:text-primary transition-colors">
