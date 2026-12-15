@@ -165,6 +165,17 @@ class AclFullPermissionsSeeder extends Seeder
             $allPermissionIds[] = $perm->id;
         }
 
+        // --- MÓDULO: FIRMA ELECTRÓNICA ---
+        foreach (FirmaElectronicaPermissionsSeeder::definitions() as $slug => $data) {
+            $perm = Permission::firstOrCreate(['slug' => $slug], [
+                'name' => $data['name'],
+                'description' => $data['description'],
+                'module' => 'Firma Electrónica',
+                'auditable' => true,
+            ]);
+            $allPermissionIds[] = $perm->id;
+        }
+
         // 2. Sincronizar todos los permisos al Super Admin
         $rolAdmin->permissions()->syncWithoutDetaching($allPermissionIds);
 

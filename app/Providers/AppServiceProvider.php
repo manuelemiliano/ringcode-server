@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Contracts\FirmaElectronica\FirmaElectronicaContract;
 use App\Http\Controllers\PublicController;
 use App\Models\ConfiguracionSistema;
 use App\Models\FirmaElectronicaCertificadoUsuario;
@@ -18,10 +19,13 @@ use App\Services\Audit\AuditRetentionService;
 use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
+use App\Services\FirmaElectronica\FirmaAuthorizationResolver;
 use App\Services\FirmaElectronica\FirmaCertificadoUsuarioService;
 use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
 use App\Services\FirmaElectronica\FirmaElectronicaDiagnosticoService;
 use App\Services\FirmaElectronica\FirmaElectronicaManager;
+use App\Services\FirmaElectronica\FirmaElectronicaService;
+use App\Services\FirmaElectronica\FirmableTargetRegistry;
 use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
 use App\Services\FirmaElectronica\Support\X509CertificateParser;
 use App\Services\Navigation\UserMenuRegistry;
@@ -70,6 +74,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(FirmaElectronicaManager::class);
         $this->app->singleton(FirmaElectronicaDiagnosticoService::class);
         $this->app->singleton(FirmaCertificadoUsuarioService::class);
+        $this->app->singleton(FirmaAuthorizationResolver::class);
+        $this->app->singleton(FirmableTargetRegistry::class);
+        $this->app->singleton(FirmaElectronicaService::class);
+        $this->app->singleton(FirmaElectronicaContract::class, FirmaElectronicaService::class);
+        $this->app->alias(FirmaElectronicaContract::class, 'framework.firma-electronica');
     }
 
     /**
