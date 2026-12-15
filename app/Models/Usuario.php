@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
+use App\Contracts\FirmaElectronica\FirmaActor;
 use App\Models\ConfiguracionSistema;
 use App\Models\ConfiguracionUsuario; // Importante para instanceof
 use App\Models\Catalogo;
@@ -43,7 +44,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read Collection<int, \App\Models\ConfiguracionUsuario> $configuraciones
  * @property-read \App\Models\Catalogo|null $estatus
  */
-class Usuario extends Authenticatable
+class Usuario extends Authenticatable implements FirmaActor
 {
     /** @use HasFactory<\Database\Factories\UsuarioFactory> */
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes, TracksAuditChanges;
@@ -278,5 +279,52 @@ class Usuario extends Authenticatable
                 event: $actual instanceof ConfiguracionUsuario ? 'updated' : 'created',
             );
         }
+    }
+
+    public function firmaActorId(): int|string
+    {
+        return $this->id;
+    }
+
+    public function firmaActorTipo(): string
+    {
+        return $this->getMorphClass();
+    }
+
+    public function firmaActorNombre(): string
+    {
+        return trim(implode(' ', array_filter([
+            $this->nombres,
+            $this->apellido_paterno,
+            $this->apellido_materno,
+        ], static fn (?string $parte): bool => $parte !== null && trim($parte) !== '')));
+    }
+
+    public function firmaActorCorreo(): ?string
+    {
+        return trim($this->correo) !== '' ? $this->correo : null;
+    }
+
+    public function firmaActorRfc(): ?string
+    {
+        $rfc = $this->getConfig('rfc');
+
+        return is_string($rfc) && trim($rfc) !== ''
+            ? strtoupper(trim($rfc))
+            : null;
+    }
+
+    public function firmaActorCurp(): ?string
+    {
+        $curp = $this->getConfig('curp');
+
+        return is_string($curp) && trim($curp) !== ''
+            ? strtoupper(trim($curp))
+            : null;
+    }
+
+    public function tienePermisoFirma(string $permiso): bool
+    {
+        return $this->hasPermission($permiso);
     }
 }
