@@ -1,6 +1,51 @@
 'use strict';
 
 var KTErrorsTable = (function () {
+    const payloadStore = new Map();
+    let clickListenerBound = false;
+
+    function escapeHtmlAttr(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function applyLineWrap() {
+        const jsonEl = document.getElementById('json_content');
+        const toggleEl = document.getElementById('toggle_line_wrap');
+        if (!jsonEl || !toggleEl) {
+            return;
+        }
+        jsonEl.classList.toggle('json_code--nowrap', !toggleEl.checked);
+    }
+
+    function openPayloadModal(jsonText) {
+        const jsonEl = document.getElementById('json_content');
+        const modalPayload = document.getElementById('modal_payload');
+        if (!jsonEl || !modalPayload) {
+            return;
+        }
+
+        jsonEl.textContent = jsonText || '{}';
+        applyLineWrap();
+
+        const KTModalRef = window.KTModal || (typeof KTModal !== 'undefined' ? KTModal : null);
+        if (KTModalRef) {
+            const modal = typeof KTModalRef.getOrCreateInstance === 'function'
+                ? KTModalRef.getOrCreateInstance(modalPayload)
+                : KTModalRef.getInstance?.(modalPayload);
+            if (modal && typeof modal.show === 'function') {
+                modal.show();
+                return;
+            }
+        }
+
+        modalPayload.classList.remove('hidden');
+    }
+
     var init = function () {
 
         if (typeof window.KTDataTable === 'undefined') {
@@ -14,6 +59,25 @@ var KTErrorsTable = (function () {
             return;
         }
         const API_URL = configEl.dataset.apiUrl;
+
+        if (!clickListenerBound) {
+            document.addEventListener('click', function (e) {
+                const btn = e.target.closest('.js-show-error-payload');
+                if (!btn) {
+                    return;
+                }
+                const id = btn.getAttribute('data-error-id') || '';
+                const json = payloadStore.get(id) ?? '{}';
+                openPayloadModal(json);
+            });
+
+            const toggleEl = document.getElementById('toggle_line_wrap');
+            if (toggleEl) {
+                toggleEl.addEventListener('change', applyLineWrap);
+            }
+
+            clickListenerBound = true;
+        }
 
 
         // 1. INICIALIZAR TABLA
@@ -83,8 +147,13 @@ var KTErrorsTable = (function () {
                 },
                 payload_json: {
                     title: 'Trace', render: function (val, row) {
-                        const json = encodeURIComponent(row.payload_json);
-                        return `<div class="flex justify-end"><button class="btn btn-icon btn-sm btn-light-info" onclick="showPayload('${json}')" title="Ver Datos"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg></button></div>`;
+                        const id = String(row.id ?? '');
+                        const rawPayload = typeof row.payload_json === 'string'
+                            ? row.payload_json
+                            : JSON.stringify(row.payload_json ?? {}, null, 2);
+                        payloadStore.set(id, rawPayload);
+
+                        return `<div class="flex justify-end"><button type="button" class="btn btn-icon btn-sm btn-light-info js-show-error-payload" data-error-id="${escapeHtmlAttr(id)}" title="Ver Datos"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg></button></div>`;
                     }
                 }
             },
@@ -107,17 +176,17 @@ var KTErrorsTable = (function () {
         }
     };
 
-    return { init: function () { init(); } };
+    return {
+        init: function () { init(); },
+        openPayloadModal: openPayloadModal
+    };
 })();
 
 // Modal
 window.showPayload = function (encodedJson) {
     var json = decodeURIComponent(encodedJson);
-    document.getElementById('json_content').textContent = json;
-    const modalPayload = document.getElementById('modal_payload');
-    const modal = KTModal.getInstance(modalPayload);
-    modal?.show();
-}
+    KTErrorsTable.openPayloadModal(json);
+};
 window.closeModal = function () {
     document.getElementById('modal_payload').classList.add('hidden');
 }

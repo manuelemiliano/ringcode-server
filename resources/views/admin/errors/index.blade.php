@@ -137,38 +137,46 @@
      <!-- End of Container -->
 <style>
 .json_code {
-    /* 2. La Magia para JSON (IMPORTANTE) */
     width: 100%;
-    white-space: pre-wrap;       /* Conserva saltos de línea y espacios, PERO ajusta al ancho */
-    overflow-wrap: break-word;   /* Rompe cadenas largas (hashes, tokens, base64) */
-    word-wrap: break-word;       /* Compatibilidad extra */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     padding: 15px;
     font-family: 'Consolas', 'Monaco', monospace;
-    font-size: 14px;
-    background-color: #ffffffff;   /* Fondo oscuro (estilo VS Code) */
-    color: #4e4e4eff;              /* Color de string JSON típico */
+    font-size: 13px;
+    background-color: #f9fafb;
+    color: #1e293b;
     border-radius: 6px;
-    border: 1px solid #c7c7c7ff;
+    border: 1px solid #dbdfe9;
+}
+.json_code.json_code--nowrap {
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+    overflow-x: auto;
 }
 </style>
      <!-- Modales -->
      <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_payload">
-      <div class="kt-modal-content max-w-[500px] w-full">
+      <div class="kt-modal-content max-w-[600px] w-full">
        <div class="kt-modal-header">
-        <h3 class="kt-modal-title">Payload JSON</h3>
-        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
+        <h3 class="kt-modal-title">Payload JSON / Stack Trace</h3>
+        <button type="button" class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
          <i class="ki-filled ki-cross">
          </i>
         </button>
        </div>
-        <div class="kt-modal-body max-h-[200px] pe-2">
-        <div class="rounded-lg bg-muted w-full grow h-[600px] json_code" id="json_content">
+        <div class="kt-modal-body max-h-[400px] overflow-y-auto pe-2">
+         <pre class="json_code" id="json_content"></pre>
         </div>
-        </div>
-       <div class="kt-modal-footer gap-2.5 justify-end">
-        <a class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="true">
+       <div class="kt-modal-footer gap-2.5 justify-between">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+         <input type="checkbox" id="toggle_line_wrap" class="kt-switch kt-switch-sm" checked>
+         <span class="text-xs font-medium text-secondary-foreground">Ajuste de línea</span>
+        </label>
+        <button type="button" class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="true">
           Cerrar
-        </a>
+        </button>
       </div>
       </div>
      </div>
