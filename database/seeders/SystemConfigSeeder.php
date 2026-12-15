@@ -285,5 +285,210 @@ class SystemConfigSeeder extends Seeder
             ]);
         }
 
+        // --- GRUPO: FIRMA ELECTRÓNICA ---
+        // firstOrCreate para preservar la configuración visual realizada por el administrador.
+        $firmaSettings = [
+            [
+                'clave' => 'firma_electronica_enabled',
+                'valor' => 'true',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Habilita o deshabilita globalmente el módulo de Firma Electrónica Avanzada.',
+            ],
+            [
+                'clave' => 'firma_electronica_driver',
+                'valor' => 'openssl_efirma',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Motor criptográfico activo (ej. openssl_efirma, local_mock).',
+            ],
+            [
+                'clave' => 'firma_electronica_require_rfc_match',
+                'valor' => 'true',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir que el RFC del certificado X.509 coincida con el del usuario firmante.',
+            ],
+            [
+                'clave' => 'firma_electronica_require_curp_match',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Exigir que la CURP del certificado X.509 coincida con la del usuario firmante.',
+            ],
+            [
+                'clave' => 'firma_electronica_verify_ca_chain',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Validar la cadena de confianza del certificado contra el bundle CA cargado en MinIO.',
+            ],
+            [
+                'clave' => 'firma_electronica_ca_bundle_path',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Ruta en MinIO/S3 del bundle PEM de certificados raíz/intermedios de la Autoridad Certificadora.',
+            ],
+            [
+                'clave' => 'firma_electronica_certificado_alerta_vencimiento_dias',
+                'valor' => '30',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'number',
+                'descripcion' => 'Días previos al vencimiento para mostrar alerta de certificado próximo a vencer.',
+            ],
+            [
+                'clave' => 'firma_electronica_default_algorithm',
+                'valor' => 'SHA-256',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Algoritmo de digestión por defecto para firmas electrónicas (SHA-256, SHA-384, SHA-512).',
+            ],
+            [
+                'clave' => 'firma_electronica_allowed_algorithms',
+                'valor' => '["SHA-256","SHA-384","SHA-512"]',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'array',
+                'descripcion' => 'Lista de algoritmos criptográficos permitidos.',
+            ],
+            [
+                'clave' => 'firma_electronica_allow_server_side_mode',
+                'valor' => 'true',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Permitir firma efímera en memoria del lado del servidor.',
+            ],
+            [
+                'clave' => 'firma_electronica_allow_client_side_mode',
+                'valor' => 'true',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Permitir firma zero-knowledge en navegador (WebCrypto) con verificación en servidor.',
+            ],
+            [
+                'clave' => 'firma_electronica_revocation_enabled',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Habilitar verificación de revocación de certificados ante CA (OCSP/CRL).',
+            ],
+            [
+                'clave' => 'firma_electronica_revocation_driver',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Verificador de revocación activo (http_ocsp_crl o vacío para null).',
+            ],
+            [
+                'clave' => 'firma_electronica_ocsp_url',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'URL del respondedor OCSP de la Autoridad Certificadora.',
+            ],
+            [
+                'clave' => 'firma_electronica_crl_url',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'URL de la Lista de Certificados Revocados (CRL) de la Autoridad Certificadora.',
+            ],
+            [
+                'clave' => 'firma_electronica_ca_api_token',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Token de autenticación opcional para endpoints CA (almacenado cifrado).',
+            ],
+            [
+                'clave' => 'firma_electronica_revocation_fail_open',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Permitir firmar cuando el endpoint OCSP/CRL no responda (false = fail-closed recomendado en producción).',
+            ],
+            [
+                'clave' => 'firma_electronica_revocation_timeout_seconds',
+                'valor' => '10',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'number',
+                'descripcion' => 'Tiempo máximo de espera (segundos) para consultas OCSP/CRL.',
+            ],
+            [
+                'clave' => 'firma_electronica_revocation_cache_ttl_seconds',
+                'valor' => '3600',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'number',
+                'descripcion' => 'Segundos de caché para el estado de revocación por número de serie.',
+            ],
+            [
+                'clave' => 'firma_electronica_timestamp_enabled',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Habilitar sellado de tiempo RFC 3161 / PSC NOM-151.',
+            ],
+            [
+                'clave' => 'firma_electronica_timestamp_required',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Requerir constancia de sellado de tiempo obligatoria para completar firmas.',
+            ],
+            [
+                'clave' => 'firma_electronica_timestamp_driver',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Driver de sellado de tiempo (rfc3161_http o vacío para null).',
+            ],
+            [
+                'clave' => 'firma_electronica_tsa_url',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'URL del servidor de sellado de tiempo (TSA / PSC NOM-151).',
+            ],
+            [
+                'clave' => 'firma_electronica_tsa_username',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Usuario de autenticación HTTP Basic para el servidor TSA.',
+            ],
+            [
+                'clave' => 'firma_electronica_tsa_password',
+                'valor' => '',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'string',
+                'descripcion' => 'Contraseña del servidor TSA (almacenada cifrada).',
+            ],
+            [
+                'clave' => 'firma_electronica_timestamp_timeout_seconds',
+                'valor' => '15',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'number',
+                'descripcion' => 'Tiempo máximo de espera (segundos) para solicitudes al servidor TSA.',
+            ],
+            [
+                'clave' => 'firma_electronica_store_user_certificates',
+                'valor' => 'true',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Permitir bóveda personal de certificados públicos (.cer) por usuario en MinIO.',
+            ],
+            [
+                'clave' => 'firma_electronica_store_timestamp_tokens',
+                'valor' => 'false',
+                'categoria' => \App\Services\FirmaElectronica\FirmaElectronicaConfigResolver::CATEGORIA,
+                'tipo_dato' => 'boolean',
+                'descripcion' => 'Respaldar archivos de constancia de tiempo (.tst) en MinIO.',
+            ],
+        ];
+
+        foreach ($firmaSettings as $firmaSetting) {
+            ConfiguracionSistema::firstOrCreate(['clave' => $firmaSetting['clave']], $firmaSetting);
+        }
+
     }
 }

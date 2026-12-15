@@ -16,6 +16,11 @@ use App\Services\Audit\AuditRetentionService;
 use App\Services\Audit\AuditSampler;
 use App\Services\Audit\AuditSanitizer;
 use App\Services\Audit\CorrelationContext;
+use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
+use App\Services\FirmaElectronica\FirmaElectronicaDiagnosticoService;
+use App\Services\FirmaElectronica\FirmaElectronicaManager;
+use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
+use App\Services\FirmaElectronica\Support\X509CertificateParser;
 use App\Services\Navigation\UserMenuRegistry;
 use App\Services\Organigrama\OrganigramaService;
 use App\Services\Routing\PublicSiteRegistry;
@@ -55,6 +60,12 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(OrganigramaService::class);
         $this->app->alias(OrganigramaService::class, 'framework.organigrama');
+
+        $this->app->singleton(FirmaElectronicaConfigResolver::class);
+        $this->app->singleton(FirmaElectronicaStorageService::class);
+        $this->app->singleton(X509CertificateParser::class);
+        $this->app->singleton(FirmaElectronicaManager::class);
+        $this->app->singleton(FirmaElectronicaDiagnosticoService::class);
     }
 
     /**

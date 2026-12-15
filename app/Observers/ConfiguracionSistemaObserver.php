@@ -6,6 +6,7 @@ namespace App\Observers;
 
 use App\Models\ConfiguracionSistema;
 use App\Services\Audit\AuditPolicyResolver;
+use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
 use Illuminate\Support\Facades\Cache;
 
 class ConfiguracionSistemaObserver
@@ -44,6 +45,10 @@ class ConfiguracionSistemaObserver
             || in_array($config->clave, self::AUDIT_RELATED_KEYS, true)
         ) {
             $this->resolver->flushCache();
+        }
+
+        if (str_starts_with($config->clave, 'firma_electronica_')) {
+            app(FirmaElectronicaConfigResolver::class)->flushCache();
         }
     }
 }
