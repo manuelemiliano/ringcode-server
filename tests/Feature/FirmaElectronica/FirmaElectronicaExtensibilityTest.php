@@ -10,9 +10,11 @@ use App\Contracts\FirmaElectronica\FirmaDriver;
 use App\Contracts\FirmaElectronica\FirmaElectronicaContract;
 use App\Contracts\FirmaElectronica\FirmaPostProcessor;
 use App\Enums\FirmaElectronica\AlgoritmoFirma;
+use App\Events\FirmaElectronica\DocumentoFirmado;
 use App\Events\FirmaElectronica\FirmaFallida;
 use App\Events\FirmaElectronica\FirmaSolicitada;
 use App\Exceptions\FirmaElectronica\FirmaNoAutorizadaException;
+use App\Http\Middleware\CheckActiveSession;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Usuario;
@@ -216,6 +218,51 @@ class FirmaElectronicaExtensibilityTest extends TestCase
         );
 
         $this->assertSame('custom_mock_ext', $resultado->driver);
+
+        // El driver extendido también debe exponerse en la UI administrativa de configuración
+        $admin = $this->crearUsuarioConPermiso('firma_electronica.config.view');
+        $this->withoutMiddleware([CheckActiveSession::class])
+            ->actingAs($admin)
+            ->get(route('admin.firma-electronica.config.index'))
+            ->assertOk()
+            ->assertSee('custom_mock_ext')
+            ->assertSee('Custom Mock Driver');
+    }
+
+    public function test_listener_documento_firmado_filtrado_por_contexto(): void
+    {
+        $usuario = $this->crearUsuarioConPermiso('firma_electronica.sign');
+        $material = OpenSslTestCertificateFactory::createSelfSigned();
+
+        $capturados = [];
+        Event::listen(DocumentoFirmado::class, static function (DocumentoFirmado $event) use (&$capturados): void {
+            if ($event->registro->contexto === 'paquete.solo_este') {
+                $capturados[] = $event->registro->uuid;
+            }
+        });
+
+        /** @var FirmaElectronicaContract $service */
+        $service = app(FirmaElectronicaContract::class);
+
+        $service->firmar(
+            new FirmaSolicitudData('paquete.otro', $usuario, new FirmaPayloadData('doc', 1, '||otro||')),
+            CredencialesFirmaData::fromArchivosServidor(
+                $material['key_der_pkcs8_encrypted'],
+                $material['passphrase'],
+                $material['cert_der'],
+            ),
+        );
+
+        $resTarget = $service->firmar(
+            new FirmaSolicitudData('paquete.solo_este', $usuario, new FirmaPayloadData('doc', 2, '||este||')),
+            CredencialesFirmaData::fromArchivosServidor(
+                $material['key_der_pkcs8_encrypted'],
+                $material['passphrase'],
+                $material['cert_der'],
+            ),
+        );
+
+        $this->assertSame([$resTarget->registroUuid], $capturados);
     }
 
     private function crearUsuarioConPermiso(string $slug): Usuario

@@ -11,6 +11,9 @@ parameters:
     
     # Ignorar errores comunes de Eloquent si es necesario
     ignoreErrors:
+        -
+            identifier: trait.unused
+            path: app/Traits/TieneFirmasElectronicas.php
         #- '#Call to an undefined method App\\Models\\User::.*#'
         
     excludePaths:

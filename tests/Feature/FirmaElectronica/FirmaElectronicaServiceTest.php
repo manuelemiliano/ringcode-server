@@ -11,8 +11,10 @@ use App\Events\FirmaElectronica\DocumentoFirmado;
 use App\Events\FirmaElectronica\FirmaFallida;
 use App\Events\FirmaElectronica\FirmaSolicitada;
 use App\Events\FirmaElectronica\FirmaVerificada;
+use App\Exceptions\FirmaElectronica\CertificadoRevocadoException;
 use App\Exceptions\FirmaElectronica\FirmaNoAutorizadaException;
 use App\Exceptions\FirmaElectronica\IdentidadFirmanteNoCoincideException;
+use App\Exceptions\FirmaElectronica\LlavePrivadaInvalidaException;
 use App\Models\FirmaElectronicaRegistro;
 use App\Models\Permission;
 use App\Models\Role;
@@ -26,6 +28,8 @@ use App\Services\FirmaElectronica\FirmaElectronicaService;
 use Database\Seeders\FirmaElectronicaPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\OpenSslTestCertificateFactory;
 use Tests\TestCase;
@@ -278,6 +282,93 @@ class FirmaElectronicaServiceTest extends TestCase
         $this->assertNull($credenciales->llavePrivadaContenido());
         $this->assertNull($credenciales->passphrase());
         Event::assertDispatched(FirmaFallida::class, fn (FirmaFallida $e): bool => $e->codigoMotivo === 'rfc_no_coincide');
+    }
+
+    public function test_rechaza_certificado_revocado_via_ocsp_http_mock(): void
+    {
+        Event::fake([FirmaFallida::class]);
+        config()->set('firma_electronica.policies.revocation.enabled', true);
+        config()->set('firma_electronica.policies.revocation.driver', 'http_ocsp_crl');
+        config()->set('firma_electronica.policies.revocation.ocsp_url', 'https://ocsp.sat.test/status');
+        config()->set('firma_electronica.policies.revocation.fail_open', false);
+
+        Http::fake([
+            'https://ocsp.sat.test/status' => Http::response([
+                'status' => 'revoked',
+                'message' => 'Certificado revocado por la CA.',
+            ], 200),
+        ]);
+
+        $usuario = $this->crearUsuarioConPermisos(['firma_electronica.sign']);
+        $material = OpenSslTestCertificateFactory::createSelfSigned();
+
+        /** @var FirmaElectronicaContract $service */
+        $service = app(FirmaElectronicaContract::class);
+
+        $credenciales = CredencialesFirmaData::fromArchivosServidor(
+            llavePrivadaContenido: $material['key_der_pkcs8_encrypted'],
+            passphrase: $material['passphrase'],
+            certificadoContenido: $material['cert_der'],
+        );
+
+        try {
+            $service->firmar(
+                new FirmaSolicitudData('framework.ocsp', $usuario, new FirmaPayloadData('doc', 1, 'cadena')),
+                $credenciales,
+            );
+            $this->fail('Se esperaba CertificadoRevocadoException cuando OCSP reporta estado revocado.');
+        } catch (CertificadoRevocadoException $e) {
+            $this->assertSame('certificado_revocado', $e->codigoAuditable());
+        }
+
+        $this->assertNull($credenciales->llavePrivadaContenido());
+        $this->assertNull($credenciales->passphrase());
+        Event::assertDispatched(FirmaFallida::class, fn (FirmaFallida $e): bool => $e->codigoMotivo === 'certificado_revocado');
+    }
+
+    public function test_no_filtra_secretos_en_logs_ni_en_evento_firma_fallida(): void
+    {
+        $logsCapturados = [];
+        Log::listen(static function (\Illuminate\Log\Events\MessageLogged $event) use (&$logsCapturados): void {
+            $logsCapturados[] = $event->message.' '.json_encode($event->context);
+        });
+
+        $eventosFallidos = [];
+        Event::listen(FirmaFallida::class, static function (FirmaFallida $event) use (&$eventosFallidos): void {
+            $eventosFallidos[] = $event;
+        });
+
+        $usuario = $this->crearUsuarioConPermisos(['firma_electronica.sign']);
+        $material = OpenSslTestCertificateFactory::createSelfSigned(passphrase: 'ClaveUltraSecretaSAT999!');
+
+        /** @var FirmaElectronicaContract $service */
+        $service = app(FirmaElectronicaContract::class);
+
+        $credenciales = CredencialesFirmaData::fromArchivosServidor(
+            llavePrivadaContenido: $material['key_pem_encrypted'],
+            passphrase: 'ClaveIncorrectaUltraSecreta888!',
+            certificadoContenido: $material['cert_pem'],
+        );
+
+        try {
+            $service->firmar(
+                new FirmaSolicitudData('framework.noleak', $usuario, new FirmaPayloadData('doc', 1, 'cadena')),
+                $credenciales,
+            );
+            $this->fail('Se esperaba LlavePrivadaInvalidaException.');
+        } catch (LlavePrivadaInvalidaException $e) {
+            $this->assertSame('llave_incorrecta', $e->codigoAuditable());
+        }
+
+        $this->assertCount(1, $eventosFallidos);
+        $serializadoEvento = json_encode($eventosFallidos[0]) ?: '';
+        $this->assertStringNotContainsString('ClaveIncorrectaUltraSecreta888!', $serializadoEvento);
+        $this->assertStringNotContainsString('PRIVATE KEY', $serializadoEvento);
+
+        foreach ($logsCapturados as $lineaLog) {
+            $this->assertStringNotContainsString('ClaveIncorrectaUltraSecreta888!', $lineaLog);
+            $this->assertStringNotContainsString('PRIVATE KEY', $lineaLog);
+        }
     }
 
     /**
