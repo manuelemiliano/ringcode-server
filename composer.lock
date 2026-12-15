@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/activemediacdmx/addressform.git",
-                "reference": "d87c00de750ffc08b450a669326e990cb76b7307"
+                "reference": "847005b251b04fe5f5a85da79ec000ed1ab59c07"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/activemediacdmx/addressform/zipball/d87c00de750ffc08b450a669326e990cb76b7307",
-                "reference": "d87c00de750ffc08b450a669326e990cb76b7307",
+                "url": "https://api.github.com/repos/activemediacdmx/addressform/zipball/847005b251b04fe5f5a85da79ec000ed1ab59c07",
+                "reference": "847005b251b04fe5f5a85da79ec000ed1ab59c07",
                 "shasum": ""
             },
             "require": {
@@ -74,7 +74,7 @@
                 "source": "https://github.com/activemediacdmx/addressform/tree/main",
                 "issues": "https://github.com/activemediacdmx/addressform/issues"
             },
-            "time": "2026-12-06T09:28:39+00:00"
+            "time": "2026-12-15T15:07:25+00:00"
         },
         {
             "name": "aws/aws-crt-php",
