@@ -33,9 +33,13 @@ use App\Http\Middleware\Api\VerifyWebhookSignature;
 use App\Http\Controllers\Admin\SystemErrorController;
 use App\Http\Controllers\Admin\ArchitectureController;
 use App\Http\Controllers\Admin\DatabaseBackupController;
+use App\Http\Controllers\Admin\FirmaElectronicaConfigController;
+use App\Http\Controllers\Admin\FirmaElectronicaRegistroController;
 use App\Http\Controllers\Admin\Organigrama\OrganigramaAreasController;
 use App\Http\Controllers\Admin\Organigrama\OrganigramaController;
 use App\Http\Controllers\Admin\Organigrama\OrganigramaImportacionController;
+use App\Http\Controllers\FirmaElectronica\FirmaElectronicaController;
+use App\Http\Controllers\FirmaElectronica\MiCertificadoFirmaController;
 
 
 
@@ -647,6 +651,78 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
     Route::delete('/perfil/api-tokens/{id}', [ApiTokenController::class, 'destroy'])
         ->middleware('can:api.tokens.manage')
         ->name('profile.api_tokens.destroy');
+
+    // Módulo Transversal de Firma Electrónica (FEA / FAE)
+    if (config('firma_electronica.routes.enabled', true)) {
+        Route::prefix('admin/firma-electronica')->name('admin.firma-electronica.')->group(function () {
+            Route::get('/configuracion', [FirmaElectronicaConfigController::class, 'index'])
+                ->middleware('can:firma_electronica.config.view')
+                ->name('config.index');
+            Route::put('/configuracion', [FirmaElectronicaConfigController::class, 'update'])
+                ->middleware('can:firma_electronica.config.edit')
+                ->name('config.update');
+            Route::post('/configuracion/ca-bundle', [FirmaElectronicaConfigController::class, 'storeCaBundle'])
+                ->middleware('can:firma_electronica.config.edit')
+                ->name('config.ca-bundle.store');
+            Route::delete('/configuracion/ca-bundle', [FirmaElectronicaConfigController::class, 'destroyCaBundle'])
+                ->middleware('can:firma_electronica.config.edit')
+                ->name('config.ca-bundle.destroy');
+            Route::post('/configuracion/probar-conexion', [FirmaElectronicaConfigController::class, 'probarConexion'])
+                ->middleware('can:firma_electronica.config.test')
+                ->name('config.test');
+
+            Route::get('/registros', [FirmaElectronicaRegistroController::class, 'index'])
+                ->middleware('can:firma_electronica.registros.view')
+                ->name('registros.index');
+            Route::post('/registros/{uuid}/verificar', [FirmaElectronicaRegistroController::class, 'verificar'])
+                ->middleware('can:firma_electronica.registros.view')
+                ->name('registros.verify');
+        });
+
+        Route::prefix('perfil/firma-electronica')
+            ->name('firma-electronica.mis-certificados.')
+            ->controller(MiCertificadoFirmaController::class)
+            ->group(function () {
+                Route::get('/', 'index')
+                    ->middleware('can:firma_electronica.certificados.view')
+                    ->name('index');
+                Route::post('/certificados', 'store')
+                    ->middleware('can:firma_electronica.certificados.manage')
+                    ->name('store');
+                Route::patch('/certificados/{certificado:uuid}/predeterminado', 'setDefault')
+                    ->middleware('can:firma_electronica.certificados.manage')
+                    ->name('default');
+                Route::post('/certificados/{certificado:uuid}/verificar', 'verify')
+                    ->middleware('can:firma_electronica.certificados.verify')
+                    ->name('verify');
+                Route::post('/certificados/{certificado:uuid}/probar-llave', 'testKey')
+                    ->middleware('can:firma_electronica.certificados.verify')
+                    ->name('test-key');
+                Route::delete('/certificados/{certificado:uuid}', 'destroy')
+                    ->middleware('can:firma_electronica.certificados.manage')
+                    ->name('destroy');
+            });
+
+        $firmaPrefix = is_string(config('firma_electronica.routes.prefix'))
+            ? trim((string) config('firma_electronica.routes.prefix'), '/')
+            : 'firma-electronica';
+
+        Route::prefix($firmaPrefix !== '' ? $firmaPrefix : 'firma-electronica')
+            ->name('firma-electronica.')
+            ->middleware('throttle:15,1')
+            ->controller(FirmaElectronicaController::class)
+            ->group(function () {
+                Route::post('/previsualizar-certificado', 'previsualizarCertificado')
+                    ->middleware('can:firma_electronica.sign')
+                    ->name('preview');
+                Route::post('/firmar', 'firmar')
+                    ->middleware('can:firma_electronica.sign')
+                    ->name('sign');
+                Route::post('/verificar', 'verificar')
+                    ->middleware('can:firma_electronica.verify')
+                    ->name('verify');
+            });
+    }
 });
 
 Route::prefix('v1')->group(function () {

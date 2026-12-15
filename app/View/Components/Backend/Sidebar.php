@@ -59,14 +59,19 @@ class Sidebar extends Component
             [
                 'title' => 'Personal',
                 'icon' => 'ki-profile-circle',
-                'permission' => 'edicion.perfil', // Permiso padre
-                'active_prefixes' => ['profile'], // Para mantener abierto el acordeón
+                'any_permission' => ['edicion.perfil', 'firma_electronica.certificados.view'],
+                'active_prefixes' => ['profile', 'firma-electronica.mis-certificados'], // Para mantener abierto el acordeón
                 'submenu' => [
                     [
                         'title' => 'Mi Perfil',
                         'route' => 'profile.edit',
                         'permission' => 'edicion.perfil',
-                    ]
+                    ],
+                    [
+                        'title' => 'Mi Firma Electrónica',
+                        'route' => 'firma-electronica.mis-certificados.index',
+                        'permission' => 'firma_electronica.certificados.view',
+                    ],
                 ]
             ],
 
@@ -89,6 +94,7 @@ class Sidebar extends Component
                     'admin.logs',
                     'admin.catalogos',
                     'admin.backups',
+                    'admin.firma-electronica',
                 ],
                 // Lista de permisos: Si el usuario tiene ALGUNO de estos, ve el padre
                 'any_permission' => [
@@ -96,6 +102,7 @@ class Sidebar extends Component
                     'users.view', 'horizon.view', 'reverb.view', 'sessions.manage', 'audit.search',
                     'audit.view', 'audit.policies.manage', 'audit.retention.manage',
                     'catalogos.view', 'system.errors', 'architecture.view', 'backup.view',
+                    'firma_electronica.config.view', 'firma_electronica.registros.view',
                 ],
                 'submenu' => [
                     // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
@@ -156,6 +163,23 @@ class Sidebar extends Component
                     ['title' => 'Registro de accesos', 'route' => 'admin.logs.index', 'permission' => 'audit.view'],
                     ['title' => 'Catálogos', 'route' => 'admin.catalogos.index', 'permission' => 'catalogos.view'],
                     ['title' => 'Database Backup', 'route' => 'admin.backups.index', 'permission' => 'backup.view', 'active_prefixes' => ['admin.backups']],
+                    [
+                        'title' => 'Firma Electrónica',
+                        'active_prefixes' => ['admin.firma-electronica'],
+                        'any_permission' => ['firma_electronica.config.view', 'firma_electronica.registros.view'],
+                        'submenu' => [
+                            [
+                                'title' => 'Configuración (CA / TSA)',
+                                'route' => 'admin.firma-electronica.config.index',
+                                'permission' => 'firma_electronica.config.view',
+                            ],
+                            [
+                                'title' => 'Bitácora de Firmas',
+                                'route' => 'admin.firma-electronica.registros.index',
+                                'permission' => 'firma_electronica.registros.view',
+                            ],
+                        ],
+                    ],
                 ]
             ],
 
