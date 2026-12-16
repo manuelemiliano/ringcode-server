@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\FirmaElectronica;
 
+use App\Enums\FirmaElectronica\AlgoritmoFirma;
 use App\Services\FirmaElectronica\Data\DiagnosticoConexionData;
 use App\Services\FirmaElectronica\Revocacion\OcspRfc6960Codec;
 use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
+use App\Services\FirmaElectronica\Timestamp\Rfc3161HttpTimestampAuthority;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -16,6 +18,7 @@ class FirmaElectronicaDiagnosticoService
         private readonly FirmaElectronicaConfigResolver $config,
         private readonly FirmaElectronicaStorageService $storage,
         private readonly OcspRfc6960Codec $ocspCodec,
+        private readonly Rfc3161HttpTimestampAuthority $tsa,
     ) {}
 
     public function probarMinio(): DiagnosticoConexionData
@@ -56,7 +59,7 @@ class FirmaElectronicaDiagnosticoService
             );
         }
 
-        return $this->probeHttpEndpoint('tsa', $endpoint, $this->config->timestampTimeoutSeconds());
+        return $this->probeTsaEndpoint('tsa', $endpoint, $this->config->timestampTimeoutSeconds());
     }
 
     /**
@@ -93,6 +96,50 @@ class FirmaElectronicaDiagnosticoService
                 mensaje: $reachable
                     ? "Endpoint OCSP alcanzable (HTTP {$response->status()})."
                     : "Endpoint OCSP respondió con error HTTP {$response->status()}.",
+            );
+        } catch (Throwable $e) {
+            return new DiagnosticoConexionData(
+                exitoso: false,
+                servicio: $servicio,
+                endpoint: $endpoint,
+                latenciaMs: round((microtime(true) - $start) * 1000, 2),
+                mensaje: 'Error de conectividad: '.$e->getMessage(),
+            );
+        }
+    }
+
+    private function probeTsaEndpoint(string $servicio, string $endpoint, int $timeoutSeconds): DiagnosticoConexionData
+    {
+        $start = microtime(true);
+
+        try {
+            $tsq = $this->tsa->buildTimeStampReq(hash('sha256', 'probe'), AlgoritmoFirma::SHA256);
+            $request = Http::timeout($timeoutSeconds)
+                ->withHeaders([
+                    'Accept' => 'application/timestamp-reply',
+                ]);
+
+            $username = $this->config->tsaUsername();
+            if ($username !== null && $username !== '') {
+                $request = $request->withBasicAuth($username, $this->config->tsaPassword() ?? '');
+            }
+
+            $response = $request
+                ->withBody($tsq, 'application/timestamp-query')
+                ->post($endpoint);
+            $latency = round((microtime(true) - $start) * 1000, 2);
+
+            $reachable = $response->successful() || in_array($response->status(), [400, 401, 403, 405], true);
+
+            return new DiagnosticoConexionData(
+                exitoso: $reachable,
+                servicio: $servicio,
+                endpoint: $endpoint,
+                httpStatus: $response->status(),
+                latenciaMs: $latency,
+                mensaje: $reachable
+                    ? "Endpoint TSA alcanzable (HTTP {$response->status()})."
+                    : "Endpoint TSA respondió con error HTTP {$response->status()}.",
             );
         } catch (Throwable $e) {
             return new DiagnosticoConexionData(
