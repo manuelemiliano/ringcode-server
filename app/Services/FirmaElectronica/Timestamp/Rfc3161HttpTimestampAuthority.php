@@ -9,8 +9,10 @@ use App\Enums\FirmaElectronica\AlgoritmoFirma;
 use App\Exceptions\FirmaElectronica\SelloTiempoException;
 use App\Services\FirmaElectronica\Data\SelloTiempoData;
 use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
+use App\Services\FirmaElectronica\Support\FirmaElectronicaHttpClient;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Throwable;
 
 class Rfc3161HttpTimestampAuthority implements TimestampAuthority
@@ -37,16 +39,20 @@ class Rfc3161HttpTimestampAuthority implements TimestampAuthority
         $password = $this->config->tsaPassword();
 
         try {
-            $request = Http::timeout($timeout)
-                ->withHeaders([
-                    'Accept' => 'application/timestamp-reply',
-                ]);
+            $response = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeout,
+                static function (PendingRequest $request) use ($tsq, $username, $password, $tsaUrl): Response {
+                    $request = $request->withHeaders([
+                        'Accept' => 'application/timestamp-reply',
+                    ]);
 
-            if ($username !== null && $username !== '') {
-                $request = $request->withBasicAuth($username, $password ?? '');
-            }
+                    if ($username !== null && $username !== '') {
+                        $request = $request->withBasicAuth($username, $password ?? '');
+                    }
 
-            $response = $request->withBody($tsq, 'application/timestamp-query')->post($tsaUrl);
+                    return $request->withBody($tsq, 'application/timestamp-query')->post($tsaUrl);
+                },
+            )['response'];
 
             if (! $response->successful()) {
                 throw new SelloTiempoException(

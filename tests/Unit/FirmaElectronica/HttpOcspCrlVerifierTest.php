@@ -10,6 +10,7 @@ use App\Services\FirmaElectronica\Revocacion\HttpOcspCrlVerifier;
 use App\Services\FirmaElectronica\Revocacion\OcspRfc6960Codec;
 use App\Services\FirmaElectronica\Support\X509CertificateParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\OpenSslTestCertificateFactory;
@@ -105,6 +106,54 @@ class HttpOcspCrlVerifierTest extends TestCase
                 && str_contains($request->header('Content-Type')[0] ?? '', 'application/ocsp-request')
                 && $request->body() === app(OcspRfc6960Codec::class)->buildProbeRequest();
         });
+    }
+
+    public function test_diagnostico_ocsp_reintenta_con_seclevel_1_ante_error_dh_key_too_small(): void
+    {
+        config()->set('firma_electronica.policies.revocation.ocsp_url', 'https://cfdi.sat.test/edofiel');
+        config()->set('firma_electronica.policies.revocation.crl_url', null);
+
+        $attempts = 0;
+        Http::fake(function () use (&$attempts) {
+            $attempts++;
+            if ($attempts === 1) {
+                throw new ConnectionException(
+                    'cURL error 35: OpenSSL/3.0.13: error:0A00018A:SSL routines::dh key too small'
+                );
+            }
+
+            return Http::response("\x30\x03\x0a\x01\x03", 200, [
+                'Content-Type' => 'application/ocsp-response',
+            ]);
+        });
+
+        $diagnostico = app(FirmaElectronicaDiagnosticoService::class);
+        $resultado = $diagnostico->probarCaRevocacion();
+
+        $this->assertTrue($resultado->exitoso);
+        $this->assertSame(200, $resultado->httpStatus);
+        $this->assertSame(2, $attempts);
+        $this->assertSame('DEFAULT:@SECLEVEL=1', $resultado->detalles['tls_compatibilidad'] ?? null);
+    }
+
+    public function test_diagnostico_ca_incluye_estado_crl_respaldo_si_ocsp_falla(): void
+    {
+        config()->set('firma_electronica.policies.revocation.ocsp_url', 'https://ocsp.sat.test/edofiel');
+        config()->set('firma_electronica.policies.revocation.crl_url', 'http://crl.sat.test/crl');
+
+        Http::fake([
+            'https://ocsp.sat.test/*' => Http::response('Bad Gateway', 502),
+            'http://crl.sat.test/*' => Http::response('', 200),
+        ]);
+
+        $diagnostico = app(FirmaElectronicaDiagnosticoService::class);
+        $resultado = $diagnostico->probarCaRevocacion();
+
+        $this->assertFalse($resultado->exitoso);
+        $this->assertSame(502, $resultado->httpStatus);
+        $this->assertIsArray($resultado->detalles['crl_respaldo'] ?? null);
+        $this->assertTrue($resultado->detalles['crl_respaldo']['exitoso']);
+        $this->assertSame('http://crl.sat.test/crl', $resultado->detalles['crl_respaldo']['endpoint']);
     }
 
     private function buildSyntheticOcspResponseDer(string $serialHex, string $status): string

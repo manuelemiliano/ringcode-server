@@ -10,10 +10,12 @@ use App\Services\FirmaElectronica\Data\CertificadoInfoData;
 use App\Services\FirmaElectronica\Data\RevocacionResultadoData;
 use App\Services\FirmaElectronica\FirmaElectronicaConfigResolver;
 use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
+use App\Services\FirmaElectronica\Support\FirmaElectronicaHttpClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Throwable;
 
 class HttpOcspCrlVerifier implements RevocacionVerifier
@@ -116,14 +118,19 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
 
             $ocspRequestDer = $this->ocspCodec->buildOcspRequest($certificado->certificadoPem, $issuerPem);
 
-            $request = Http::timeout($timeout)
-                ->accept('application/ocsp-response, application/json')
-                ->withHeaders(array_filter([
-                    'Authorization' => $token !== null ? "Bearer {$token}" : null,
-                ]))
-                ->withBody($ocspRequestDer, 'application/ocsp-request');
+            $headers = array_filter([
+                'Authorization' => $token !== null ? "Bearer {$token}" : null,
+            ]);
 
-            $response = $request->post($ocspUrl);
+            $result = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeout,
+                static fn (PendingRequest $request): Response => $request
+                    ->accept('application/ocsp-response, application/json')
+                    ->withHeaders($headers)
+                    ->withBody($ocspRequestDer, 'application/ocsp-request')
+                    ->post($ocspUrl),
+            );
+            $response = $result['response'];
 
             if (! $response->successful()) {
                 return new RevocacionResultadoData(
@@ -230,7 +237,10 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
             }
 
             try {
-                $resp = Http::timeout($timeout)->get($caIssuersUrl);
+                $resp = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                    $timeout,
+                    static fn (PendingRequest $request): Response => $request->get($caIssuersUrl),
+                )['response'];
                 if ($resp->successful() && $resp->body() !== '') {
                     $der = $this->ocspCodec->normalizeToDer($resp->body());
                     $pem = "-----BEGIN CERTIFICATE-----\n"
@@ -257,11 +267,16 @@ class HttpOcspCrlVerifier implements RevocacionVerifier
         $token = $this->config->caApiToken();
 
         try {
-            $response = Http::timeout($timeout)
-                ->withHeaders(array_filter([
-                    'Authorization' => $token !== null ? "Bearer {$token}" : null,
-                ]))
-                ->get($crlUrl);
+            $headers = array_filter([
+                'Authorization' => $token !== null ? "Bearer {$token}" : null,
+            ]);
+
+            $response = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeout,
+                static fn (PendingRequest $request): Response => $request
+                    ->withHeaders($headers)
+                    ->get($crlUrl),
+            )['response'];
 
             if (! $response->successful()) {
                 return new RevocacionResultadoData(

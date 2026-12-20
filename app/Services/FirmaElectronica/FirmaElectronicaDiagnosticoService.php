@@ -8,8 +8,10 @@ use App\Enums\FirmaElectronica\AlgoritmoFirma;
 use App\Services\FirmaElectronica\Data\DiagnosticoConexionData;
 use App\Services\FirmaElectronica\Revocacion\OcspRfc6960Codec;
 use App\Services\FirmaElectronica\Storage\FirmaElectronicaStorageService;
+use App\Services\FirmaElectronica\Support\FirmaElectronicaHttpClient;
 use App\Services\FirmaElectronica\Timestamp\Rfc3161HttpTimestampAuthority;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Throwable;
 
 class FirmaElectronicaDiagnosticoService
@@ -41,7 +43,31 @@ class FirmaElectronicaDiagnosticoService
         }
 
         if ($ocspUrl !== null && $ocspUrl !== '') {
-            return $this->probeOcspEndpoint('ca_revocacion', $ocspUrl, $this->config->revocationTimeoutSeconds());
+            $ocspResult = $this->probeOcspEndpoint('ca_revocacion', $ocspUrl, $this->config->revocationTimeoutSeconds());
+
+            if (! $ocspResult->exitoso && $crlUrl !== null && $crlUrl !== '') {
+                $crlResult = $this->probeHttpEndpoint('ca_revocacion', $crlUrl, $this->config->revocationTimeoutSeconds());
+                $detalles = $ocspResult->detalles;
+                $detalles['crl_respaldo'] = [
+                    'exitoso' => $crlResult->exitoso,
+                    'endpoint' => $crlResult->endpoint,
+                    'http_status' => $crlResult->httpStatus,
+                    'latencia_ms' => $crlResult->latenciaMs,
+                    'mensaje' => $crlResult->mensaje,
+                ];
+
+                return new DiagnosticoConexionData(
+                    exitoso: $ocspResult->exitoso,
+                    servicio: $ocspResult->servicio,
+                    endpoint: $ocspResult->endpoint,
+                    httpStatus: $ocspResult->httpStatus,
+                    latenciaMs: $ocspResult->latenciaMs,
+                    mensaje: $ocspResult->mensaje,
+                    detalles: $detalles,
+                );
+            }
+
+            return $ocspResult;
         }
 
         return $this->probeHttpEndpoint('ca_revocacion', $endpoint, $this->config->revocationTimeoutSeconds());
@@ -79,13 +105,21 @@ class FirmaElectronicaDiagnosticoService
         $start = microtime(true);
 
         try {
-            $response = Http::timeout($timeoutSeconds)
-                ->accept('application/ocsp-response, application/json')
-                ->withBody($this->ocspCodec->buildProbeRequest(), 'application/ocsp-request')
-                ->post($endpoint);
+            $probeBody = $this->ocspCodec->buildProbeRequest();
+            $result = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeoutSeconds,
+                static fn (PendingRequest $request): Response => $request
+                    ->accept('application/ocsp-response, application/json')
+                    ->withBody($probeBody, 'application/ocsp-request')
+                    ->post($endpoint),
+            );
+            $response = $result['response'];
             $latency = round((microtime(true) - $start) * 1000, 2);
 
             $reachable = $response->successful() || in_array($response->status(), [400, 401, 403, 405], true);
+            $detalles = $result['used_legacy_tls_fallback']
+                ? ['tls_compatibilidad' => FirmaElectronicaHttpClient::LEGACY_TLS_CIPHER_LIST]
+                : [];
 
             return new DiagnosticoConexionData(
                 exitoso: $reachable,
@@ -96,6 +130,7 @@ class FirmaElectronicaDiagnosticoService
                 mensaje: $reachable
                     ? "Endpoint OCSP alcanzable (HTTP {$response->status()})."
                     : "Endpoint OCSP respondió con error HTTP {$response->status()}.",
+                detalles: $detalles,
             );
         } catch (Throwable $e) {
             return new DiagnosticoConexionData(
@@ -114,22 +149,32 @@ class FirmaElectronicaDiagnosticoService
 
         try {
             $tsq = $this->tsa->buildTimeStampReq(hash('sha256', 'probe'), AlgoritmoFirma::SHA256);
-            $request = Http::timeout($timeoutSeconds)
-                ->withHeaders([
-                    'Accept' => 'application/timestamp-reply',
-                ]);
-
             $username = $this->config->tsaUsername();
-            if ($username !== null && $username !== '') {
-                $request = $request->withBasicAuth($username, $this->config->tsaPassword() ?? '');
-            }
+            $password = $this->config->tsaPassword() ?? '';
 
-            $response = $request
-                ->withBody($tsq, 'application/timestamp-query')
-                ->post($endpoint);
+            $result = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeoutSeconds,
+                static function (PendingRequest $request) use ($tsq, $username, $password, $endpoint): Response {
+                    $request = $request->withHeaders([
+                        'Accept' => 'application/timestamp-reply',
+                    ]);
+
+                    if ($username !== null && $username !== '') {
+                        $request = $request->withBasicAuth($username, $password);
+                    }
+
+                    return $request
+                        ->withBody($tsq, 'application/timestamp-query')
+                        ->post($endpoint);
+                },
+            );
+            $response = $result['response'];
             $latency = round((microtime(true) - $start) * 1000, 2);
 
             $reachable = $response->successful() || in_array($response->status(), [400, 401, 403, 405], true);
+            $detalles = $result['used_legacy_tls_fallback']
+                ? ['tls_compatibilidad' => FirmaElectronicaHttpClient::LEGACY_TLS_CIPHER_LIST]
+                : [];
 
             return new DiagnosticoConexionData(
                 exitoso: $reachable,
@@ -140,6 +185,7 @@ class FirmaElectronicaDiagnosticoService
                 mensaje: $reachable
                     ? "Endpoint TSA alcanzable (HTTP {$response->status()})."
                     : "Endpoint TSA respondió con error HTTP {$response->status()}.",
+                detalles: $detalles,
             );
         } catch (Throwable $e) {
             return new DiagnosticoConexionData(
@@ -157,11 +203,18 @@ class FirmaElectronicaDiagnosticoService
         $start = microtime(true);
 
         try {
-            $response = Http::timeout($timeoutSeconds)->head($endpoint);
+            $result = FirmaElectronicaHttpClient::sendWithLegacyTlsFallback(
+                $timeoutSeconds,
+                static fn (PendingRequest $request): Response => $request->head($endpoint),
+            );
+            $response = $result['response'];
             $latency = round((microtime(true) - $start) * 1000, 2);
 
             // Muchos respondedores OCSP/TSA rechazan HEAD con 405 Method Not Allowed, lo cual confirma conectividad HTTP
             $reachable = $response->successful() || in_array($response->status(), [400, 401, 403, 405], true);
+            $detalles = $result['used_legacy_tls_fallback']
+                ? ['tls_compatibilidad' => FirmaElectronicaHttpClient::LEGACY_TLS_CIPHER_LIST]
+                : [];
 
             return new DiagnosticoConexionData(
                 exitoso: $reachable,
@@ -172,6 +225,7 @@ class FirmaElectronicaDiagnosticoService
                 mensaje: $reachable
                     ? "Endpoint alcanzable (HTTP {$response->status()})."
                     : "Endpoint respondió con error HTTP {$response->status()}.",
+                detalles: $detalles,
             );
         } catch (Throwable $e) {
             return new DiagnosticoConexionData(
