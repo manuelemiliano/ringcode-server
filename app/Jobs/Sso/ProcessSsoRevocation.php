@@ -3,8 +3,10 @@
 namespace App\Jobs\Sso;
 
 use App\Events\UserSessionTerminated;
+use App\Models\OrganigramaDelegacion;
 use App\Models\SsoSession;
 use App\Models\Usuario;
+use App\Services\Organigrama\OrganigramaService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -149,6 +151,9 @@ class ProcessSsoRevocation implements ShouldQueue
             ->where('open', true)
             ->update(['open' => false]);
 
+        // Revocar delegaciones locales activas del usuario (como otorgante o delegado)
+        $this->revocarDelegacionesLocales($usuario, "Revocada automáticamente por evento SSO ({$razon}).");
+
         // Disparar evento WebSocket para expulsar al usuario en tiempo real
         UserSessionTerminated::dispatch($usuario->id);
 
@@ -206,6 +211,9 @@ class ProcessSsoRevocation implements ShouldQueue
                     'user_uuid' => $userUuid,
                 ]);
             }
+
+            // Revocar delegaciones locales activas del usuario (como otorgante o delegado)
+            $this->revocarDelegacionesLocales($usuario, 'Revocada automáticamente por revocación de acceso SSO.');
         } else {
             Log::channel('sso')->warning('ProcessSsoRevocation[access]: usuario no encontrado por UUID', [
                 'user_uuid' => $userUuid,
@@ -219,6 +227,44 @@ class ProcessSsoRevocation implements ShouldQueue
     }
 
     // ── Helper ────────────────────────────────────────────────────────────────
+
+    private function revocarDelegacionesLocales(Usuario $usuario, string $motivo): void
+    {
+        $delegaciones = OrganigramaDelegacion::query()
+            ->where('activo', true)
+            ->where(static function ($q) use ($usuario): void {
+                $q->where('usuario_otorgante_id', $usuario->id)
+                    ->orWhere('usuario_delegado_id', $usuario->id);
+            })
+            ->get();
+
+        if ($delegaciones->isEmpty()) {
+            return;
+        }
+
+        $organigramaService = app(OrganigramaService::class);
+        $delegadosIds = [];
+
+        foreach ($delegaciones as $delegacion) {
+            $delegacion->activo = false;
+            $delegacion->revocado_en = now();
+            $delegacion->observaciones = $motivo;
+            $delegacion->save();
+
+            $delegadosIds[$delegacion->usuario_delegado_id] = true;
+            $organigramaService->limpiarCacheDelegacionesDeUsuario($delegacion->usuario_delegado_id);
+        }
+
+        $organigramaService->limpiarCacheDelegacionesDeUsuario($usuario->id);
+
+        Log::channel('sso')->info('Delegaciones locales revocadas por evento SSO', [
+            'usuario_id' => $usuario->id,
+            'usuario_uuid' => $usuario->uuid,
+            'revocadas' => $delegaciones->count(),
+            'delegados_afectados' => array_keys($delegadosIds),
+            'motivo' => $motivo,
+        ]);
+    }
 
     private function agregarJtiABlacklist(string $jti): void
     {

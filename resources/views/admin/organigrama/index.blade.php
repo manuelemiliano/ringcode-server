@@ -81,6 +81,7 @@
             </a>
             @endcan
 
+            @if(empty($ssoOrganigramaSync))
             @can('organigrama.edit')
             <button type="button" id="btn_org_cargar_borrador" class="kt-btn kt-btn-warning kt-btn-sm hidden">
                 <i class="ki-filled ki-notepad-edit"></i>
@@ -98,10 +99,13 @@
                 Emitir versión definitiva
             </button>
             @endcan
+            @endif
         </div>
     </div>
 
-    @if($requierePassword)
+    @include('admin.organigrama.partials.sso-readonly-banner', ['ssoOrganigramaSync' => $ssoOrganigramaSync ?? false, 'versionVigente' => $versionVigente ?? null])
+
+    @if(empty($ssoOrganigramaSync) && $requierePassword)
     <div class="mb-5 rounded-lg px-4 py-3 text-sm flex items-center gap-3" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
         <i class="ki-filled ki-lock-2 text-lg" style="color: #a16207;"></i>
         <div>
@@ -241,6 +245,7 @@
             </div>
         </div>
 
+        @if(empty($ssoOrganigramaSync))
         {{-- MODAL: Alta / Edición de Unidad directamente desde el organigrama --}}
         <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_organigrama_nodo">
             <div class="kt-modal-content max-w-[600px] w-full">
@@ -394,6 +399,7 @@
                 </form>
             </div>
         </div>
+        @endif
 
         {{-- MODAL: Ayuda visual (iconografía, colores de recuadros y tipos de líneas) --}}
         <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_organigrama_ayuda">
@@ -482,6 +488,7 @@
             </div>
         </div>
 
+        @if(empty($ssoOrganigramaSync))
         {{-- MODAL: Emitir versión definitiva (Acta PDF + Contraseña) --}}
         <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_organigrama_emitir">
             <div class="kt-modal-content max-w-[600px] w-full">
@@ -536,6 +543,7 @@
                 </form>
             </div>
         </div>
+        @endif
     </div>
 
     {{-- Bitácora reciente de auditoría del organigrama --}}
@@ -592,9 +600,10 @@
      data-emit-url="{{ route('admin.organigrama.emitir') }}"
      data-create-draft-url="{{ route('admin.organigrama.borrador.create') }}"
      data-csrf="{{ csrf_token() }}"
-     data-can-edit="{{ auth()->user()?->can('organigrama.edit') ? '1' : '0' }}"
-     data-asignaciones-en-vivo="{{ $asignacionesEnVivo ? '1' : '0' }}"
-     data-can-emit="{{ auth()->user()?->can('organigrama.emit') ? '1' : '0' }}"
+     data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
+     data-can-edit="{{ empty($ssoOrganigramaSync) && auth()->user()?->can('organigrama.edit') ? '1' : '0' }}"
+     data-asignaciones-en-vivo="{{ empty($ssoOrganigramaSync) && $asignacionesEnVivo ? '1' : '0' }}"
+     data-can-emit="{{ empty($ssoOrganigramaSync) && auth()->user()?->can('organigrama.emit') ? '1' : '0' }}"
      data-requiere-password="{{ $requierePassword ? '1' : '0' }}"
      data-version-id="{{ $versionActual?->id }}"
      data-borrador-id="{{ $borradorActivo?->id ?? '' }}"

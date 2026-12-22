@@ -91,6 +91,15 @@ Route::prefix('sso')->name('sso.')->group(function () {
         ->name('roles.hash');
 
     /**
+     * GET /sso/client/organigrama/hash
+     *
+     * Hash SHA-256 canónico del organigrama replicado en este cliente.
+     * Autenticación: header X-SSO-Key verificado contra config('sso.api_secret').
+     */
+    Route::get('/client/organigrama/hash', [SsoClientController::class, 'organigramaHash'])
+        ->name('client.organigrama.hash');
+
+    /**
      * POST /sso/webhook/inbound
      *
      * Recibe webhooks del SSO Central.

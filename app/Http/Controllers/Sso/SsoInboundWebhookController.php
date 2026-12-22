@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sso;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\Sso\ProcessSsoOrganigramaSync;
 use App\Jobs\Sso\ProcessSsoRevocation;
 use App\Jobs\Sso\ProcessSsoRoleSync;
 use Illuminate\Http\JsonResponse;
@@ -84,6 +85,38 @@ class SsoInboundWebhookController extends Controller
         $rawData = $payload['data'] ?? [];
         /** @var array<string, mixed> $data */
         $data = is_array($rawData) ? $rawData : [];
+
+        $eventosOrganigrama = [
+            'sso.organigrama.version_emitted',
+            'sso.organigrama.assignment_updated',
+            'sso.organigrama.catalog_updated',
+        ];
+
+        if (in_array($evento, $eventosOrganigrama, true)) {
+            if (config('sso.organigrama_sync') !== true) {
+                Log::channel('sso')->info('Webhook de organigrama ignorado: organigrama_sync deshabilitado', [
+                    'event'    => $evento,
+                    'delivery' => $delivery,
+                ]);
+
+                return response()->json([
+                    'status' => 'ignored',
+                    'reason' => 'organigrama_sync_disabled',
+                ]);
+            }
+
+            ProcessSsoOrganigramaSync::dispatch(
+                evento: $evento,
+                payload: $data,
+            )->onQueue('sso-inbound');
+
+            Log::channel('sso')->info('Webhook de organigrama encolado', [
+                'event'    => $evento,
+                'delivery' => $delivery,
+            ]);
+
+            return response()->json(['status' => 'queued']);
+        }
 
         match ($evento) {
 

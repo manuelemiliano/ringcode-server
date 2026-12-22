@@ -92,7 +92,9 @@
         </div>
     </div>
 
-    @if($requierePassword)
+    @include('admin.organigrama.partials.sso-readonly-banner', ['ssoOrganigramaSync' => $ssoOrganigramaSync ?? false, 'versionVigente' => $versionVigente ?? null])
+
+    @if(empty($ssoOrganigramaSync) && $requierePassword)
     <div class="mb-5 rounded-lg px-4 py-3 text-sm flex items-center gap-3" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
         <i class="ki-filled ki-lock-2 text-lg" style="color: #a16207;"></i>
         <div>
@@ -104,6 +106,25 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {{-- COLUMNA IZQUIERDA (7 cols): CARGA DRAG & DROP + PRUEBA + AUTORIZACIÓN --}}
         <div class="lg:col-span-7 flex flex-col gap-6">
+            @if(!empty($ssoOrganigramaSync))
+            <div class="kt-card">
+                <div class="kt-card-header">
+                    <h3 class="kt-card-title text-base">Importación deshabilitada (Modo Solo Lectura SSO)</h3>
+                </div>
+                <div class="kt-card-content flex flex-col gap-3 text-sm text-secondary-foreground">
+                    <p>
+                        Esta aplicación recibe su estructura organizacional sincronizada automáticamente desde el <strong>SSO Central</strong>.
+                        Para importar o modificar el organigrama mediante archivos Mermaid, realiza la operación en el servidor SSO Central.
+                    </p>
+                    <div>
+                        <a href="{{ route('admin.organigrama.index') }}" class="kt-btn kt-btn-primary kt-btn-sm">
+                            <i class="ki-filled ki-abstract-26"></i>
+                            Volver al diagrama vigente
+                        </a>
+                    </div>
+                </div>
+            </div>
+            @else
             {{-- Paso 1: Subir o pegar archivo Mermaid --}}
             <div class="kt-card">
                 <div class="kt-card-header flex-wrap gap-2">
@@ -208,6 +229,7 @@
                     </div>
                 </div>
             </div>
+            @endif
         </div>
 
         {{-- COLUMNA DERECHA (5 cols): INSTRUCCIONES DEL ESTÁNDAR + PROMPT PARA IA --}}
@@ -315,6 +337,7 @@
 </div>
 
 <div id="org-import-config"
+     data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
      data-validar-url="{{ route('admin.organigrama.importacion.validar') }}"
      data-aplicar-url="{{ route('admin.organigrama.importacion.aplicar') }}"
      data-csrf="{{ csrf_token() }}"

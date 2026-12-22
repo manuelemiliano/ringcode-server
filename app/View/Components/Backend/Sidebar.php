@@ -41,6 +41,47 @@ class Sidebar extends Component
      */
     private function defineMenu(): array
     {
+        $organigramaSubmenu = [
+            [
+                'title' => 'Organigrama',
+                'route' => 'admin.organigrama.index',
+                'permission' => 'organigrama.view',
+            ],
+            [
+                'title' => 'Mi organigrama',
+                'route' => 'admin.organigrama.mi_estructura',
+                'permission' => 'organigrama.mi_estructura.view',
+            ],
+            [
+                'title' => 'Dependencias',
+                'route' => 'admin.organigrama.dependencias.index',
+                'permission' => 'organigrama.areas.manage',
+            ],
+            [
+                'title' => 'Áreas',
+                'route' => 'admin.organigrama.areas.index',
+                'permission' => 'organigrama.areas.manage',
+            ],
+            [
+                'title' => 'Puestos y cargos',
+                'route' => 'admin.organigrama.puestos.index',
+                'permission' => 'organigrama.areas.manage',
+            ],
+            [
+                'title' => 'Asignaciones',
+                'route' => 'admin.organigrama.asignaciones.index',
+                'permission' => 'organigrama.areas.manage',
+            ],
+        ];
+
+        if (! (config('sso.mode') === 'remote' && config('sso.organigrama_sync') === true)) {
+            $organigramaSubmenu[] = [
+                'title' => 'Importación',
+                'route' => 'admin.organigrama.importacion.index',
+                'permission' => 'organigrama.edit',
+            ];
+        }
+
         return [
             // SECCIÓN: FRAMEWORK
             [
@@ -207,43 +248,7 @@ class Sidebar extends Component
                     'organigrama.emit',
                     'organigrama.areas.manage',
                 ],
-                'submenu' => [
-                    [
-                        'title' => 'Organigrama',
-                        'route' => 'admin.organigrama.index',
-                        'permission' => 'organigrama.view',
-                    ],
-                    [
-                        'title' => 'Mi organigrama',
-                        'route' => 'admin.organigrama.mi_estructura',
-                        'permission' => 'organigrama.mi_estructura.view',
-                    ],
-                    [
-                        'title' => 'Dependencias',
-                        'route' => 'admin.organigrama.dependencias.index',
-                        'permission' => 'organigrama.areas.manage',
-                    ],
-                    [
-                        'title' => 'Áreas',
-                        'route' => 'admin.organigrama.areas.index',
-                        'permission' => 'organigrama.areas.manage',
-                    ],
-                    [
-                        'title' => 'Puestos y cargos',
-                        'route' => 'admin.organigrama.puestos.index',
-                        'permission' => 'organigrama.areas.manage',
-                    ],
-                    [
-                        'title' => 'Asignaciones',
-                        'route' => 'admin.organigrama.asignaciones.index',
-                        'permission' => 'organigrama.areas.manage',
-                    ],
-                    [
-                        'title' => 'Importación',
-                        'route' => 'admin.organigrama.importacion.index',
-                        'permission' => 'organigrama.edit',
-                    ],
-                ],
+                'submenu' => $organigramaSubmenu,
             ],
         ];
     }

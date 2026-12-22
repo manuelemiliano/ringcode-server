@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Sso;
 
 use App\Http\Controllers\Controller;
+use App\Models\Catalogo;
 use App\Models\ConfiguracionSistema;
 use App\Models\Login;
+use App\Services\Organigrama\OrganigramaCanonicalHasher;
+use App\Services\Organigrama\OrganigramaReplicaSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
@@ -215,15 +218,20 @@ class SsoClientController extends Controller
 
         if (! $usuarioLocal) {
             $nombreParts = explode(' ', $nombreVal, 2);
+            $rawStatusActivo = Catalogo::where('catalogo', 'USR_ACTIVO')->value('id');
+            $statusActivoId = is_numeric($rawStatusActivo) ? (int) $rawStatusActivo : null;
+
             $usuarioLocal = Usuario::create([
-                'uuid'             => $subVal,
-                'usuario'          => $usuarioVal,
-                'nombres'          => $nombreParts[0], // Sin operador ?? innecesario
-                'apellido_paterno' => $nombreParts[1] ?? '',
-                'correo'           => $correoVal,
-                'password'         => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
-                'sso_managed'      => true,
-                'email_verified_at' => now(),
+                'uuid'                 => $subVal,
+                'usuario'              => $usuarioVal,
+                'nombres'              => $nombreParts[0], // Sin operador ?? innecesario
+                'apellido_paterno'     => $nombreParts[1] ?? '',
+                'correo'               => $correoVal,
+                'password'             => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
+                'cat_status'           => $statusActivoId,
+                'must_change_password' => false,
+                'sso_managed'          => true,
+                'email_verified_at'    => now(),
             ]);
         } else {
             $usuarioLocal->update([
@@ -274,6 +282,13 @@ class SsoClientController extends Controller
             'role_id'  => $firstRoleId,
             'role_name'=> $firstRoleName,
         ])]);
+
+        // ── Zero-Blindness JIT: sincronizar asignaciones de organigrama ───────
+        if (config('sso.organigrama_sync') === true && is_array($userInfo['organigrama'] ?? null)) {
+            /** @var array<string, mixed> $organigramaInfo */
+            $organigramaInfo = $userInfo['organigrama'];
+            app(OrganigramaReplicaSyncService::class)->syncUserAssignmentsJit($usuarioLocal, $organigramaInfo);
+        }
 
         // ── Autenticar en Laravel ─────────────────────────────────────────────
         Auth::login($usuarioLocal);
@@ -382,11 +397,33 @@ class SsoClientController extends Controller
             ->map(fn (\App\Models\Role $r) => [
                 'id'          => $r->id,
                 'name'        => $r->name,
+                'slug'        => \Illuminate\Support\Str::slug($r->name),
                 'permissions' => $r->permissions->pluck('slug')->toArray(),
             ]);
 
         return response()->json([
             'hash' => hash('sha256', $roles->toJson()),
+        ]);
+    }
+
+    /**
+     * GET /sso/client/organigrama/hash
+     *
+     * Expone el hash canónico actual del organigrama replicado para verificación
+     * rápida de integridad desde el SSO Central.
+     */
+    public function organigramaHash(Request $request, OrganigramaCanonicalHasher $hasher): JsonResponse
+    {
+        if (! $this->validarSsoKey($request)) {
+            return response()->json(['error' => 'no_autorizado'], 401);
+        }
+
+        $syncEnabled = (bool) config('sso.organigrama_sync', false);
+
+        return response()->json([
+            'organigrama_sync' => $syncEnabled,
+            'organigrama_hash' => $syncEnabled ? $hasher->computeCurrentHash() : null,
+            'versiones'        => $syncEnabled ? $hasher->resumenVersionesVigentes() : [],
         ]);
     }
 

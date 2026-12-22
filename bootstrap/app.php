@@ -63,6 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'legal.check' => \App\Http\Middleware\CheckPendingDocuments::class,
             '2fa.check' => \App\Http\Middleware\CheckTwoFactor::class,
             'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
+            'organigrama.editable' => \App\Http\Middleware\EnsureOrganigramaIsLocallyEditable::class,
         ]);
 
         // CSRF debe ejecutarse antes de auth/guest. De lo contrario, los POST

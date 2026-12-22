@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Exceptions\OrganigramaInmutableException;
+use App\Services\Organigrama\OrganigramaSyncContext;
 use App\Traits\TracksAuditChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string|null $uuid
+ * @property int|null $dependencia_id
+ * @property bool $sso_managed
  * @property string $numero_version
  * @property string $estado
  * @property bool $es_vigente
@@ -23,12 +28,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $acta_archivo_sha256
  * @property array<string, mixed>|null $snapshot_json
  * @property string|null $hash_sha256
+ * @property string|null $sso_sync_hash
  * @property string|null $observaciones
  * @property int|null $emitida_por
  * @property \Carbon\Carbon|null $emitida_en
  * @property int|null $creada_por
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
+ * @property-read Dependencia|null $dependencia
  */
 class OrganigramaVersion extends Model
 {
@@ -42,6 +49,9 @@ class OrganigramaVersion extends Model
     protected $table = 'organigrama_versiones';
 
     protected $fillable = [
+        'uuid',
+        'dependencia_id',
+        'sso_managed',
         'numero_version',
         'estado',
         'es_vigente',
@@ -52,6 +62,7 @@ class OrganigramaVersion extends Model
         'acta_archivo_sha256',
         'snapshot_json',
         'hash_sha256',
+        'sso_sync_hash',
         'observaciones',
         'emitida_por',
         'emitida_en',
@@ -59,6 +70,8 @@ class OrganigramaVersion extends Model
     ];
 
     protected $casts = [
+        'dependencia_id' => 'integer',
+        'sso_managed' => 'boolean',
         'es_vigente' => 'boolean',
         'acta_fecha' => 'date',
         'snapshot_json' => 'array',
@@ -69,6 +82,12 @@ class OrganigramaVersion extends Model
 
     protected static function booted(): void
     {
+        static::creating(static function (self $version): void {
+            if (empty($version->uuid)) {
+                $version->uuid = Str::uuid()->toString();
+            }
+        });
+
         static::updating(static function (self $version): void {
             $rawOriginalEstado = $version->getOriginal('estado');
             $originalEstado = is_string($rawOriginalEstado) ? $rawOriginalEstado : '';
@@ -88,7 +107,18 @@ class OrganigramaVersion extends Model
                     && $version->estado === self::ESTADO_HISTORICA
                     && $version->es_vigente === false;
 
-                if (! $isArchivingTransition) {
+                $ssoAllowedKeys = [
+                    'sso_sync_hash',
+                    'sso_managed',
+                    'acta_archivo_path',
+                    'acta_archivo_nombre',
+                    'acta_archivo_sha256',
+                    'updated_at',
+                ];
+                $isAuthorizedSsoSyncUpdate = OrganigramaSyncContext::isActive()
+                    && array_diff($dirtyKeys, $ssoAllowedKeys) === [];
+
+                if (! $isArchivingTransition && ! $isAuthorizedSsoSyncUpdate) {
                     throw new OrganigramaInmutableException(
                         "La versión definitiva {$version->numero_version} es estrictamente inmutable y no puede editarse."
                     );
@@ -155,6 +185,14 @@ class OrganigramaVersion extends Model
     public function emisor(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'emitida_por');
+    }
+
+    /**
+     * @return BelongsTo<Dependencia, $this>
+     */
+    public function dependencia(): BelongsTo
+    {
+        return $this->belongsTo(Dependencia::class, 'dependencia_id');
     }
 
     /**

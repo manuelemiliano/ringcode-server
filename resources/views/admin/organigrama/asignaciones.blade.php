@@ -25,6 +25,7 @@
                 <i class="ki-filled ki-abstract-26"></i>
                 Ver diagrama
             </a>
+            @if(empty($ssoOrganigramaSync))
             <button type="button" class="kt-btn kt-btn-outline kt-btn-sm" onclick="window.openIntercambioTitularesModal()" title="Intercambiar titulares entre dos áreas de forma atómica">
                 <i class="ki-filled ki-arrow-mix"></i>
                 Intercambiar titulares
@@ -32,8 +33,11 @@
             <button type="button" class="kt-btn kt-btn-primary kt-btn-icon kt-btn-sm" title="Nueva Adscripción" aria-label="Nueva Adscripción" onclick="window.openAsignacionModal()">
                 <i class="ki-filled ki-plus"></i>
             </button>
+            @endif
         </div>
     </div>
+
+    @include('admin.organigrama.partials.sso-readonly-banner', ['ssoOrganigramaSync' => $ssoOrganigramaSync ?? false, 'versionVigente' => $versionVigente ?? null])
 
     @if(session('success'))
         <div class="mb-4 rounded-lg border border-green-300 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">{{ session('success') }}</div>
@@ -47,6 +51,7 @@
         </div>
     @endif
 
+    @if(empty($ssoOrganigramaSync))
     {{-- Banner del modo de gobierno de asignaciones (Opción C configurable) --}}
     <div class="mb-4 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3"
          style="{{ $asignacionesEnVivo ? 'background-color: #e0f2fe; border: 1px solid #7dd3fc; color: #0c4a6e;' : 'background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;' }}">
@@ -69,6 +74,7 @@
         <div class="mb-5 rounded-lg px-4 py-3 text-sm" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
             <strong>Verificación activa:</strong> Existe una versión definitiva (v{{ $versionVigente?->numero_version }}). Toda alta, modificación o baja lógica exige confirmar tu contraseña.
         </div>
+    @endif
     @endif
 
     <div class="kt-card kt-card-grid min-w-full">
@@ -124,6 +130,7 @@
     </div>
 </div>
 
+@if(empty($ssoOrganigramaSync))
 {{-- MODAL: ALTA / EDICIÓN DE ADSCRIPCIÓN --}}
 <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_asignacion">
     <div class="kt-modal-content max-w-[600px] w-full">
@@ -426,8 +433,10 @@
         </form>
     </div>
 </div>
+@endif
 
 <div id="org-areas-config"
+     data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
      data-asig-api="{{ route('admin.organigrama.areas.asignaciones.data') }}"
      data-asig-store="{{ route('admin.organigrama.areas.asignaciones.store') }}"
      data-asig-update="{{ route('admin.organigrama.areas.asignaciones.update', 0) }}"

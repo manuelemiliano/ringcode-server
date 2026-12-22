@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Contracts\Auth\CredentialVerifier;
 use App\Contracts\FirmaElectronica\FirmaElectronicaContract;
 use App\Http\Controllers\PublicController;
 use App\Models\ConfiguracionSistema;
@@ -31,6 +32,7 @@ use App\Services\FirmaElectronica\Support\X509CertificateParser;
 use App\Services\Navigation\UserMenuRegistry;
 use App\Services\Organigrama\OrganigramaService;
 use App\Services\Routing\PublicSiteRegistry;
+use App\Services\Sso\SsoCredentialVerifier;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
@@ -67,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(OrganigramaService::class);
         $this->app->alias(OrganigramaService::class, 'framework.organigrama');
+
+        $this->app->bind(CredentialVerifier::class, SsoCredentialVerifier::class);
 
         $this->app->singleton(FirmaElectronicaConfigResolver::class);
         $this->app->singleton(FirmaElectronicaStorageService::class);

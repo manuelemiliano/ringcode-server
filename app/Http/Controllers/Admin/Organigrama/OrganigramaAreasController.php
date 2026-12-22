@@ -17,7 +17,9 @@ use App\Services\Organigrama\OrganigramaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -38,6 +40,7 @@ class OrganigramaAreasController extends Controller
             'pageTitle' => 'Dependencias',
             'versionVigente' => $versionVigente,
             'requierePassword' => $this->organigramaService->requierePasswordParaModificar(),
+            'ssoOrganigramaSync' => $this->organigramaService->esGestionadoPorSso(),
         ]);
     }
 
@@ -61,6 +64,7 @@ class OrganigramaAreasController extends Controller
             'areas' => $areas,
             'versionVigente' => $versionVigente,
             'requierePassword' => $this->organigramaService->requierePasswordParaModificar(),
+            'ssoOrganigramaSync' => $this->organigramaService->esGestionadoPorSso(),
             'tiposUnidad' => $tiposUnidad,
             'grupoTipoUnidadId' => is_numeric($grupoTipoUnidadId) ? (int) $grupoTipoUnidadId : null,
         ]);
@@ -70,6 +74,8 @@ class OrganigramaAreasController extends Controller
     {
         return view('admin.organigrama.puestos', [
             'pageTitle' => 'Puestos y Cargos',
+            'versionVigente' => $this->organigramaService->versionVigente(),
+            'ssoOrganigramaSync' => $this->organigramaService->esGestionadoPorSso(),
         ]);
     }
 
@@ -129,6 +135,7 @@ class OrganigramaAreasController extends Controller
             'versionReferencia' => $versionReferencia,
             'requierePassword' => $requierePassword,
             'asignacionesEnVivo' => $asignacionesEnVivo,
+            'ssoOrganigramaSync' => $this->organigramaService->esGestionadoPorSso(),
             'requiereNombramiento' => ! $asignacionesEnVivo && $requierePassword,
             'puestos' => $puestos,
             'usuarios' => $usuarios,
@@ -402,13 +409,15 @@ class OrganigramaAreasController extends Controller
 
         $paginator = $query->paginate($perPage);
 
-        $data = $paginator->getCollection()->map(function (OrganigramaAsignacion $asig) use ($asignacionesEnVivo): array {
+        $ssoOrganigramaSync = $this->organigramaService->esGestionadoPorSso();
+
+        $data = $paginator->getCollection()->map(function (OrganigramaAsignacion $asig) use ($asignacionesEnVivo, $ssoOrganigramaSync): array {
             $usuarioNombre = $asig->usuario instanceof Usuario
                 ? $this->organigramaService->formatearNombreUsuario($asig->usuario)
                 : '—';
             $versionEditable = $asig->version !== null
                 && ($asig->version->esBorrador() || ($asignacionesEnVivo && $asig->version->esDefinitiva()));
-            $esEditable = $asig->deleted_at === null && $asig->activo && $versionEditable;
+            $esEditable = ! $ssoOrganigramaSync && $asig->deleted_at === null && $asig->activo && $versionEditable;
 
             return [
                 'id' => $asig->id,
@@ -427,7 +436,7 @@ class OrganigramaAreasController extends Controller
                 'eliminado' => $asig->deleted_at !== null,
                 'documento_numero' => $asig->documento_numero ?? '',
                 'documento_fecha' => $asig->documento_fecha?->format('Y-m-d') ?? '',
-                'documento_url' => $asig->documento_archivo_path
+                'documento_url' => ($asig->documento_archivo_path || ((bool) $asig->sso_managed && ! empty($asig->uuid) && (! empty($asig->documento_archivo_sha256) || ! empty($asig->documento_archivo_nombre))))
                     ? route('admin.organigrama.areas.asignaciones.documento', ['asignacionId' => $asig->id])
                     : null,
                 'editable' => $esEditable,
@@ -672,25 +681,69 @@ class OrganigramaAreasController extends Controller
             ->with('success', 'Intercambio atómico de titulares aplicado correctamente.');
     }
 
-    public function descargarDocumentoAsignacion(int $asignacionId): StreamedResponse
+    public function descargarDocumentoAsignacion(int $asignacionId): StreamedResponse|Response
     {
         /** @var OrganigramaAsignacion $asignacion */
         $asignacion = OrganigramaAsignacion::withTrashed()->findOrFail($asignacionId);
         $disk = $this->organigramaService->actasDisk();
-
-        if (! $asignacion->documento_archivo_path || ! Storage::disk($disk)->exists($asignacion->documento_archivo_path)) {
-            abort(404, 'El documento de aval no se encuentra disponible.');
-        }
-
         $nombre = $asignacion->documento_archivo_nombre ?: "nombramiento_{$asignacion->id}.pdf";
 
-        return Storage::disk($disk)->download(
-            $asignacion->documento_archivo_path,
-            $nombre,
-            [
-                'X-Documento-SHA256' => (string) $asignacion->documento_archivo_sha256,
-            ]
-        );
+        if ($asignacion->documento_archivo_path && Storage::disk($disk)->exists($asignacion->documento_archivo_path)) {
+            return Storage::disk($disk)->download(
+                $asignacion->documento_archivo_path,
+                $nombre,
+                [
+                    'X-Documento-SHA256' => (string) $asignacion->documento_archivo_sha256,
+                ]
+            );
+        }
+
+        $rawBaseUrl = config('sso.base_url');
+        $baseUrl = is_string($rawBaseUrl) ? rtrim(trim($rawBaseUrl), '/') : '';
+
+        if ((bool) $asignacion->sso_managed === true && ! empty($asignacion->uuid) && $baseUrl !== '') {
+            $rawAppKey = config('sso.app_key');
+            $appKey = is_string($rawAppKey) ? $rawAppKey : '';
+            $rawApiSecret = config('sso.api_secret');
+            $apiSecret = is_string($rawApiSecret) ? $rawApiSecret : '';
+
+            try {
+                $ssoResponse = Http::timeout(20)
+                    ->withHeaders([
+                        'X-SSO-App-Key' => $appKey,
+                        'X-SSO-Api-Secret' => $apiSecret,
+                    ])
+                    ->get($baseUrl . '/sso/server/organigrama/nombramientos/' . $asignacion->uuid);
+            } catch (\Throwable) {
+                abort(404, 'No se pudo obtener el documento de nombramiento desde el SSO Central.');
+            }
+
+            if ($ssoResponse->status() !== 200) {
+                abort(404, 'No se pudo obtener el documento de nombramiento desde el SSO Central.');
+            }
+
+            $body = $ssoResponse->body();
+            $actualSha256 = hash('sha256', $body);
+            $headerSha256 = trim($ssoResponse->header('X-Content-SHA256'));
+
+            if ($headerSha256 !== '' && ! hash_equals(strtolower($headerSha256), $actualSha256)) {
+                abort(502, 'Error de integridad SHA-256 al descargar el documento desde el SSO.');
+            }
+
+            if ($asignacion->documento_archivo_sha256 !== null && trim($asignacion->documento_archivo_sha256) !== '') {
+                if (! hash_equals(strtolower(trim($asignacion->documento_archivo_sha256)), $actualSha256)) {
+                    abort(502, 'Error de integridad SHA-256 al descargar el documento desde el SSO.');
+                }
+            }
+
+            return response($body, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . str_replace(['"', "\r", "\n"], '', $nombre) . '"',
+                'X-Documento-SHA256' => $actualSha256,
+            ]);
+        }
+
+        abort(404, 'El documento de aval no se encuentra disponible.');
     }
 
     public function actualizarModoAsignaciones(Request $request): RedirectResponse

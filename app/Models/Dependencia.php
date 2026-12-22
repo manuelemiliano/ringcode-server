@@ -9,9 +9,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string|null $uuid
+ * @property bool $sso_managed
  * @property string $codigo
  * @property string|null $siglas
  * @property string $nombre
@@ -28,6 +31,8 @@ class Dependencia extends Model
     protected $table = 'dependencias';
 
     protected $fillable = [
+        'uuid',
+        'sso_managed',
         'codigo',
         'siglas',
         'nombre',
@@ -35,8 +40,18 @@ class Dependencia extends Model
     ];
 
     protected $casts = [
+        'sso_managed' => 'boolean',
         'activo' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (self $model): void {
+            if (empty($model->uuid)) {
+                $model->uuid = Str::uuid()->toString();
+            }
+        });
+    }
 
     /**
      * @return HasMany<Area, $this>

@@ -10,11 +10,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string|null $uuid
+ * @property bool $sso_managed
  * @property int $dependencia_id
  * @property int|null $area_padre_id
+ * @property int|null $area_sucesora_id
  * @property int $tipo_unidad_id
  * @property int $nivel_jerarquico
  * @property string $codigo
@@ -26,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Carbon\Carbon|null $deleted_at
  * @property-read Dependencia|null $dependencia
  * @property-read Area|null $areaPadre
+ * @property-read Area|null $areaSucesora
  * @property-read Catalogo|null $tipoUnidad
  */
 class Area extends Model
@@ -36,8 +41,11 @@ class Area extends Model
     protected $table = 'areas';
 
     protected $fillable = [
+        'uuid',
+        'sso_managed',
         'dependencia_id',
         'area_padre_id',
+        'area_sucesora_id',
         'tipo_unidad_id',
         'nivel_jerarquico',
         'codigo',
@@ -47,12 +55,23 @@ class Area extends Model
     ];
 
     protected $casts = [
+        'sso_managed' => 'boolean',
         'dependencia_id' => 'integer',
         'area_padre_id' => 'integer',
+        'area_sucesora_id' => 'integer',
         'tipo_unidad_id' => 'integer',
         'nivel_jerarquico' => 'integer',
         'activo' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (self $model): void {
+            if (empty($model->uuid)) {
+                $model->uuid = Str::uuid()->toString();
+            }
+        });
+    }
 
     /**
      * @return BelongsTo<Dependencia, $this>
@@ -68,6 +87,14 @@ class Area extends Model
     public function areaPadre(): BelongsTo
     {
         return $this->belongsTo(Area::class, 'area_padre_id');
+    }
+
+    /**
+     * @return BelongsTo<Area, $this>
+     */
+    public function areaSucesora(): BelongsTo
+    {
+        return $this->belongsTo(Area::class, 'area_sucesora_id');
     }
 
     /**

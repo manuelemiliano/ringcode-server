@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Organigrama;
 
+use App\Contracts\Auth\CredentialVerifier;
 use App\Contracts\OrganigramaActor;
 use App\Exceptions\OrganigramaInmutableException;
 use App\Models\Area;
@@ -23,7 +24,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -31,6 +31,11 @@ class OrganigramaService
 {
     public const ACTAS_DISK = 's3';
     public const ACTAS_DIR = 'organigrama/actas';
+
+    public function esGestionadoPorSso(): bool
+    {
+        return config('sso.mode') === 'remote' && config('sso.organigrama_sync') === true;
+    }
 
     public function actasDisk(): string
     {
@@ -114,8 +119,28 @@ class OrganigramaService
     /**
      * Devuelve la versión definitiva vigente del organigrama (o null si aún no se emite ninguna).
      */
-    public function versionVigente(): ?OrganigramaVersion
+    public function versionVigente(?int $dependenciaId = null): ?OrganigramaVersion
     {
+        if ($dependenciaId !== null) {
+            $especifica = OrganigramaVersion::query()
+                ->where('estado', OrganigramaVersion::ESTADO_DEFINITIVA)
+                ->where('es_vigente', true)
+                ->where('dependencia_id', $dependenciaId)
+                ->latest('emitida_en')
+                ->first();
+
+            if ($especifica instanceof OrganigramaVersion) {
+                return $especifica;
+            }
+
+            return OrganigramaVersion::query()
+                ->where('estado', OrganigramaVersion::ESTADO_DEFINITIVA)
+                ->where('es_vigente', true)
+                ->whereNull('dependencia_id')
+                ->latest('emitida_en')
+                ->first();
+        }
+
         return OrganigramaVersion::query()
             ->where('estado', OrganigramaVersion::ESTADO_DEFINITIVA)
             ->where('es_vigente', true)
@@ -833,11 +858,17 @@ class OrganigramaService
     /**
      * Obtiene el borrador activo o crea uno nuevo (clonando la versión base o la definitiva vigente si existe).
      */
-    public function obtenerOCrearBorradorActivo(?Usuario $actor = null, ?OrganigramaVersion $versionBase = null): OrganigramaVersion
+    public function obtenerOCrearBorradorActivo(?Usuario $actor = null, ?OrganigramaVersion $versionBase = null, ?int $dependenciaId = null): OrganigramaVersion
     {
+        $borradorQuery = OrganigramaVersion::query()
+            ->where('estado', OrganigramaVersion::ESTADO_BORRADOR);
+
+        if ($dependenciaId !== null) {
+            $borradorQuery->where('dependencia_id', $dependenciaId);
+        }
+
         /** @var OrganigramaVersion|null $borrador */
-        $borrador = OrganigramaVersion::query()
-            ->where('estado', OrganigramaVersion::ESTADO_BORRADOR)
+        $borrador = $borradorQuery
             ->latest('id')
             ->first();
 
@@ -845,17 +876,23 @@ class OrganigramaService
             return $borrador;
         }
 
-        return DB::transaction(function () use ($actor, $versionBase): OrganigramaVersion {
+        return DB::transaction(function () use ($actor, $versionBase, $dependenciaId): OrganigramaVersion {
             $numeroVersion = $this->calcularSiguienteNumeroBorrador();
 
-            $borrador = OrganigramaVersion::create([
+            $payload = [
                 'numero_version' => $numeroVersion,
                 'estado' => OrganigramaVersion::ESTADO_BORRADOR,
                 'es_vigente' => false,
                 'creada_por' => $actor?->id,
-            ]);
+            ];
 
-            $origen = $versionBase ?? $this->versionVigente();
+            if ($dependenciaId !== null) {
+                $payload['dependencia_id'] = $dependenciaId;
+            }
+
+            $borrador = OrganigramaVersion::create($payload);
+
+            $origen = $versionBase ?? $this->versionVigente($dependenciaId);
             if ($origen instanceof OrganigramaVersion) {
                 foreach ($origen->nodos()->orderBy('nivel_jerarquico')->orderBy('orden')->get() as $nodo) {
                     OrganigramaNodo::create([
@@ -882,7 +919,11 @@ class OrganigramaService
                 }
             } else {
                 // Si no hay versión definitiva pero ya existen áreas activas, las incorporamos al borrador inicial
-                $areas = Area::query()->where('activo', true)->orderBy('nivel_jerarquico')->orderBy('id')->get();
+                $areasQuery = Area::query()->where('activo', true)->orderBy('nivel_jerarquico')->orderBy('id');
+                if ($dependenciaId !== null) {
+                    $areasQuery->where('dependencia_id', $dependenciaId);
+                }
+                $areas = $areasQuery->get();
                 foreach ($areas as $idx => $area) {
                     OrganigramaNodo::create([
                         'organigrama_version_id' => $borrador->id,
@@ -1751,7 +1792,7 @@ class OrganigramaService
         ?OrganigramaVersion $version = null,
         string $accion = 'verificacion_password'
     ): void {
-        if ($password === null || trim($password) === '' || ! Hash::check($password, $actor->password)) {
+        if ($password === null || trim($password) === '') {
             $this->registrarAuditoria(
                 accion: 'verificacion_password_fallida',
                 actor: $actor,
@@ -1759,12 +1800,53 @@ class OrganigramaService
                 entidadTipo: Usuario::class,
                 entidadId: $actor->id,
                 passwordVerificado: false,
-                observaciones: "Intento fallido de verificación de contraseña para acción: {$accion}."
+                observaciones: "Intento fallido de verificación de contraseña (contraseña vacía) para acción: {$accion}."
             );
 
             throw ValidationException::withMessages([
                 'password' => ['La contraseña del usuario autenticado es obligatoria y debe ser correcta para realizar esta acción.'],
             ]);
+        }
+
+        /** @var CredentialVerifier $verifier */
+        $verifier = app(CredentialVerifier::class);
+        $result = $verifier->verify($actor, $password, $accion);
+
+        if (! $result['verified']) {
+            $via = $result['delegated'] ? 'vía SSO' : 'localmente';
+            $errorCode = $result['error'] ?? 'invalid_credentials';
+
+            $this->registrarAuditoria(
+                accion: 'verificacion_password_fallida',
+                actor: $actor,
+                version: $version,
+                entidadTipo: Usuario::class,
+                entidadId: $actor->id,
+                passwordVerificado: false,
+                observaciones: "Intento fallido de verificación de contraseña ({$via}, error: {$errorCode}) para acción: {$accion}."
+            );
+
+            $mensaje = match ($errorCode) {
+                'account_blocked' => 'Tu cuenta se encuentra bloqueada en el servidor SSO Central. Contacta al administrador.',
+                'sso_unavailable' => 'No fue posible verificar tus credenciales con el servidor SSO Central. Intenta nuevamente en unos momentos.',
+                default => 'La contraseña del usuario autenticado es obligatoria y debe ser correcta para realizar esta acción.',
+            };
+
+            throw ValidationException::withMessages([
+                'password' => [$mensaje],
+            ]);
+        }
+
+        if ($result['delegated'] === true) {
+            $this->registrarAuditoria(
+                accion: 'verificacion_password_sso',
+                actor: $actor,
+                version: $version,
+                entidadTipo: Usuario::class,
+                entidadId: $actor->id,
+                passwordVerificado: true,
+                observaciones: "Verificación de contraseña delegada vía SSO para acción: {$accion}."
+            );
         }
     }
 

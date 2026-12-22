@@ -22,11 +22,15 @@
                 Tipos de unidad (Catálogos)
             </a>
             @endcan
+            @if(empty($ssoOrganigramaSync))
             <button type="button" class="kt-btn kt-btn-primary kt-btn-icon kt-btn-sm" title="Nueva Área" aria-label="Nueva Área" onclick="window.openAreaModal()">
                 <i class="ki-filled ki-plus"></i>
             </button>
+            @endif
         </div>
     </div>
+
+    @include('admin.organigrama.partials.sso-readonly-banner', ['ssoOrganigramaSync' => $ssoOrganigramaSync ?? false, 'versionVigente' => $versionVigente ?? null])
 
     @if(session('success'))
         <div class="mb-4 rounded-lg border border-green-300 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">{{ session('success') }}</div>
@@ -40,7 +44,7 @@
         </div>
     @endif
 
-    @if($requierePassword)
+    @if(empty($ssoOrganigramaSync) && $requierePassword)
         <div class="mb-5 rounded-lg px-4 py-3 text-sm" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
             <strong>Verificación activa:</strong> Existe una versión definitiva (v{{ $versionVigente?->numero_version }}). Toda modificación exige confirmar tu contraseña y se aplicará sobre un borrador editable.
         </div>
@@ -102,6 +106,7 @@
     </div>
 </div>
 
+@if(empty($ssoOrganigramaSync))
 {{-- MODAL: ALTA / EDICIÓN DE ÁREA --}}
 <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_area">
     <div class="kt-modal-content max-w-[600px] w-full">
@@ -198,7 +203,7 @@
                     </div>
                 </div>
 
-                @if($requierePassword)
+                @if(empty($ssoOrganigramaSync) && $requierePassword)
                 <div class="rounded-lg p-3" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
                     <label class="kt-form-label mb-1" style="color: #713f12;">Contraseña actual *</label>
                     <input type="password" name="password" id="area_password" class="kt-input w-full" placeholder="Confirma tu contraseña" autocomplete="current-password" required>
@@ -227,7 +232,7 @@
             </div>
             <div class="kt-modal-body flex flex-col gap-4">
                 <p class="text-sm text-secondary-foreground" id="delete_confirm_message">¿Estás seguro de que deseas eliminar este registro?</p>
-                @if($requierePassword)
+                @if(empty($ssoOrganigramaSync) && $requierePassword)
                 <div class="rounded-lg p-3" style="background-color: #fef9c3; border: 1px solid #fde047; color: #713f12;">
                     <label class="kt-form-label mb-1" style="color: #713f12;">Contraseña actual *</label>
                     <input type="password" name="password" id="delete_password" class="kt-input w-full" placeholder="Confirma tu contraseña" autocomplete="current-password" required>
@@ -241,8 +246,10 @@
         </form>
     </div>
 </div>
+@endif
 
 <div id="org-areas-config"
+     data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
      data-area-api="{{ route('admin.organigrama.areas.unidades.data') }}"
      data-area-store="{{ route('admin.organigrama.areas.unidades.store') }}"
      data-area-update="{{ route('admin.organigrama.areas.unidades.update', 0) }}"

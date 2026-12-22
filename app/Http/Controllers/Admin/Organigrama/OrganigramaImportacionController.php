@@ -35,6 +35,7 @@ class OrganigramaImportacionController extends Controller
             'promptIa' => $this->importService->generarPromptParaIa(),
             'requierePassword' => $this->organigramaService->requierePasswordParaModificar(),
             'versionVigente' => $this->organigramaService->versionVigente(),
+            'ssoOrganigramaSync' => $this->organigramaService->esGestionadoPorSso(),
         ]);
     }
 

@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Exceptions\OrganigramaInmutableException;
+use App\Services\Organigrama\OrganigramaSyncContext;
 use App\Traits\AppliesOrganigramaScope;
 use App\Traits\TracksAuditChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string|null $uuid
+ * @property bool $sso_managed
  * @property int $organigrama_version_id
  * @property int $area_id
  * @property int $usuario_id
@@ -43,6 +47,8 @@ class OrganigramaAsignacion extends Model
     protected $table = 'organigrama_asignaciones';
 
     protected $fillable = [
+        'uuid',
+        'sso_managed',
         'organigrama_version_id',
         'area_id',
         'usuario_id',
@@ -59,6 +65,7 @@ class OrganigramaAsignacion extends Model
     ];
 
     protected $casts = [
+        'sso_managed' => 'boolean',
         'organigrama_version_id' => 'integer',
         'area_id' => 'integer',
         'usuario_id' => 'integer',
@@ -84,15 +91,23 @@ class OrganigramaAsignacion extends Model
                 );
             }
 
-            // En versión definitiva, solo se permiten cambios en vivo si el modo flexible está activo
-            if (! app(\App\Services\Organigrama\OrganigramaService::class)->asignacionesEnVivoHabilitadas()) {
+            // En versión definitiva, se permiten cambios si el contexto SSO está activo o si el modo flexible está habilitado
+            if (! OrganigramaSyncContext::isActive()
+                && ! app(\App\Services\Organigrama\OrganigramaService::class)->asignacionesEnVivoHabilitadas()
+            ) {
                 throw new OrganigramaInmutableException(
                     "No se pueden modificar las asignaciones de la versión definitiva {$version->numero_version} en modo estricto. Trabaja sobre un borrador y emite una nueva versión."
                 );
             }
         };
 
-        static::creating($guard);
+        static::creating(static function (self $asignacion) use ($guard): void {
+            if (empty($asignacion->uuid)) {
+                $asignacion->uuid = Str::uuid()->toString();
+            }
+
+            $guard($asignacion);
+        });
         static::updating($guard);
         static::deleting($guard);
     }

@@ -16,11 +16,15 @@
                 <i class="ki-filled ki-abstract-26"></i>
                 Ver diagrama
             </a>
+            @if(empty($ssoOrganigramaSync))
             <button type="button" class="kt-btn kt-btn-primary kt-btn-icon kt-btn-sm" title="Nuevo Puesto / Cargo" aria-label="Nuevo Puesto / Cargo" onclick="window.openPuestoModal()">
                 <i class="ki-filled ki-plus"></i>
             </button>
+            @endif
         </div>
     </div>
+
+    @include('admin.organigrama.partials.sso-readonly-banner', ['ssoOrganigramaSync' => $ssoOrganigramaSync ?? false, 'versionVigente' => $versionVigente ?? null])
 
     @if(session('success'))
         <div class="mb-4 rounded-lg border border-green-300 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">{{ session('success') }}</div>
@@ -87,6 +91,7 @@
     </div>
 </div>
 
+@if(empty($ssoOrganigramaSync))
 {{-- MODAL: ALTA / EDICIÓN DE PUESTO O CARGO --}}
 <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_puesto">
     <div class="kt-modal-content max-w-[600px] w-full">
@@ -170,8 +175,10 @@
         </form>
     </div>
 </div>
+@endif
 
 <div id="org-areas-config"
+     data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
      data-puesto-api="{{ route('admin.organigrama.areas.puestos.data') }}"
      data-puesto-store="{{ route('admin.organigrama.areas.puestos.store') }}"
      data-puesto-update="{{ route('admin.organigrama.areas.puestos.update', 0) }}"

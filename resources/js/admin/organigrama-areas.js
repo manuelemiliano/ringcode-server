@@ -10,6 +10,7 @@ const initOrganigramaAreas = () => {
     if (!configEl) return;
 
     const cfg = {
+        readOnly: configEl.dataset.readOnly === '1',
         depApi: configEl.dataset.depApi || '',
         depStore: configEl.dataset.depStore || '',
         depUpdate: configEl.dataset.depUpdate || '',
@@ -131,6 +132,9 @@ const initOrganigramaAreas = () => {
                 actions: {
                     title: 'Acciones',
                     render: (_val, row) => {
+                        if (cfg.readOnly) {
+                            return '<div class="flex justify-end"><span class="text-xs text-secondary-foreground">Solo lectura (SSO)</span></div>';
+                        }
                         const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');
                         const deleteUrl = cfg.depDestroy.replace(/\/0$/, '/' + row.id);
                         return `
@@ -186,6 +190,9 @@ const initOrganigramaAreas = () => {
                 actions: {
                     title: 'Acciones',
                     render: (_val, row) => {
+                        if (cfg.readOnly) {
+                            return '<div class="flex justify-end"><span class="text-xs text-secondary-foreground">Solo lectura (SSO)</span></div>';
+                        }
                         const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');
                         const deleteUrl = cfg.areaDestroy.replace(/\/0$/, '/' + row.id);
                         return `
@@ -239,6 +246,9 @@ const initOrganigramaAreas = () => {
                 actions: {
                     title: 'Acciones',
                     render: (_val, row) => {
+                        if (cfg.readOnly) {
+                            return '<div class="flex justify-end"><span class="text-xs text-secondary-foreground">Solo lectura (SSO)</span></div>';
+                        }
                         const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');
                         const deleteUrl = cfg.puestoDestroy.replace(/\/0$/, '/' + row.id);
                         return `
@@ -313,8 +323,11 @@ const initOrganigramaAreas = () => {
                                </a>`
                             : '';
 
-                        if (!row.editable) {
-                            return `<div class="flex items-center justify-end gap-1.5">${docBtn}<span class="text-xs text-secondary-foreground">${row.eliminado || !row.activo ? 'Histórico' : 'Inmutable'}</span></div>`;
+                        if (cfg.readOnly || !row.editable) {
+                            const label = cfg.readOnly
+                                ? 'Solo lectura (SSO)'
+                                : (row.eliminado || !row.activo ? 'Histórico' : 'Inmutable');
+                            return `<div class="flex items-center justify-end gap-1.5">${docBtn}<span class="text-xs text-secondary-foreground">${label}</span></div>`;
                         }
                         const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');
                         const deleteUrl = cfg.asigDestroy.replace(/\/0$/, '/' + row.id);

@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -55,7 +56,9 @@ class OrganigramaController extends Controller
                 ?? $versiones->firstWhere('estado', OrganigramaVersion::ESTADO_BORRADOR);
         }
 
-        if (! $versionActual instanceof OrganigramaVersion) {
+        $ssoOrganigramaSync = $this->organigramaService->esGestionadoPorSso();
+
+        if (! $versionActual instanceof OrganigramaVersion && ! $ssoOrganigramaSync) {
             /** @var Usuario|null $actor */
             $actor = $request->user();
             $versionActual = $this->organigramaService->obtenerOCrearBorradorActivo($actor);
@@ -85,6 +88,7 @@ class OrganigramaController extends Controller
             'versionVigente' => $versionVigente,
             'requierePassword' => $this->organigramaService->requierePasswordParaModificar(),
             'asignacionesEnVivo' => $this->organigramaService->asignacionesEnVivoHabilitadas(),
+            'ssoOrganigramaSync' => $ssoOrganigramaSync,
             'dependencias' => $dependencias,
             'tiposUnidad' => $tiposUnidad,
             'puestos' => $puestos,
@@ -127,7 +131,7 @@ class OrganigramaController extends Controller
                 'acta_archivo_sha256' => $version->acta_archivo_sha256,
                 'hash_sha256' => $version->hash_sha256,
                 'emitida_en' => $version->emitida_en?->format('Y-m-d H:i'),
-                'acta_url' => $version->acta_archivo_path
+                'acta_url' => ($version->acta_archivo_path || ((bool) $version->sso_managed && ! empty($version->uuid) && (! empty($version->acta_archivo_sha256) || ! empty($version->acta_archivo_nombre))))
                     ? route('admin.organigrama.acta', $version)
                     : null,
             ],
@@ -360,23 +364,67 @@ class OrganigramaController extends Controller
         ]);
     }
 
-    public function descargarActa(OrganigramaVersion $version): StreamedResponse
+    public function descargarActa(OrganigramaVersion $version): StreamedResponse|Response
     {
         $disk = $this->organigramaService->actasDisk();
-
-        if (! $version->acta_archivo_path || ! Storage::disk($disk)->exists($version->acta_archivo_path)) {
-            abort(404, 'El archivo del Acta no se encuentra disponible.');
-        }
-
         $nombre = $version->acta_archivo_nombre ?: "acta_organigrama_v{$version->numero_version}.pdf";
 
-        return Storage::disk($disk)->download(
-            $version->acta_archivo_path,
-            $nombre,
-            [
-                'X-Acta-SHA256' => (string) $version->acta_archivo_sha256,
-            ]
-        );
+        if ($version->acta_archivo_path && Storage::disk($disk)->exists($version->acta_archivo_path)) {
+            return Storage::disk($disk)->download(
+                $version->acta_archivo_path,
+                $nombre,
+                [
+                    'X-Acta-SHA256' => (string) $version->acta_archivo_sha256,
+                ]
+            );
+        }
+
+        $rawBaseUrl = config('sso.base_url');
+        $baseUrl = is_string($rawBaseUrl) ? rtrim(trim($rawBaseUrl), '/') : '';
+
+        if ((bool) $version->sso_managed === true && ! empty($version->uuid) && $baseUrl !== '') {
+            $rawAppKey = config('sso.app_key');
+            $appKey = is_string($rawAppKey) ? $rawAppKey : '';
+            $rawApiSecret = config('sso.api_secret');
+            $apiSecret = is_string($rawApiSecret) ? $rawApiSecret : '';
+
+            try {
+                $ssoResponse = Http::timeout(20)
+                    ->withHeaders([
+                        'X-SSO-App-Key' => $appKey,
+                        'X-SSO-Api-Secret' => $apiSecret,
+                    ])
+                    ->get($baseUrl . '/sso/server/organigrama/actas/' . $version->uuid);
+            } catch (\Throwable) {
+                abort(404, 'No se pudo obtener el acta desde el SSO Central.');
+            }
+
+            if ($ssoResponse->status() !== 200) {
+                abort(404, 'No se pudo obtener el acta desde el SSO Central.');
+            }
+
+            $body = $ssoResponse->body();
+            $actualSha256 = hash('sha256', $body);
+            $headerSha256 = trim($ssoResponse->header('X-Content-SHA256'));
+
+            if ($headerSha256 !== '' && ! hash_equals(strtolower($headerSha256), $actualSha256)) {
+                abort(502, 'Error de integridad SHA-256 al descargar el acta desde el SSO.');
+            }
+
+            if ($version->acta_archivo_sha256 !== null && trim($version->acta_archivo_sha256) !== '') {
+                if (! hash_equals(strtolower(trim($version->acta_archivo_sha256)), $actualSha256)) {
+                    abort(502, 'Error de integridad SHA-256 al descargar el acta desde el SSO.');
+                }
+            }
+
+            return response($body, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . str_replace(['"', "\r", "\n"], '', $nombre) . '"',
+                'X-Acta-SHA256' => $actualSha256,
+            ]);
+        }
+
+        abort(404, 'El archivo del Acta no se encuentra disponible.');
     }
 
     public function exportarMd(Request $request): Response

@@ -473,16 +473,16 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
             ->middleware('can:organigrama.view')
             ->name('auditoria');
         Route::post('/borrador', [OrganigramaController::class, 'crearBorrador'])
-            ->middleware('can:organigrama.edit')
+            ->middleware(['can:organigrama.edit', 'organigrama.editable'])
             ->name('borrador.create');
         Route::post('/nodos', [OrganigramaController::class, 'guardarNodo'])
-            ->middleware('can:organigrama.edit')
+            ->middleware(['can:organigrama.edit', 'organigrama.editable'])
             ->name('nodos.save');
         Route::delete('/nodos/{area}', [OrganigramaController::class, 'eliminarNodo'])
-            ->middleware('can:organigrama.edit')
+            ->middleware(['can:organigrama.edit', 'organigrama.editable'])
             ->name('nodos.destroy');
         Route::post('/emitir', [OrganigramaController::class, 'emitir'])
-            ->middleware('can:organigrama.emit')
+            ->middleware(['can:organigrama.emit', 'organigrama.editable'])
             ->name('emitir');
         Route::get('/versiones/{version}/acta', [OrganigramaController::class, 'descargarActa'])
             ->middleware('can:organigrama.view')
@@ -527,10 +527,10 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
                 ->middleware('can:organigrama.edit')
                 ->name('index');
             Route::post('/validar', 'validar')
-                ->middleware('can:organigrama.edit')
+                ->middleware(['can:organigrama.edit', 'organigrama.editable'])
                 ->name('validar');
             Route::post('/aplicar', 'aplicar')
-                ->middleware('can:organigrama.edit')
+                ->middleware(['can:organigrama.edit', 'organigrama.editable'])
                 ->name('aplicar');
             Route::get('/plantilla', 'descargarPlantilla')
                 ->middleware('can:organigrama.edit')
@@ -561,52 +561,52 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
                 ->middleware('can:organigrama.areas.manage')
                 ->name('asignaciones.data');
             Route::post('/dependencias', 'storeDependencia')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('dependencias.store');
             Route::put('/dependencias/{dependencia}', 'updateDependencia')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('dependencias.update');
             Route::delete('/dependencias/{dependencia}', 'destroyDependencia')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('dependencias.destroy');
 
             Route::post('/unidades', 'storeArea')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('unidades.store');
             Route::put('/unidades/{area}', 'updateArea')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('unidades.update');
             Route::delete('/unidades/{area}', 'destroyArea')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('unidades.destroy');
 
             Route::post('/puestos', 'storePuesto')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('puestos.store');
             Route::put('/puestos/{puesto}', 'updatePuesto')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('puestos.update');
             Route::delete('/puestos/{puesto}', 'destroyPuesto')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('puestos.destroy');
 
             Route::post('/asignaciones', 'storeAsignacion')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('asignaciones.store');
             Route::post('/asignaciones/intercambiar', 'intercambiarTitulares')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('asignaciones.swap');
             Route::put('/asignaciones/{asignacion}', 'updateAsignacion')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('asignaciones.update');
             Route::delete('/asignaciones/{asignacion}', 'destroyAsignacion')
-                ->middleware('can:organigrama.areas.manage')
+                ->middleware(['can:organigrama.areas.manage', 'organigrama.editable'])
                 ->name('asignaciones.destroy');
             Route::get('/asignaciones/{asignacionId}/documento', 'descargarDocumentoAsignacion')
                 ->middleware('can:organigrama.view')
                 ->name('asignaciones.documento');
             Route::post('/modo-asignaciones', 'actualizarModoAsignaciones')
-                ->middleware('can:system.config')
+                ->middleware(['can:system.config', 'organigrama.editable'])
                 ->name('modo-asignaciones.update');
         });
     });

@@ -25,6 +25,8 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property int $id
+ * @property string|null $uuid
+ * @property bool $sso_managed
  * @property string $usuario
  * @property string $nombres
  * @property string $apellido_paterno
@@ -59,6 +61,7 @@ class Usuario extends Authenticatable implements FirmaActor
     ];
 
     protected $casts = [
+        'sso_managed' => 'boolean',
         'email_verified_at' => 'datetime',
         'password_changed_at' => 'datetime',
         'password' => 'hashed',
