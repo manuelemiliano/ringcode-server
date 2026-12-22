@@ -60,7 +60,7 @@ class EventsTest extends TestCase
 
         $channels = $event->broadcastOn();
         $this->assertInstanceOf(PrivateChannel::class, $channels[0]);
-        $this->assertSame('private-user.7', $channels[0]->name);
+        $this->assertSame('private-'.UserSessionTerminated::channelName(7), $channels[0]->name);
     }
 
     #[Test]
@@ -74,6 +74,6 @@ class EventsTest extends TestCase
 
         $channels = $event->broadcastOn();
         $this->assertInstanceOf(PrivateChannel::class, $channels[0]);
-        $this->assertSame('private-user.99', $channels[0]->name);
+        $this->assertSame('private-'.UserSessionTerminated::channelName(99), $channels[0]->name);
     }
 }

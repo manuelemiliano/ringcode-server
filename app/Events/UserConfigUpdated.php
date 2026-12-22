@@ -38,9 +38,9 @@ class UserConfigUpdated implements ShouldBroadcast
      */
     public function broadcastOn(): array
     {
-        // Reutilizamos el canal privado que ya existe para el Kill Switch
+        // Reutilizamos el canal privado aislado por aplicativo que ya existe para el Kill Switch
         return [
-            new PrivateChannel('user.' . (string)$this->userId),
+            new PrivateChannel(UserSessionTerminated::channelName($this->userId)),
         ];
     }
 

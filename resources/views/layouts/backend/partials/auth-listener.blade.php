@@ -1,10 +1,15 @@
 @auth
+    <form id="kill-switch-logout-form" action="{{ route('logout') }}" method="POST" class="hidden">
+        @csrf
+        <input type="hidden" name="type" value="local">
+        <input type="hidden" name="reason" value="session_terminated">
+    </form>
+
     <script>
         (function() {
             console.log('🔍 Auth Listener: Script cargado en el DOM.');
 
-            const userId = "{{ auth()->id() }}";
-            const channelName = 'user.' + userId;
+            const channelName = @json(\App\Events\UserSessionTerminated::channelName(auth()->id()));
             const eventName = '.session.terminated'; // El punto inicial es clave si no usas namespace en broadcastAs
 
             const initAuthListener = () => {
@@ -24,7 +29,24 @@
                         window.Echo.private(channelName)
                         .listen(eventName, (e) => {
                             console.warn('🔥 Auth Listener: ¡KILL SWITCH ACTIVADO!', e);
-                            document.getElementById('logout-form').submit();
+                            const killSwitchForm = document.getElementById('kill-switch-logout-form');
+                            if (killSwitchForm) {
+                                killSwitchForm.submit();
+                                return;
+                            }
+
+                            const fallbackForm = document.getElementById('logout-form');
+                            if (fallbackForm) {
+                                let typeInput = fallbackForm.querySelector('input[name="type"]');
+                                if (!typeInput) {
+                                    typeInput = document.createElement('input');
+                                    typeInput.type = 'hidden';
+                                    typeInput.name = 'type';
+                                    fallbackForm.appendChild(typeInput);
+                                }
+                                typeInput.value = 'local';
+                                fallbackForm.submit();
+                            }
                         })
                         .listen('.user.updated', (e) => {
                             console.log('🔄 Configuración actualizada:', e.message);

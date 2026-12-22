@@ -1,10 +1,12 @@
 <?php
 
+use App\Events\UserSessionTerminated;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('user.{id}', function ($user, $id) {
-    // El usuario solo puede escuchar su propio canal
-    return (int) $user->id === (int) $id;
+Broadcast::channel('{app}.user.{id}', function ($user, string $app, $id) {
+    // El usuario solo puede escuchar su propio canal dentro de este aplicativo
+    return $app === UserSessionTerminated::appChannelPrefix()
+        && (int) $user->id === (int) $id;
 });
 
 // Canal para monitoreo de sesiones (Solo Admins)

@@ -526,13 +526,13 @@ class ReverbDashboardService
     }
 
     /**
-     * Resuelve el usuario propietario si el canal sigue el patrón private-user.{id}.
+     * Resuelve el usuario propietario si el canal sigue el patrón private-{app}.user.{id} o private-user.{id}.
      *
      * @return array{id: int, usuario: string, nombre: string, correo: string}|null
      */
     private function resolveChannelOwner(string $channelName): ?array
     {
-        if (preg_match('/^private-user\.(\d+)$/', $channelName, $matches) !== 1) {
+        if (preg_match('/^private-(?:[a-zA-Z0-9_-]+\.)?user\.(\d+)$/', $channelName, $matches) !== 1) {
             return null;
         }
 

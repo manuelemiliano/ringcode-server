@@ -62,9 +62,30 @@ class SessionAndAuthMiddlewareTest extends TestCase
         $user = Usuario::factory()->create();
         Auth::login($user);
 
-        // Modo remote SSO omite verificación local
+        // Modo remote SSO valida sso_sessions activas
         config()->set('sso.mode', 'remote');
-        $this->assertSame(200, $middleware->handle($this->requestWithRouteName('/admin'), $next)->getStatusCode());
+        $ssoSession = \App\Models\SsoSession::create([
+            'jti' => 'jti-check-active-1',
+            'access_token' => 'tok-active',
+            'usuario_id' => $user->id,
+            'usuario_sub' => $user->uuid ?? 'sub-check-1',
+            'activa' => true,
+            'token_expires_at' => now()->addHour(),
+        ]);
+
+        $remoteReq = $this->requestWithRouteName('/admin', 'administracion.index');
+        $remoteReq->session()->put('sso_session_id', $ssoSession->id);
+        $this->assertSame(200, $middleware->handle($remoteReq, $next)->getStatusCode());
+
+        // Si sso_session pasa a activa=false, expulsa y redirige a login
+        $ssoSession->update(['activa' => false]);
+        $remoteBlocked = $middleware->handle($remoteReq, $next);
+        $this->assertSame(302, $remoteBlocked->getStatusCode());
+        $this->assertStringContainsString('/login', (string) $remoteBlocked->headers->get('Location'));
+        $this->assertFalse(Auth::check());
+
+        // Volvemos a autenticar para probar modo local
+        Auth::login($user);
 
         // Modo local con sesión abierta en BD pasa
         config()->set('sso.mode', 'local');
