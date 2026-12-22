@@ -231,13 +231,14 @@ sudo setfacl -R -d -m u:$USER:rwx storage bootstrap/cache
 
 # 9. Instalacion de componentes y dependencias
 
-```
+```bash
 composer install
 npm install
-npm install
+npm run build
 php artisan key:generate
-
 ```
+
+> **Nota:** `npm run build` compila los assets del frontend con Vite en `public/build`. Si posteriormente modificas variables `VITE_*` en el archivo `.env` (por ejemplo `VITE_REVERB_HOST`, `VITE_REVERB_PORT` o `VITE_REVERB_SCHEME`), deberás ejecutar `npm run build` nuevamente.
 
 # 10. Instalacion y configuracion de min.io
 
@@ -490,8 +491,9 @@ AWS_USE_PATH_STYLE_ENDPOINT=true
 
 **Siempre después de cambios en .env**
 
-```
+```bash
 php artisan config:clear
+npm run build # Requerido si se modificaron variables VITE_*
 sudo supervisorctl restart all
 ```
 
@@ -723,3 +725,271 @@ Después de cambiar código o configuración, utiliza el procedimiento de despli
 - [Documentación técnica](docs/database-backup-tecnico.md)
 - [Manual de usuario](docs/manual-usuario-database-backup.md)
 - [Presentación](docs/database-backup-presentacion.pptx)
+
+# 17. Solución de errores comunes y restablecimiento del sistema
+
+Después de realizar cambios en el código, compilar componentes, hacer una instalación nueva, modificar el archivo `.env` o subir archivos mediante SSH/SFTP/SCP, el sistema puede quedar en un estado inconsistente (cachés desactualizadas, workers ejecutando código anterior, permisos alterados o assets sin compilar).
+
+Esta guía reúne los pasos prácticos para diagnosticar y devolver la aplicación a su punto óptimo de operación.
+
+## 17.1 Guía rápida: qué hacer según el cambio realizado
+
+| Acción / Cambio realizado | Pasos recomendados después |
+| :--- | :--- |
+| **Modificación de código PHP** (`git pull`, hotfix, subida de archivos) | Limpiar cachés (`optimize:clear`), reiniciar Supervisor (`horizon` y `reverb`) y recargar `php8.4-fpm`. |
+| **Subida de archivos por SSH / SFTP / SCP** | Verificar y reparar propietarios/permisos (`chown`, `chmod`, ACLs), limpiar cachés y reiniciar servicios. |
+| **Modificación del archivo `.env`** | Ejecutar `php artisan config:clear`, recompilar frontend (`npm run build`) si cambiaron variables `VITE_*` y reiniciar Supervisor y `php8.4-fpm`. |
+| **Cambios en vistas Blade, CSS, JS o Tailwind** | Limpiar vistas (`view:clear` o borrado manual) y ejecutar `npm run build`. |
+| **Actualización de dependencias** (`composer.json` / `package.json`) | Ejecutar `composer install`, `composer dump-autoload -o`, `npm install`, `npm run build`, reparar permisos y reiniciar servicios. |
+| **Cambios en Jobs, Eventos, Colas o WebSockets** | Limpiar caché de configuración y reiniciar Horizon (`horizon:terminate` / `supervisorctl restart all`). |
+| **Instalación recién implementada o migración de servidor** | Ejecutar la [rutina completa de restablecimiento](#176-rutina-completa-de-restablecimiento-checklist) y verificar el estado de todos los servicios. |
+
+---
+
+## 17.2 Limpieza de cachés y vistas (Artisan y limpieza manual)
+
+### Limpieza estándar con Artisan
+
+Ejecuta el comando integral para limpiar configuración, rutas, vistas, eventos y caché de aplicación:
+
+```bash
+cd /var/www/framedev13
+php artisan optimize:clear
+```
+
+Si prefieres limpiar componentes específicos por separado:
+
+```bash
+php artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear
+php artisan event:clear
+```
+
+Si agregaste, moviste o renombraste clases PHP y Laravel reporta que no las encuentra:
+
+```bash
+composer dump-autoload -o
+```
+
+### Limpieza manual (cuando Artisan no es suficiente)
+
+En ocasiones (por ejemplo, si un archivo de caché quedó corrupto o fue generado por `root` o `www-data` y Artisan no tiene permisos para borrarlo), es necesario limpiar manualmente los archivos generados **sin eliminar las carpetas ni los `.gitignore`**:
+
+```bash
+cd /var/www/framedev13
+
+# 1. Eliminar vistas Blade compiladas manualmente
+sudo rm -f storage/framework/views/*.php
+
+# 2. Eliminar archivos de caché de arranque (config, routes, packages, services)
+sudo rm -f bootstrap/cache/*.php
+
+# 3. Limpiar caché de archivos (si CACHE_STORE=file)
+sudo rm -rf storage/framework/cache/data/*
+
+# 4. Reaplicar permisos sobre las carpetas limpiadas y regenerar autoload
+sudo chown -R $USER:www-data storage bootstrap/cache
+sudo chmod -R 775 storage bootstrap/cache
+composer dump-autoload -o
+```
+
+> **Nota:** Si utilizas Redis como driver de caché y necesitas vaciar claves obsoletas de Laravel, usa `php artisan cache:clear` en lugar de `FLUSHALL` para no interrumpir colas activas de Horizon o sesiones en curso.
+
+---
+
+## 17.3 Recompilación de assets del frontend (NPM / Vite)
+
+Siempre que modifiques archivos en `resources/js`, `resources/css`, plantillas con nuevas clases de Tailwind, dependencias de `package.json` o variables `VITE_*` en `.env` (como `VITE_REVERB_HOST`, `VITE_REVERB_PORT` o `VITE_REVERB_SCHEME`), debes recompilar los assets:
+
+```bash
+cd /var/www/framedev13
+npm install      # Necesario si cambió package.json o package-lock.json
+npm run build
+```
+
+### Problemas frecuentes al compilar
+
+- **Error `Permission denied` al ejecutar `vite`:** ocurre comúnmente tras subir archivos por SSH o aplicar `chmod 664` a todos los archivos. Restablece los permisos de ejecución de los binarios de Node:
+  ```bash
+  sudo chmod +x node_modules/.bin/*
+  npm run build
+  ```
+- **Error `Vite manifest not found` o cambios que no se reflejan en el navegador:** elimina la compilación anterior, vuelve a compilar y recarga sin caché en el navegador (`Ctrl + Shift + R`):
+  ```bash
+  rm -rf public/build
+  npm run build
+  ```
+
+---
+
+## 17.4 Verificación y reparación de permisos de archivos
+
+Subir archivos por SSH/SFTP, ejecutar comandos como `sudo`/`root` o desplegar una instalación nueva suele romper la propiedad (`owner:group`) o los permisos, provocando errores `500` o `Permission denied` en logs y vistas.
+
+### 1. Verificar el estado actual de permisos
+
+```bash
+cd /var/www/framedev13
+
+# Verificar grupos a los que pertenece tu usuario (debe incluir www-data)
+groups $USER
+
+# Verificar propietario, grupo y permisos de rutas críticas
+ls -ld . .env artisan storage storage/logs storage/framework/views bootstrap/cache public/build
+
+# Detectar archivos o carpetas que NO pertenecen a $USER:www-data (ej. creados como root)
+find /var/www/framedev13 \( -not -user "$USER" -o -not -group www-data \) | head -n 30
+
+# Verificar permisos de ejecución en artisan y binarios de Vite/Node
+ls -l artisan node_modules/.bin/vite
+
+# Verificar si las ACLs heredadas están activas en storage y bootstrap/cache
+getfacl storage bootstrap/cache
+```
+
+### 2. Reparar propietarios, permisos y ACLs
+
+```bash
+cd /var/www/framedev13
+
+# Asegurar propietario ($USER) y grupo del servidor web (www-data)
+sudo chown -R "$USER":www-data /var/www/framedev13
+
+# Directorios en 775 y archivos en 664
+sudo find /var/www/framedev13 -type d -exec chmod 775 {} \;
+sudo find /var/www/framedev13 -type f -exec chmod 664 {} \;
+
+# Mantener el grupo www-data en archivos nuevos (setgid)
+sudo chmod g+s /var/www/framedev13
+
+# Permisos de escritura para Laravel en storage y bootstrap/cache
+sudo chmod -R 775 storage bootstrap/cache
+
+# Proteger .env (lectura/escritura dueño, solo lectura www-data)
+sudo chmod 640 .env
+
+# Restaurar permisos de ejecución necesarios
+chmod +x artisan
+sudo chmod +x node_modules/.bin/*
+
+# Reaplicar ACLs heredadas (si el paquete acl está instalado)
+sudo setfacl -R -m u:www-data:rwx -m u:"$USER":rwx storage bootstrap/cache
+sudo setfacl -R -d -m u:www-data:rwx -m u:"$USER":rwx storage bootstrap/cache
+```
+
+---
+
+## 17.5 Reinicio y verificación de servicios
+
+PHP-FPM (por OPcache) y los workers gestionados por Supervisor (`horizon` y `reverb`) mantienen el código y la configuración en memoria. Tras cualquier cambio en código PHP o `.env`, deben reiniciarse.
+
+### Supervisor (Horizon y Reverb)
+
+```bash
+# 1. Revisar el estado actual de los procesos
+sudo supervisorctl status
+
+# 2. Si se modificó algún archivo en /etc/supervisor/conf.d/
+sudo supervisorctl reread
+sudo supervisorctl update
+
+# 3. Cierre ordenado de Horizon (Supervisor lo levanta nuevamente de forma automática)
+php artisan horizon:terminate
+
+# 4. Reiniciar todos los procesos gestionados por Supervisor (Horizon y Reverb)
+sudo supervisorctl restart all
+
+# 5. Confirmar que todos los procesos quedaron en estado RUNNING
+sudo supervisorctl status
+```
+
+### Servicios del sistema (PHP-FPM, Nginx, Redis, MariaDB, MongoDB, MinIO)
+
+```bash
+# Validar configuración de Nginx antes de recargar
+sudo nginx -t
+
+# Recargar/reiniciar servidor web y PHP-FPM
+sudo systemctl restart php8.4-fpm
+sudo systemctl reload nginx
+
+# Verificar que toda la pila esté activa (active / running)
+sudo systemctl status php8.4-fpm nginx redis-server mariadb mongod minio --no-pager
+```
+
+---
+
+## 17.6 Rutina completa de restablecimiento (Checklist)
+
+Cuando necesites dejar el sistema completamente saneado tras un despliegue importante, una subida masiva de archivos por SSH o una instalación recién implementada, ejecuta esta secuencia en orden:
+
+```bash
+cd /var/www/framedev13
+
+# 1. Reparar propietarios y permisos básicos
+sudo chown -R "$USER":www-data /var/www/framedev13
+sudo chmod -R 775 storage bootstrap/cache
+sudo chmod 640 .env
+chmod +x artisan
+sudo chmod +x node_modules/.bin/*
+
+# 2. Sincronizar dependencias (omitir si no cambiaron composer.json / package.json)
+composer install --no-interaction --optimize-autoloader
+npm install
+
+# 3. Limpiar cachés y vistas compiladas
+php artisan optimize:clear
+sudo rm -f storage/framework/views/*.php bootstrap/cache/*.php
+
+# 4. Recompilar assets del frontend
+npm run build
+
+# 5. Aplicar migraciones pendientes (revisar antes en producción)
+php artisan migrate
+
+# 6. Cachear configuración en producción (opcional; omitir en entorno local)
+# php artisan config:cache
+# php artisan route:cache
+# php artisan view:cache
+
+# 7. Reiniciar workers y servicios web
+php artisan horizon:terminate
+sudo supervisorctl restart all
+sudo systemctl restart php8.4-fpm
+sudo nginx -t && sudo systemctl reload nginx
+
+# 8. Verificación final
+sudo supervisorctl status
+```
+
+---
+
+## 17.7 Diagnóstico rápido de errores frecuentes
+
+| Síntoma / Error | Causa más probable | Solución directa |
+| :--- | :--- | :--- |
+| `The stream or file ".../storage/logs/laravel.log" could not be opened: Permission denied` | Archivos creados por `root` o permisos alterados tras subir archivos por SSH. | Ejecutar la reparación de permisos de la [sección 17.4](#174-verificación-y-reparación-de-permisos-de-archivos). |
+| Cambios en `.env` no surten efecto | La configuración está cacheada o los workers conservan el entorno previo. | Ejecutar `php artisan config:clear`, `npm run build` (si cambió `VITE_*`), `sudo supervisorctl restart all` y `sudo systemctl restart php8.4-fpm`. |
+| Vistas Blade muestran contenido antiguo incluso tras `view:clear` | Archivos huérfanos o sin permiso de borrado en `storage/framework/views`. | Ejecutar `sudo rm -f storage/framework/views/*.php`, corregir permisos y recargar `php8.4-fpm`. |
+| `Vite manifest not found at: .../public/build/manifest.json` | No se han compilado los assets o se borró `public/build`. | Ejecutar `sudo chmod +x node_modules/.bin/* && npm run build`. |
+| Jobs encolados no se procesan o ejecutan lógica vieja | Horizon detenido o corriendo con código anterior en memoria. | Ejecutar `php artisan horizon:terminate && sudo supervisorctl restart horizon` y revisar `storage/logs/horizon.log`. |
+| Notificaciones / eventos en tiempo real no conectan (Reverb) | Proceso `reverb` caído o variables `VITE_REVERB_*` sin recompilar. | Verificar `sudo supervisorctl status reverb`, recompilar con `npm run build` y reiniciar `reverb`. |
+| Error `413 Request Entity Too Large` al subir archivos | Límite de `client_max_body_size` en Nginx o `upload_max_filesize`/`post_max_size` en PHP-FPM insuficiente. | Ajustar `/etc/php/8.4/fpm/php.ini` y el bloque `server` de Nginx (ver secciones 4 y 5), y recargar ambos servicios. |
+| Error `502 Bad Gateway` | `php8.4-fpm` detenido o ruta del socket incorrecta en Nginx. | Verificar `sudo systemctl status php8.4-fpm` y revisar `/var/log/nginx/error.log`. |
+
+### Comandos útiles para revisar logs
+
+```bash
+# Log principal de Laravel (últimas 100 líneas en tiempo real)
+tail -n 100 -f /var/www/framedev13/storage/logs/laravel.log
+
+# Logs de Supervisor (Horizon y Reverb)
+tail -n 100 -f /var/www/framedev13/storage/logs/horizon.log
+tail -n 100 -f /var/www/framedev13/storage/logs/reverb.log
+
+# Logs de Nginx y PHP-FPM
+sudo tail -n 100 -f /var/log/nginx/error.log
+sudo tail -n 100 -f /var/log/php8.4-fpm.log
+```
