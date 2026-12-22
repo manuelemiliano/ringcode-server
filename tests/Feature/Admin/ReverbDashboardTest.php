@@ -9,6 +9,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -146,11 +147,15 @@ class ReverbDashboardTest extends TestCase
 
         Event::assertDispatched(ReverbDiagnosticPing::class);
 
+        Cache::forget('laravel:reverb:restart');
+
         $this->actingAs($user)
             ->withoutMiddleware(self::MIDDLEWARE)
             ->postJson(route('admin.reverb.restart'))
             ->assertOk()
             ->assertJsonPath('ok', true);
+
+        $this->assertIsInt(Cache::get('laravel:reverb:restart'));
     }
 
     #[Test]

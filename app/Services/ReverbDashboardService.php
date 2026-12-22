@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Usuario;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 class ReverbDashboardService
@@ -248,20 +248,26 @@ class ReverbDashboardService
     /**
      * Emite la señal de reinicio limpio a las instancias de Laravel Reverb.
      *
+     * Replica exactamente lo que hace `php artisan reverb:restart` (escribir la
+     * marca de tiempo en la clave de caché `laravel:reverb:restart`), evitando
+     * `Artisan::call('reverb:restart')` porque `ReverbServerProvider` solo
+     * registra los comandos de Reverb cuando `app->runningInConsole()` es true.
+     * Supervisor (`autorestart=true`) levanta automáticamente el proceso tras
+     * el cierre limpio (ciclo de verificación de ~5 s en `reverb:start`).
+     *
      * @return array{ok: bool, message: string, output: string}
      */
     public function restartServer(): array
     {
         try {
-            $exitCode = Artisan::call('reverb:restart');
-            $output = trim(Artisan::output());
+            $timestamp = now()->getTimestamp();
+
+            Cache::forever('laravel:reverb:restart', $timestamp);
 
             return [
-                'ok' => $exitCode === 0,
-                'message' => $exitCode === 0
-                    ? 'Señal de reinicio enviada correctamente a Laravel Reverb.'
-                    : 'El comando reverb:restart finalizó con código '.$exitCode.'.',
-                'output' => $output,
+                'ok' => true,
+                'message' => 'Señal de reinicio enviada correctamente a Laravel Reverb. Supervisor reiniciará el proceso en unos segundos.',
+                'output' => 'Broadcasting Reverb restart signal ('.$timestamp.').',
             ];
         } catch (\Throwable $e) {
             return [
