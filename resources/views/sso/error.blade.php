@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @include('layouts.backend.partials.head')
  <body class="antialiased flex h-full text-base text-foreground bg-background dark:bg-coal-500">
 @include('layouts.backend.partials.thememode')
@@ -20,9 +20,30 @@
     </h3>
     @endif
     <div class="text-base text-center text-secondary-foreground mb-10">
-     La solicitud a la página no puede ser procesada <br>por que existen diversos errores de validación en el servidor SSO
+     La solicitud a la página no puede ser procesada <br>porque existen errores de validación en el servidor SSO.
     </div>
-    <a class="kt-btn kt-btn-primary" href="{{ route('sso.client.login') }}">Intentar de nuevo</a>
+    @php
+        $rawBaseUrl = config('sso.base_url');
+        $ssoBaseUrl = is_string($rawBaseUrl) ? rtrim(trim($rawBaseUrl), '/') : '';
+        $rawEndSessionPath = config('sso.end_session_path', '/sso/signout');
+        $endSessionPath = is_string($rawEndSessionPath) && trim($rawEndSessionPath) !== ''
+            ? '/' . ltrim(trim($rawEndSessionPath), '/')
+            : '/sso/signout';
+        $globalLogoutUrl = null;
+        if ($ssoBaseUrl !== '') {
+            if (str_ends_with($endSessionPath, '/end-session')) {
+                $globalLogoutUrl = $ssoBaseUrl . $endSessionPath . '?post_logout_redirect_uri=' . urlencode(route('sso.client.logged_out'));
+            } else {
+                $globalLogoutUrl = $ssoBaseUrl . $endSessionPath . '?redirect=' . urlencode(url('/'));
+            }
+        }
+    @endphp
+    <div class="flex flex-wrap items-center justify-center gap-3">
+     <a class="kt-btn kt-btn-primary" href="{{ route('sso.client.login') }}">Intentar de nuevo</a>
+     @if($globalLogoutUrl !== null)
+      <a class="kt-btn kt-btn-outline" href="{{ $globalLogoutUrl }}">Cambiar de cuenta / Cerrar sesión global</a>
+     @endif
+    </div>
    </div>
   </div>
   <!-- End of Main -->
