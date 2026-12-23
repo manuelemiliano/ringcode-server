@@ -16,13 +16,20 @@ class UserSessionTerminated implements ShouldBroadcastNow
     // Nivel 6: Definimos el tipo de la propiedad directamente
     public int|string $userId;
 
+    public ?string $jti = null;
+
+    public ?int $ssoSessionId = null;
+
     /**
      * Recibimos el ID del usuario al que vamos a expulsar.
+     * Si se especifica jti/ssoSessionId, solo se expulsa esa sesión específica.
      * Nivel 6: El parámetro DEBE tener el tipo en la firma del método.
      */
-    public function __construct(int|string $userId)
+    public function __construct(int|string $userId, ?string $jti = null, ?int $ssoSessionId = null)
     {
         $this->userId = $userId;
+        $this->jti = $jti;
+        $this->ssoSessionId = $ssoSessionId;
     }
 
     /**

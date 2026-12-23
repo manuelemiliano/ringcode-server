@@ -70,10 +70,16 @@ class EventsTest extends TestCase
 
         $this->assertInstanceOf(ShouldBroadcastNow::class, $event);
         $this->assertSame(99, $event->userId);
+        $this->assertNull($event->jti);
+        $this->assertNull($event->ssoSessionId);
         $this->assertSame('session.terminated', $event->broadcastAs());
 
         $channels = $event->broadcastOn();
         $this->assertInstanceOf(PrivateChannel::class, $channels[0]);
         $this->assertSame('private-'.UserSessionTerminated::channelName(99), $channels[0]->name);
+
+        $targeted = new UserSessionTerminated(99, 'jti-abc', 42);
+        $this->assertSame('jti-abc', $targeted->jti);
+        $this->assertSame(42, $targeted->ssoSessionId);
     }
 }

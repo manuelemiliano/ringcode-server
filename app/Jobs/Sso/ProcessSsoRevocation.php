@@ -77,6 +77,7 @@ class ProcessSsoRevocation implements ShouldQueue
         if ($sesion) {
             $rawRazon = $this->payload['reason'] ?? null;
             $razon = is_string($rawRazon) ? $rawRazon : 'webhook_revoked';
+            $estabaActiva = (bool) $sesion->activa;
 
             $sesion->cerrar($razon);
 
@@ -88,14 +89,31 @@ class ProcessSsoRevocation implements ShouldQueue
                 ? Usuario::where('uuid', $userUuid)->first()
                 : ($sesion->usuario_id ? Usuario::find($sesion->usuario_id) : null);
 
-            if ($usuario) {
-                UserSessionTerminated::dispatch($usuario->id);
+            $despachado = false;
+            if ($usuario && $estabaActiva) {
+                $tieneSesionMasReciente = SsoSession::where('id', '>', $sesion->id)
+                    ->where(function ($q) use ($usuario, $sesion): void {
+                        $q->where('usuario_id', $usuario->id);
+                        if ($sesion->usuario_sub !== '') {
+                            $q->orWhere('usuario_sub', $sesion->usuario_sub);
+                        }
+                    })
+                    ->activas()
+                    ->exists();
+
+                if (! $tieneSesionMasReciente) {
+                    UserSessionTerminated::dispatch($usuario->id, $jti, $sesion->id);
+                    $despachado = true;
+                }
             }
 
             Log::channel('sso')->info('Revocación de token procesada', [
-                'jti'       => $jti,
-                'razon'     => $razon,
-                'user_uuid' => $userUuid,
+                'jti'            => $jti,
+                'sso_session_id' => $sesion->id,
+                'razon'          => $razon,
+                'user_uuid'      => $userUuid,
+                'estaba_activa'  => $estabaActiva,
+                'ws_despachado'  => $despachado,
             ]);
         } else {
             $this->agregarJtiABlacklist($jti);

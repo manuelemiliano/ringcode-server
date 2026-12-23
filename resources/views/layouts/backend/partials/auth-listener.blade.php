@@ -10,6 +10,7 @@
             console.log('🔍 Auth Listener: Script cargado en el DOM.');
 
             const channelName = @json(\App\Events\UserSessionTerminated::channelName(auth()->id()));
+            const currentSsoSessionId = @json(session('sso_session_id'));
             const eventName = '.session.terminated'; // El punto inicial es clave si no usas namespace en broadcastAs
 
             const initAuthListener = () => {
@@ -28,6 +29,21 @@
                     
                         window.Echo.private(channelName)
                         .listen(eventName, (e) => {
+                            const targetSsoSessionId = e && e.ssoSessionId !== undefined && e.ssoSessionId !== null
+                                ? Number(e.ssoSessionId)
+                                : null;
+
+                            if (targetSsoSessionId !== null) {
+                                if (currentSsoSessionId === null || Number(currentSsoSessionId) !== targetSsoSessionId) {
+                                    console.info('ℹ️ Auth Listener: Evento .session.terminated ignorado (corresponde a otra sesión SSO).', {
+                                        currentSsoSessionId,
+                                        targetSsoSessionId,
+                                        jti: e ? e.jti : null,
+                                    });
+                                    return;
+                                }
+                            }
+
                             console.warn('🔥 Auth Listener: ¡KILL SWITCH ACTIVADO!', e);
                             const killSwitchForm = document.getElementById('kill-switch-logout-form');
                             if (killSwitchForm) {

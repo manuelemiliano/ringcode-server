@@ -142,7 +142,12 @@ class SsoJobsTest extends TestCase
         ]))->handle();
 
         $this->assertFalse($sesion->fresh()->activa);
-        Event::assertDispatched(UserSessionTerminated::class, static fn (UserSessionTerminated $e): bool => $e->userId === $user->id);
+        Event::assertDispatched(
+            UserSessionTerminated::class,
+            static fn (UserSessionTerminated $e): bool => $e->userId === $user->id
+                && $e->jti === 'jti-active-2'
+                && $e->ssoSessionId === $sesion->id
+        );
 
         // 3. Revocación de acceso elimina solo sso_managed=true y cierra Login
         $loginRow = Login::create([
@@ -211,5 +216,55 @@ class SsoJobsTest extends TestCase
         // Rol inexistente o tipo desconocido no lanzan excepción
         (new ProcessSsoRoleSync('granted', ['user_uuid' => 'uuid-nuevo-99', 'rol' => 'NoExiste']))->handle();
         (new ProcessSsoRoleSync('other', []))->handle();
+    }
+
+    #[Test]
+    public function process_sso_revocation_token_no_expulsa_si_sesion_ya_cerrada_o_hay_otra_mas_reciente(): void
+    {
+        Event::fake([UserSessionTerminated::class]);
+
+        $redisConn = Mockery::mock();
+        $redisConn->shouldReceive('setex')->twice()->andReturnTrue();
+        Redis::shouldReceive('connection')->twice()->with('sso_local')->andReturn($redisConn);
+
+        $user = Usuario::factory()->create(['uuid' => 'uuid-rev-race']);
+
+        $sesionVieja = SsoSession::create([
+            'jti' => 'jti-old-race',
+            'access_token' => 'tok-old',
+            'usuario_id' => $user->id,
+            'usuario_sub' => 'uuid-rev-race',
+            'activa' => true,
+            'token_expires_at' => now()->addHour(),
+        ]);
+
+        $sesionNueva = SsoSession::create([
+            'jti' => 'jti-new-race',
+            'access_token' => 'tok-new',
+            'usuario_id' => $user->id,
+            'usuario_sub' => 'uuid-rev-race',
+            'activa' => true,
+            'token_expires_at' => now()->addHour(),
+        ]);
+
+        // 1. Revocar token viejo cuando existe una sesión activa más reciente -> no emite WS
+        (new ProcessSsoRevocation('token', [
+            'jti' => 'jti-old-race',
+            'user_uuid' => 'uuid-rev-race',
+            'reason' => 'single_device',
+        ]))->handle();
+
+        $this->assertFalse($sesionVieja->fresh()->activa);
+        $this->assertTrue($sesionNueva->fresh()->activa);
+        Event::assertNotDispatched(UserSessionTerminated::class);
+
+        // 2. Reprocesar revocación de sesión ya cerrada -> no emite WS
+        (new ProcessSsoRevocation('token', [
+            'jti' => 'jti-old-race',
+            'user_uuid' => 'uuid-rev-race',
+            'reason' => 'single_device',
+        ]))->handle();
+
+        Event::assertNotDispatched(UserSessionTerminated::class);
     }
 }
