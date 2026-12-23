@@ -138,6 +138,6 @@ class ValidateSsoSessionTest extends TestCase
 
         $resWeb = $middleware->handle($reqWeb, $next);
         $this->assertSame(302, $resWeb->getStatusCode());
-        $this->assertStringStartsWith('https://sso.ejemplo.local/sso/authorize?', (string) $resWeb->headers->get('Location'));
+        $this->assertSame(route('sso.client.login'), (string) $resWeb->headers->get('Location'));
     }
 }

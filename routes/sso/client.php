@@ -60,6 +60,15 @@ Route::prefix('auth/sso')->name('sso.client.')->group(function () {
      */
     Route::post('/logout', [SsoClientController::class, 'logout'])
         ->name('logout');
+
+    /**
+     * GET /auth/sso/logged-out
+     *
+     * Vista neutra tras cierre de sesión local o expulsión remota.
+     * Sin middleware auth para evitar bucles de redirección hacia el SSO.
+     */
+    Route::get('/logged-out', [SsoClientController::class, 'loggedOut'])
+        ->name('logged_out');
 });
 
 // ── ENDPOINTS EXPUESTOS AL SSO (sincronización de roles) ──────────────────────

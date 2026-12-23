@@ -171,27 +171,6 @@ class ValidateSsoSession
             ], 401);
         }
 
-        // Para requests web → redirigir al SSO a reautenticar
-        $ssoUrl = config('sso.base_url');
-        $appKey = config('sso.app_key');
-
-        if (is_string($ssoUrl) && $ssoUrl !== '' && is_string($appKey) && $appKey !== '') {
-            $state = \Illuminate\Support\Str::random(32);
-            session(['sso_state' => $state]);
-
-            $redirectUriConfig = config('sso.redirect_uri');
-            $redirectUri = is_string($redirectUriConfig) ? $redirectUriConfig : url('/sso/callback');
-
-            $authorizeUrl = $ssoUrl . '/sso/authorize?' . http_build_query([
-                'client_id'     => $appKey,
-                'redirect_uri'  => $redirectUri,
-                'state'         => $state,
-                'response_type' => 'code',
-            ]);
-
-            return redirect()->away($authorizeUrl);
-        }
-
-        return redirect()->route('login');
+        return redirect()->route('sso.client.login');
     }
 }

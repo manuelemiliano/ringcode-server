@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Redis;
  * @property int                        $id
  * @property string                     $jti
  * @property string                     $access_token         (cifrado)
+ * @property string|null                $refresh_token        (cifrado)
+ * @property string|null                $id_token             (cifrado)
  * @property int|null                   $usuario_id
  * @property string                     $usuario_sub
  * @property string|null                $role_name
@@ -37,6 +39,8 @@ class SsoSession extends Model
     protected $fillable = [
         'jti',
         'access_token',
+        'refresh_token',
+        'id_token',
         'usuario_id',
         'usuario_sub',
         'role_name',
@@ -52,6 +56,8 @@ class SsoSession extends Model
 
     protected $casts = [
         'access_token'      => 'encrypted',   // APP_KEY cifra el token en BD
+        'refresh_token'     => 'encrypted',   // APP_KEY cifra el refresh token en BD
+        'id_token'          => 'encrypted',   // APP_KEY cifra el id_token en BD
         'activa'            => 'boolean',
         'token_expires_at'  => 'datetime',
         'last_activity_at'  => 'datetime',

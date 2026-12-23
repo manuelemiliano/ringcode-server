@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use App\Events\UserSessionTerminated;
+use App\Services\Sso\SsoClientLogoutService;
 
 class AuthController extends Controller
 {
@@ -234,70 +235,7 @@ class AuthController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         if (config('sso.mode') === 'remote') {
-            $rawType = $request->input('type', 'global');
-            $logoutType = is_string($rawType) ? $rawType : 'global';
-            $isLocalOnly = $logoutType === 'local' || $request->boolean('local_only');
-
-            // Aseguramos que la URL base de config sea tratada como string
-            $ssoBaseUrl = config('sso.base_url');
-            $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
-
-            // Solo notificamos logout global al SSO cuando el usuario cierra sesión manualmente.
-            // Las expulsiones remotas (.session.terminated) cierran únicamente la sesión local.
-            if (! $isLocalOnly) {
-                // Aseguramos que el token sea string o null de forma estricta
-                $rawToken = session('sso_access_token');
-                $token = is_string($rawToken) ? $rawToken : null;
-
-                if ($token && $baseUrl !== '') {
-                    try {
-                        $resp = \Illuminate\Support\Facades\Http::withToken($token)
-                            ->timeout(5)
-                            ->post($baseUrl . '/sso/logout', [
-                                'type' => 'global',
-                            ]);
-
-                        \Log::info('SSO logout response', [
-                            'status' => $resp->status(),
-                            'body'   => $resp->body(),
-                        ]);
-                    } catch (\Throwable $e) {
-                        \Log::error('SSO logout http error', [
-                            'error' => $e->getMessage(),
-                            'class' => get_class($e),
-                        ]);
-                    }
-                }
-            }
-
-            $ssoSessionId = session('sso_session_id');
-            if (is_int($ssoSessionId) || (is_string($ssoSessionId) && $ssoSessionId !== '')) {
-                $rawReason = $request->input('reason');
-                $reason = is_string($rawReason) && $rawReason !== ''
-                    ? $rawReason
-                    : ($isLocalOnly ? 'session_terminated' : 'logout_global');
-
-                \App\Models\SsoSession::where('id', $ssoSessionId)
-                    ->update([
-                        'activa' => false,
-                        'cerrada_razon' => $reason,
-                        'cerrada_at' => now(),
-                    ]);
-            }
-
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            if ($isLocalOnly) {
-                return redirect()->route('login')->withErrors([
-                    'login' => 'Su sesión ha sido cerrada remotamente por un administrador.',
-                ]);
-            }
-
-            return $baseUrl !== ''
-                ? redirect($baseUrl . '/sso/signout?redirect=' . urlencode(url('/')))
-                : redirect()->route('login');
+            return app(SsoClientLogoutService::class)->logout($request, 'global');
         }
 
         Auth::logout();

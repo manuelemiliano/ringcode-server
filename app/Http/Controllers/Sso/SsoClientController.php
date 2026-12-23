@@ -8,12 +8,14 @@ use App\Models\ConfiguracionSistema;
 use App\Models\Login;
 use App\Services\Organigrama\OrganigramaCanonicalHasher;
 use App\Services\Organigrama\OrganigramaReplicaSyncService;
+use App\Services\Sso\SsoClientLogoutService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 use App\Models\SsoSession;
 use App\Models\Role;
 use App\Models\Usuario;
@@ -40,18 +42,25 @@ use App\Models\Usuario;
  */
 class SsoClientController extends Controller
 {
-    // ── INICIO DEL FLUJO ────────────────────────────────重的──────────────────────
+    // ── INICIO DEL FLUJO ──────────────────────────────────────────────────────
 
     /**
      * GET /auth/sso/login
      *
      * Redirige al usuario al SSO Central para autenticarse.
-     * Genera y almacena un state CSRF para verificarlo en el callback.
+     * Genera y almacena state CSRF, nonce OIDC y PKCE S256 ligados a la sesión.
      */
-    public function login(): RedirectResponse
+    public function login(Request $request): RedirectResponse
     {
+        abort_if(config('sso.mode') !== 'remote', 404);
+
         $state = Str::random(40);
-        cache()->put('sso_state_' . $state, $state, now()->addMinutes(5));
+        $nonce = Str::random(40);
+
+        $request->session()->put([
+            'sso_oauth_state' => $state,
+            'sso_oidc_nonce'  => $nonce,
+        ]);
 
         $ssoBaseUrl = config('sso.base_url');
         $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
@@ -59,12 +68,31 @@ class SsoClientController extends Controller
         $appKey = config('sso.app_key');
         $clientId = is_string($appKey) ? $appKey : '';
 
-        $authorizeUrl = $baseUrl . '/sso/authorize?' . http_build_query([
+        $query = [
             'response_type' => 'code',
             'client_id'     => $clientId,
             'redirect_uri'  => route('sso.client.callback'),
             'state'         => $state,
-        ]);
+            'nonce'         => $nonce,
+        ];
+
+        $rawScopes = config('sso.scopes');
+        if (is_string($rawScopes) && trim($rawScopes) !== '') {
+            $query['scope'] = trim($rawScopes);
+        }
+
+        if ((bool) config('sso.pkce_enabled', true)) {
+            $codeVerifier = Str::random(64);
+            $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+            $request->session()->put('sso_pkce_verifier', $codeVerifier);
+            $query['code_challenge'] = $codeChallenge;
+            $query['code_challenge_method'] = 'S256';
+        } else {
+            $request->session()->forget('sso_pkce_verifier');
+        }
+
+        $authorizeUrl = $baseUrl . '/sso/authorize?' . http_build_query($query);
+
         return redirect()->away($authorizeUrl);
     }
 
@@ -86,21 +114,31 @@ class SsoClientController extends Controller
      */
     public function callback(Request $request): RedirectResponse
     {
+        abort_if(config('sso.mode') !== 'remote', 404);
+
         // ── Verificar error del SSO ───────────────────────────────────────────
         if ($request->has('error')) {
-            $descripcion = $request->input('error_description', 'Acceso denegado por el SSO.');
+            $rawDescripcion = $request->input('error_description', 'Acceso denegado por el SSO.');
+            $descripcion = is_string($rawDescripcion) && $rawDescripcion !== ''
+                ? $rawDescripcion
+                : 'Acceso denegado por el SSO.';
             return redirect()->route('sso.client.error')->withErrors(['sso' => $descripcion]);
         }
 
-        // ── Verificar state CSRF ──────────────────────────────────────────────
+        // ── Verificar state CSRF (ligado a sesión, un solo uso) ───────────────
+        $rawStateAlmacenado = $request->session()->pull('sso_oauth_state');
+        $stateAlmacenado = is_string($rawStateAlmacenado) ? $rawStateAlmacenado : '';
+
+        $rawCodeVerifier = $request->session()->pull('sso_pkce_verifier');
+        $codeVerifier = is_string($rawCodeVerifier) ? $rawCodeVerifier : '';
+
+        $rawNonceAlmacenado = $request->session()->pull('sso_oidc_nonce');
+        $nonceAlmacenado = is_string($rawNonceAlmacenado) ? $rawNonceAlmacenado : '';
+
         $rawState = $request->input('state', '');
         $stateRecibido = is_string($rawState) ? $rawState : '';
-        
-        $stateKey = 'sso_state_' . $stateRecibido;
-        $rawStoredState = cache()->pull($stateKey, '');
-        $stateAlmacenado = is_string($rawStoredState) ? $rawStoredState : '';
 
-        if (! hash_equals($stateAlmacenado, $stateRecibido)) {
+        if ($stateAlmacenado === '' || $stateRecibido === '' || ! hash_equals($stateAlmacenado, $stateRecibido)) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'Error de seguridad: state inválido. Intenta de nuevo.']);
         }
@@ -123,16 +161,22 @@ class SsoClientController extends Controller
         $apiSecret = config('sso.api_secret');
         $clientSecret = is_string($apiSecret) ? $apiSecret : '';
 
+        $tokenPayload = [
+            'grant_type'    => 'authorization_code',
+            'code'          => $code,
+            'client_id'     => $clientId,
+            'client_secret' => $clientSecret,
+            'redirect_uri'  => route('sso.client.callback'),
+        ];
+
+        if ($codeVerifier !== '') {
+            $tokenPayload['code_verifier'] = $codeVerifier;
+        }
+
         try {
             $respuesta = Http::asForm()
                 ->timeout(10)
-                ->post($baseUrl . '/sso/token', [
-                    'grant_type'    => 'authorization_code',
-                    'code'          => $code,
-                    'client_id'     => $clientId,
-                    'client_secret' => $clientSecret,
-                    'redirect_uri'  => route('sso.client.callback'),
-                ]);
+                ->post($baseUrl . '/sso/token', $tokenPayload);
         } catch (\Exception $e) {
             return redirect()->route('sso.client.error')
                 ->withErrors(['sso' => 'No se pudo conectar con el SSO. Intenta más tarde.']);
@@ -146,6 +190,20 @@ class SsoClientController extends Controller
         $tokenData = $respuesta->json();
         $tokenArray = is_array($tokenData) ? $tokenData : [];
         $accessToken = isset($tokenArray['access_token']) && is_string($tokenArray['access_token']) ? $tokenArray['access_token'] : '';
+        $refreshToken = isset($tokenArray['refresh_token']) && is_string($tokenArray['refresh_token']) && $tokenArray['refresh_token'] !== ''
+            ? $tokenArray['refresh_token']
+            : null;
+        $idToken = isset($tokenArray['id_token']) && is_string($tokenArray['id_token']) && $tokenArray['id_token'] !== ''
+            ? $tokenArray['id_token']
+            : null;
+
+        // ── Validar id_token OIDC si fue emitido por el SSO ───────────────────
+        if ($idToken !== null) {
+            $errorIdToken = $this->validarIdToken($idToken, $nonceAlmacenado);
+            if ($errorIdToken !== null) {
+                return redirect()->route('sso.client.error')->withErrors(['sso' => $errorIdToken]);
+            }
+        }
 
         // ── Obtener datos del usuario via /sso/userinfo ───────────────────────
         try {
@@ -184,6 +242,8 @@ class SsoClientController extends Controller
         $ssoSession = SsoSession::create([
             'jti'              => $jti ?? \Illuminate\Support\Str::uuid(),
             'access_token'     => $accessToken,
+            'refresh_token'    => $refreshToken,
+            'id_token'         => $idToken,
             'usuario_id'       => null,
             'usuario_sub'      => $subVal,
             'role_name'        => $roleNameVal,
@@ -195,7 +255,7 @@ class SsoClientController extends Controller
         ]);
 
         // Guardar también en session() de Laravel
-        session([
+        $sessionData = [
             'sso_access_token'  => $accessToken,
             'sso_token_expires' => now()->addSeconds($expiresIn)->toIso8601String(),
             'sso_session_id'    => $ssoSession->id,
@@ -208,7 +268,13 @@ class SsoClientController extends Controller
                 'role_name'  => $roleNameVal,
                 'app_id'     => $appIdVal,
             ],
-        ]);
+        ];
+
+        if ($idToken !== null) {
+            $sessionData['sso_id_token'] = $idToken;
+        }
+
+        $request->session()->put($sessionData);
 
         // ── Provisionar o sincronizar usuario local ───────────────────────────
         $usuarioLocal = Usuario::where('uuid', $subVal)
@@ -270,18 +336,18 @@ class SsoClientController extends Controller
         $ssoSession->update(['usuario_id' => $usuarioLocal->id]);
 
         // ── Actualizar session() con todos los roles ──────────────────────────
-        $rawExistingSsoUser = session('sso_user', []);
+        $rawExistingSsoUser = $request->session()->get('sso_user', []);
         $existingSsoUser = is_array($rawExistingSsoUser) ? $rawExistingSsoUser : [];
         
         $firstRole = isset($rolesDelSso[0]) && is_array($rolesDelSso[0]) ? $rolesDelSso[0] : [];
         $firstRoleId = isset($firstRole['role_id']) ? $firstRole['role_id'] : null;
         $firstRoleName = isset($firstRole['role_name']) && is_string($firstRole['role_name']) ? $firstRole['role_name'] : null;
 
-        session(['sso_user' => array_merge($existingSsoUser, [
-            'roles'    => $rolesDelSso,
-            'role_id'  => $firstRoleId,
-            'role_name'=> $firstRoleName,
-        ])]);
+        $request->session()->put('sso_user', array_merge($existingSsoUser, [
+            'roles'     => $rolesDelSso,
+            'role_id'   => $firstRoleId,
+            'role_name' => $firstRoleName,
+        ]));
 
         // ── Zero-Blindness JIT: sincronizar asignaciones de organigrama ───────
         if (config('sso.organigrama_sync') === true && is_array($userInfo['organigrama'] ?? null)) {
@@ -290,11 +356,219 @@ class SsoClientController extends Controller
             app(OrganigramaReplicaSyncService::class)->syncUserAssignmentsJit($usuarioLocal, $organigramaInfo);
         }
 
-        // ── Autenticar en Laravel ─────────────────────────────────────────────
+        // ── Autenticar en Laravel y regenerar sesión (anti Session Fixation) ──
         Auth::login($usuarioLocal);
+
+        $ssoMetadata = [
+            'sso_access_token'  => $request->session()->get('sso_access_token'),
+            'sso_token_expires' => $request->session()->get('sso_token_expires'),
+            'sso_session_id'    => $request->session()->get('sso_session_id'),
+            'sso_user'          => $request->session()->get('sso_user'),
+        ];
+
+        if ($idToken !== null) {
+            $ssoMetadata['sso_id_token'] = $idToken;
+        }
+
+        $request->session()->regenerate();
+        $request->session()->put($ssoMetadata);
 
         // ── Redirigir al destino original ─────────────────────────────────────
         return redirect()->intended(route('administracion.index'));
+    }
+
+    /**
+     * Valida estructura, nonce y firma RS256 (si hay clave pública o JWKS) de un id_token OIDC.
+     *
+     * @return string|null Null si es válido; mensaje de error descriptivo si falla.
+     */
+    private function validarIdToken(string $idToken, string $nonceEsperado): ?string
+    {
+        $partes = explode('.', $idToken);
+        if (count($partes) !== 3) {
+            return 'Error de seguridad: el id_token tiene un formato inválido.';
+        }
+
+        $headerBytes = $this->base64UrlDecode($partes[0]);
+        $payloadBytes = $this->base64UrlDecode($partes[1]);
+        $signatureBytes = $this->base64UrlDecode($partes[2]);
+
+        if ($headerBytes === null || $payloadBytes === null || $signatureBytes === null) {
+            return 'Error de seguridad: no se pudo decodificar el id_token.';
+        }
+
+        $headerDecoded = json_decode($headerBytes, true);
+        $payloadDecoded = json_decode($payloadBytes, true);
+
+        if (! is_array($headerDecoded) || ! is_array($payloadDecoded)) {
+            return 'Error de seguridad: contenido JSON inválido en el id_token.';
+        }
+
+        if ($nonceEsperado !== '') {
+            $nonceToken = $payloadDecoded['nonce'] ?? null;
+            if (! is_string($nonceToken) || $nonceToken === '' || ! hash_equals($nonceEsperado, $nonceToken)) {
+                return 'Error de seguridad: nonce inválido en el id_token.';
+            }
+        }
+
+        $rawPublicKey = config('sso.jwt_public_key');
+        $rawJwksUri = config('sso.jwks_uri');
+        $hasPublicKey = is_string($rawPublicKey) && trim($rawPublicKey) !== '';
+        $hasJwksUri = is_string($rawJwksUri) && trim($rawJwksUri) !== '';
+
+        if ($hasPublicKey || $hasJwksUri) {
+            $alg = $headerDecoded['alg'] ?? null;
+            if ($alg !== 'RS256') {
+                return 'Error de seguridad: algoritmo no soportado en el id_token.';
+            }
+
+            $kid = isset($headerDecoded['kid']) && is_string($headerDecoded['kid']) ? $headerDecoded['kid'] : null;
+            $pem = $this->resolverClavePublicaIdToken(
+                $hasPublicKey ? trim($rawPublicKey) : null,
+                $hasJwksUri ? trim($rawJwksUri) : null,
+                $kid
+            );
+
+            if ($pem === null) {
+                return 'Error de seguridad: no se pudo obtener la clave pública para verificar el id_token.';
+            }
+
+            $publicKeyResource = openssl_pkey_get_public($pem);
+            if ($publicKeyResource === false) {
+                return 'Error de seguridad: clave pública inválida para verificar el id_token.';
+            }
+
+            $signingInput = $partes[0] . '.' . $partes[1];
+            $verificado = openssl_verify($signingInput, $signatureBytes, $publicKeyResource, OPENSSL_ALGO_SHA256);
+
+            if ($verificado !== 1) {
+                return 'Error de seguridad: firma criptográfica inválida en el id_token.';
+            }
+        }
+
+        return null;
+    }
+
+    private function base64UrlDecode(string $input): ?string
+    {
+        $replaced = strtr($input, '-_', '+/');
+        $padding = strlen($replaced) % 4;
+        if ($padding > 0) {
+            $replaced .= str_repeat('=', 4 - $padding);
+        }
+
+        $decoded = base64_decode($replaced, true);
+
+        return $decoded === false ? null : $decoded;
+    }
+
+    private function resolverClavePublicaIdToken(?string $configuredKey, ?string $jwksUri, ?string $kid): ?string
+    {
+        if ($configuredKey !== null) {
+            if (is_file($configuredKey)) {
+                $content = file_get_contents($configuredKey);
+
+                return is_string($content) && trim($content) !== '' ? $content : null;
+            }
+
+            return str_replace('\n', "\n", $configuredKey);
+        }
+
+        if ($jwksUri === null) {
+            return null;
+        }
+
+        try {
+            $resp = Http::timeout(5)->get($jwksUri);
+            if (! $resp->successful()) {
+                return null;
+            }
+
+            $jwks = $resp->json();
+            if (! is_array($jwks) || ! isset($jwks['keys']) || ! is_array($jwks['keys'])) {
+                return null;
+            }
+
+            $selectedJwk = null;
+            foreach ($jwks['keys'] as $jwk) {
+                if (! is_array($jwk) || ($jwk['kty'] ?? null) !== 'RSA') {
+                    continue;
+                }
+                if ($kid !== null && isset($jwk['kid']) && is_string($jwk['kid']) && hash_equals($kid, $jwk['kid'])) {
+                    $selectedJwk = $jwk;
+                    break;
+                }
+                if ($selectedJwk === null) {
+                    $selectedJwk = $jwk;
+                }
+            }
+
+            if ($selectedJwk === null) {
+                return null;
+            }
+
+            $n = $selectedJwk['n'] ?? null;
+            $e = $selectedJwk['e'] ?? null;
+            if (! is_string($n) || ! is_string($e) || $n === '' || $e === '') {
+                return null;
+            }
+
+            return $this->jwkRsaToPem($n, $e);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function jwkRsaToPem(string $nB64Url, string $eB64Url): ?string
+    {
+        $modulus = $this->base64UrlDecode($nB64Url);
+        $exponent = $this->base64UrlDecode($eB64Url);
+
+        if ($modulus === null || $exponent === null || $modulus === '' || $exponent === '') {
+            return null;
+        }
+
+        $rsaPublicKey = $this->derSequence(
+            $this->derInteger($modulus) . $this->derInteger($exponent)
+        );
+
+        // OID 1.2.840.113549.1.1.1 (rsaEncryption) + NULL
+        $algorithmIdentifier = "\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00";
+        $bitString = "\x03" . $this->derLength(strlen($rsaPublicKey) + 1) . "\x00" . $rsaPublicKey;
+        $subjectPublicKeyInfo = $this->derSequence($algorithmIdentifier . $bitString);
+
+        return "-----BEGIN PUBLIC KEY-----\n"
+            . chunk_split(base64_encode($subjectPublicKeyInfo), 64, "\n")
+            . "-----END PUBLIC KEY-----\n";
+    }
+
+    private function derSequence(string $content): string
+    {
+        return "\x30" . $this->derLength(strlen($content)) . $content;
+    }
+
+    private function derInteger(string $value): string
+    {
+        if ((ord($value[0]) & 0x80) !== 0) {
+            $value = "\x00" . $value;
+        }
+
+        return "\x02" . $this->derLength(strlen($value)) . $value;
+    }
+
+    private function derLength(int $length): string
+    {
+        if ($length < 0x80) {
+            return chr($length);
+        }
+
+        $bytes = '';
+        while ($length > 0) {
+            $bytes = chr($length & 0xff) . $bytes;
+            $length >>= 8;
+        }
+
+        return chr(0x80 | strlen($bytes)) . $bytes;
     }
 
 
@@ -321,34 +595,27 @@ class SsoClientController extends Controller
     /**
      * POST /auth/sso/logout
      *
-     * Cierra la sesión en el aplicativo y notifica al SSO.
+     * Cierra la sesión en el aplicativo y notifica al SSO si type=global.
      * Body: { "type": "local" | "global" }
      */
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, SsoClientLogoutService $logoutService): RedirectResponse
     {
-        $tipo  = $request->input('type', 'local');
-        $rawToken = session('sso_access_token');
-        $token = is_string($rawToken) ? $rawToken : null;
+        abort_if(config('sso.mode') !== 'remote', 404);
 
-        $ssoBaseUrl = config('sso.base_url');
-        $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+        return $logoutService->logout($request, 'local');
+    }
 
-        if ($token && $baseUrl !== '') {
-            try {
-                Http::withToken($token)
-                    ->timeout(5)
-                    ->post($baseUrl . '/sso/logout', ['type' => $tipo]);
-            } catch (\Exception) {
-                // Si el SSO no responde, cerramos sesión local de todas formas
-            }
-        }
+    /**
+     * GET /auth/sso/logged-out
+     *
+     * Vista neutra de sesión cerrada para evitar el bucle de auto-login en logout local
+     * o expulsión remota.
+     */
+    public function loggedOut(): View
+    {
+        abort_if(config('sso.mode') !== 'remote', 404);
 
-        // Limpiar sesión local del aplicativo
-        session()->forget(['sso_access_token', 'sso_token_expires', 'sso_user']);
-        session()->invalidate();
-        session()->regenerateToken();
-
-        return redirect()->route('login');
+        return view('sso.logged-out');
     }
 
     // ── ENDPOINTS EXPUESTOS AL SSO (sincronización de roles) ──────────────────

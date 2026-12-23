@@ -737,10 +737,10 @@ class OrganigramaSsoIntegrationTest extends TestCase
             ], 200),
         ]);
 
-        // Preparar state CSRF esperado por SsoClientController::callback()
-        cache()->put('sso_state_jit-state-123', 'jit-state-123', now()->addMinutes(5));
-
-        $response = $this->get(route('sso.client.callback', [
+        // Preparar state CSRF ligado a sesión esperado por SsoClientController::callback()
+        $response = $this->withSession([
+            'sso_oauth_state' => 'jit-state-123',
+        ])->get(route('sso.client.callback', [
             'code' => 'auth-code-jit',
             'state' => 'jit-state-123',
         ]));

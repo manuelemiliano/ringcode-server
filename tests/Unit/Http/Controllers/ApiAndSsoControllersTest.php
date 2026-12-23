@@ -18,6 +18,7 @@ use App\Models\Role;
 use App\Models\SsoSession;
 use App\Models\Usuario;
 use App\Services\External\CatalogoService;
+use App\Services\Sso\SsoClientLogoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -145,15 +146,20 @@ class ApiAndSsoControllersTest extends TestCase
     #[Test]
     public function sso_client_controller_maneja_login_callback_logout_y_endpoints_de_roles(): void
     {
+        config()->set('sso.mode', 'remote');
         config()->set('sso.base_url', 'https://sso.ejemplo.local');
         config()->set('sso.app_key', 'app-key-01');
         config()->set('sso.api_secret', 'api-secret-01');
 
         $role = Role::create(['name' => 'Editor']);
         $ctrl = new SsoClientController();
+        $sessionStore = app('session.store');
+        $sessionStore->start();
 
-        // 1. login() redirige al SSO y guarda state en caché
-        $loginRedir = $ctrl->login();
+        // 1. login() redirige al SSO y guarda state/nonce/pkce en sesión
+        $loginReq = Request::create('/auth/sso/login', 'GET');
+        $loginReq->setLaravelSession($sessionStore);
+        $loginRedir = $ctrl->login($loginReq);
         $target = (string) $loginRedir->getTargetUrl();
         $this->assertStringStartsWith('https://sso.ejemplo.local/sso/authorize?', $target);
         parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
@@ -161,12 +167,19 @@ class ApiAndSsoControllersTest extends TestCase
         $this->assertNotEmpty($state);
 
         // 2. callback con error del SSO
-        $errRes = $ctrl->callback(Request::create('/auth/sso/callback', 'GET', ['error' => 'access_denied']));
+        $errReq = Request::create('/auth/sso/callback', 'GET', ['error' => 'access_denied']);
+        $errReq->setLaravelSession($sessionStore);
+        $errRes = $ctrl->callback($errReq);
         $this->assertSame(route('sso.client.error'), $errRes->getTargetUrl());
 
-        // 3. callback con state inválido
-        $badStateRes = $ctrl->callback(Request::create('/auth/sso/callback', 'GET', ['state' => 'wrong-state', 'code' => '123']));
+        // 3. callback con state inválido (consume state almacenado)
+        $badStateReq = Request::create('/auth/sso/callback', 'GET', ['state' => 'wrong-state', 'code' => '123']);
+        $badStateReq->setLaravelSession($sessionStore);
+        $badStateRes = $ctrl->callback($badStateReq);
         $this->assertSame(route('sso.client.error'), $badStateRes->getTargetUrl());
+
+        // Restaurar state válido para callback exitoso
+        $sessionStore->put('sso_oauth_state', $state);
 
         // 4. callback exitoso completo con Http::fake
         $jwtPayload = rtrim(strtr(base64_encode(json_encode(['jti' => 'jti-cb-1', 'sub' => 'uuid-cb-1'], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
@@ -189,7 +202,7 @@ class ApiAndSsoControllersTest extends TestCase
         ]);
 
         $cbReq = Request::create('/auth/sso/callback', 'GET', ['state' => $state, 'code' => 'auth-code-xyz']);
-        $cbReq->setLaravelSession(app('session.store'));
+        $cbReq->setLaravelSession($sessionStore);
         $cbRes = $ctrl->callback($cbReq);
 
         $this->assertStringContainsString('administracion', (string) $cbRes->getTargetUrl());
@@ -199,9 +212,12 @@ class ApiAndSsoControllersTest extends TestCase
 
         // 5. logout()
         $logoutReq = Request::create('/auth/sso/logout', 'POST');
-        $logoutReq->setLaravelSession(app('session.store'));
+        $logoutReq->setLaravelSession($sessionStore);
         $logoutReq->session()->put('sso_access_token', $fakeJwt);
-        $this->assertSame(route('login'), $ctrl->logout($logoutReq)->getTargetUrl());
+        $this->assertSame(
+            route('sso.client.logged_out'),
+            $ctrl->logout($logoutReq, new SsoClientLogoutService())->getTargetUrl()
+        );
 
         // 6. roles() y rolesHash() rechazan sin X-SSO-Key y responden con clave válida
         $this->assertSame(401, $ctrl->roles(Request::create('/sso/roles', 'GET'))->getStatusCode());
