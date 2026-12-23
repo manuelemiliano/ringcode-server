@@ -46,22 +46,18 @@
                         Datos generales
                         </h3>
                     </div>
-                    <div class="kt-card-content grid gap-5">
-                        <div class="w-full">
-                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                    <div class="kt-card-content grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                        <div class="flex flex-col gap-1.5">
+                            <label class="kt-form-label" for="role_name">
                                 Nombre del Rol
-                                </label>
-                                <input class="kt-input" type="text" name="name" value="{{ old('name', $role->name) }}">
-                            </div>
+                            </label>
+                            <input id="role_name" class="kt-input w-full" type="text" name="name" value="{{ old('name', $role->name) }}">
                         </div>
-                        <div class="w-full">
-                            <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                <label class="kt-form-label flex items-center gap-1 max-w-56">
+                        <div class="flex flex-col gap-1.5">
+                            <label class="kt-form-label" for="role_description">
                                 Descripción
-                                </label>
-                                <input class="kt-input" type="text" name="description" value="{{ old('description', $role->description) }}">
-                            </div>
+                            </label>
+                            <textarea id="role_description" class="kt-textarea w-full" name="description" rows="2">{{ old('description', $role->description) }}</textarea>
                         </div>
                     </div>
                 </div>

@@ -171,9 +171,8 @@
                         <td colspan="5">
                             <div class="flex items-center gap-2.5">
                                 <div>
-                                    <span class="text-muted d-block fw-semibold">No hay resultados</span>
+                                    <span class="text-muted d-block fw-semibold">No hay usuarios conectados</span>
                                 </div>
-                                </img>
                             </div>
                         </td>
                     </tr>
@@ -182,37 +181,25 @@
            </table>
 
             <!-- Mensaje si no hay resultados en la búsqueda -->
-            @if($sesiones->isEmpty())
+            @if($sesiones->isEmpty() && request('search'))
                 <div class="text-center p-10 text-muted">
-                    @if(request('search'))
-                        <div class="flex flex-wrap items-center gap-5 justify-between">
-                            <div class="flex flex-col gap-1">
-                                <div class="flex items-center gap-2.5">
-                                    <h2 class="text-2xl font-semibold text-mono">
-                                        {{ request('search') }}
-                                    </h2>
-                                </div>
-                                <p class="text-sm text-secondary-foreground">
-                                    No se encontraron sesiones que coincidan
-                                </p>
+                    <div class="flex flex-wrap items-center gap-5 justify-between">
+                        <div class="flex flex-col gap-1">
+                            <div class="flex items-center gap-2.5">
+                                <h2 class="text-2xl font-semibold text-mono">
+                                    {{ request('search') }}
+                                </h2>
                             </div>
-                            <div class="flex gap-2.5">
-                                <a class="kt-btn kt-btn-primary" href="{{ route('admin.sessions.index') }}">
-                                    Limpiar búsqueda
-                                </a>
-                            </div>
+                            <p class="text-sm text-secondary-foreground">
+                                No se encontraron sesiones que coincidan
+                            </p>
                         </div>
-                    @else
-                        <div class="flex flex-wrap items-center gap-5 justify-between">
-                            <div class="flex flex-col gap-1">
-                                <div class="flex items-center gap-2.5">
-                                    <h2 class="text-2xl font-semibold text-mono">
-                                        No hay usuarios conectados
-                                    </h2>
-                                </div>
-                            </div>
+                        <div class="flex gap-2.5">
+                            <a class="kt-btn kt-btn-primary" href="{{ route('admin.sessions.index') }}">
+                                Limpiar búsqueda
+                            </a>
                         </div>
-                    @endif
+                    </div>
                 </div>
             @endif
 

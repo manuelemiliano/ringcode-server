@@ -52,13 +52,13 @@
             @endif
 
             <div class="kt-card kt-card-grid min-w-full">
-                <div class="kt-card-header flex-wrap gap-4 py-4" style="height: auto; min-height: 4.5rem;">
-                    <div class="flex items-center gap-2.5">
+                <div class="kt-card-header flex-wrap xl:flex-nowrap gap-4 py-4" style="height: auto; min-height: 4.5rem;">
+                    <div class="flex items-center gap-2.5 shrink-0">
                         <i class="ki-filled ki-setting-2 text-lg text-primary"></i>
-                        <h3 class="kt-card-title text-sm">Políticas Registradas</h3>
+                        <h3 class="kt-card-title text-sm whitespace-nowrap">Políticas Registradas</h3>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 py-1 w-full sm:w-auto">
-                        <div class="w-full sm:w-48">
+                    <div class="flex flex-wrap md:flex-nowrap items-center gap-3 py-1 w-auto">
+                        <div class="w-48 shrink-0">
                             <select id="policy_filter_scope"
                                     class="kt-select"
                                     data-kt-select="true"
@@ -71,7 +71,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="w-full sm:w-52">
+                        <div class="w-48 shrink-0">
                             <select id="policy_filter_mode"
                                     class="kt-select"
                                     data-kt-select="true"
@@ -84,7 +84,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <label class="kt-input w-full sm:w-64">
+                        <label class="kt-input w-56 shrink-0">
                             <i class="ki-filled ki-magnifier"></i>
                             <input
                                 data-kt-datatable-search="#kt_datatable_audit_policies"

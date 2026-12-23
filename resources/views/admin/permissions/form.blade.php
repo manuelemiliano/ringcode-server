@@ -114,7 +114,7 @@
                         Descripción
                         </label>
                         <div class="flex flex-col tems-start grow gap-3 w-full">
-                        <textarea  name="description" class="kt-input" rows="2">{{ old('description', $permission->description) }}</textarea>
+                        <textarea  name="description" class="kt-input" rows="6" style="height: 96px;">{{ old('description', $permission->description) }}</textarea>
                         </div>
                     </div>
                 </div>

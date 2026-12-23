@@ -157,113 +157,65 @@
      <!-- Modales -->
      <div class="kt-modal kt-modal-center" data-kt-modal="true" id="modal_catalogo">
       <div class="kt-modal-content max-w-[500px] w-full">
-       <div class="kt-modal-header justify-end border-0 pt-5">
-        <button class="kt-btn kt-btn-sm kt-btn-icon kt-btn-outline" data-kt-modal-dismiss="true">
-         <i class="ki-filled ki-cross">
-         </i>
-        </button>
-       </div>
-       <div class="kt-modal-body flex flex-col items-center pt-0 pb-10">
-            <form id="form_catalogo" method="POST" action="{{ route('admin.catalogos.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="form_method" value="POST">
-                <input type="hidden" name="parent_id" value="{{ $parent ? $parent->id : '' }}">
-                <div class="col-span-6">
-                    <div class="flex flex-col gap-5 lg:gap-7.5">
-                        <div class="kt-card min-w-full">
-                            <div class="kt-card-header gap-2">
-                            <h3 class="kt-card-title" id="modal_title">
-                            Nuevo Permiso
-                            </h3>
-                            <div class="flex items-center gap-2">
-                            <label class="kt-label">
-                                <input type="checkbox" name="activo" id="input_activo" class="kt-switch kt-switch-sm" value="1">
-                                Registro Activo
-                            </label>
-                            </div>
-                            </div>
-                            <div class="kt-card-content lg:py-7.5 py-5">
-                            <div class="kt-card-content grid gap-5">
-                                <div class="w-full">
-                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
-                                        Etiqueta
-                                        </label>
-                                        <div class="flex flex-col tems-start grow gap-3 w-full">
-                                        <input type="text" name="etiqueta" id="input_etiqueta" class="kt-input" value="" required="">
-                                        </div>
-                                    </div>
-                                </div>
+       <form id="form_catalogo" method="POST" action="{{ route('admin.catalogos.store') }}">
+        @csrf
+        <input type="hidden" name="_method" id="form_method" value="POST">
+        <input type="hidden" name="parent_id" value="{{ $parent ? $parent->id : '' }}">
 
-                                <div class="w-full">
-                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
-                                        Clave Interna (Slug)
-                                        </label>
-                                        <div class="flex flex-col tems-start grow gap-3 w-full">
-                                        <input type="text" name="catalogo" id="input_catalogo" class="kt-input">
-                                        <p class="text-xs text-gray-500 mt-1">Identificador único para usar en el código.</p>
-                                        </div>
-                                    </div>
-                                </div>
+        <div class="kt-modal-header">
+         <h3 class="kt-modal-title" id="modal_title">Nuevo Catálogo</h3>
+         <button type="button" class="kt-modal-close" aria-label="Close modal" data-kt-modal-dismiss="#modal_catalogo">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+         </button>
+        </div>
 
-                                <div class="w-full">
-                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
-                                        Valor Extra
-                                        </label>
-                                        <div class="flex flex-col tems-start grow gap-3 w-full">
-                                        <input type="text" name="valor" id="input_valor" class="kt-input" value="" required="">
-                                        <datalist id="modules_list">
-                                            <option value="Seguridad"></option>
-                                            <option value="Auditoría"></option>
-                                            <option value="Roles y Permisos"></option>
-                                            <option value="Gestión de Usuarios"></option>
-                                            <option value="Sistema y Configuración"></option>
-                                        </datalist>
-                                        </div>
-                                    </div>
-                                </div>
+        <div class="kt-modal-body flex flex-col gap-4">
+         <div>
+          <label class="kt-form-label mb-1" for="input_etiqueta">Etiqueta *</label>
+          <input type="text" name="etiqueta" id="input_etiqueta" class="kt-input w-full" value="" required="">
+         </div>
 
-                                <div class="w-full">
-                                    <div class="flex items-baseline flex-wrap lg:flex-nowrap gap-2.5">
-                                        <label class="kt-form-label flex items-center gap-1 max-w-56">
-                                        Orden
-                                        </label>
-                                        <div class="flex flex-col tems-start grow gap-3 w-full">
-                                        <input type="number" name="orden" id="input_orden" class="kt-input">
-                                        </div>
-                                    </div>
-                                </div>
+         <div>
+          <label class="kt-form-label mb-1" for="input_catalogo">Clave Interna (Slug)</label>
+          <input type="text" name="catalogo" id="input_catalogo" class="kt-input w-full">
+          <p class="text-xs text-gray-500 mt-1">Identificador único para usar en el código.</p>
+         </div>
 
+         <div>
+          <label class="kt-form-label mb-1" for="input_valor">Valor Extra *</label>
+          <input type="text" name="valor" id="input_valor" class="kt-input w-full" value="" required="">
+          <datalist id="modules_list">
+           <option value="Seguridad"></option>
+           <option value="Auditoría"></option>
+           <option value="Roles y Permisos"></option>
+           <option value="Gestión de Usuarios"></option>
+           <option value="Sistema y Configuración"></option>
+          </datalist>
+         </div>
 
-                            </div>
-                            <div class="border-t border-border my-7.5">
-                            </div>
+         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+          <div>
+           <label class="kt-form-label mb-1" for="input_orden">Orden</label>
+           <input type="number" name="orden" id="input_orden" class="kt-input w-full">
+          </div>
+          <div class="flex items-center h-10">
+           <label class="kt-label">
+            <input type="checkbox" name="activo" id="input_activo" class="kt-switch kt-switch-sm" value="1">
+            Registro Activo
+           </label>
+          </div>
+         </div>
+        </div>
 
-                            <div class="flex justify-end">
-                                <div class="kt-container-fixed">
-                                    <div class="flex flex-wrap items-center lg:items-end justify-between gap-5 pb-7.5">
-                                        <div class="flex flex-col justify-center gap-2">
-                                        </div>
-                                        <div class="flex items-center gap-2.5">
-                                            <a class="kt-btn kt-btn-outline" data-kt-modal-dismiss="true">
-                                                Cancelar
-                                            </a>
-                                            <button type="submit" class="kt-btn kt-btn-primary">
-                                                Guardar
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </form>
-       </div>
+        <div class="kt-modal-footer gap-2.5 justify-end">
+         <button type="button" class="kt-btn kt-btn-secondary" data-kt-modal-dismiss="#modal_catalogo">
+          Cancelar
+         </button>
+         <button type="submit" class="kt-btn kt-btn-primary">
+          Guardar
+         </button>
+        </div>
+       </form>
       </div>
      </div>
      <!-- End of Modales -->

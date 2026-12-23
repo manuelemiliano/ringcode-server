@@ -211,7 +211,7 @@
 
                 {{-- Sección 1: General y Motor Criptográfico --}}
                 <section id="sec-motor" class="kt-card scroll-mt-24 mb-5 p-4">
-                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4">
+                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4 p-5">
                         <div class="kt-card-heading">
                             <h2 class="kt-card-title flex items-center gap-2">
                                 <span class="flex items-center justify-center size-8 rounded-lg bg-primary/10 text-primary text-xs font-bold">1</span>
@@ -235,7 +235,7 @@
                     </div>
 
                     <div class="kt-card-content p-6 space-y-6">
-                        <div class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-3 sm:grid-cols-1 gap-4">
+                        <div class="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-3 sm:grid-cols-1 gap-4 mb-5">
                             <div>
                                 <label for="firma_electronica_driver" class="block text-xs font-semibold text-foreground mb-2">
                                     Driver activo
@@ -338,7 +338,7 @@
 
                 {{-- Sección 2: CA y Revocación (OCSP / CRL) --}}
                 <section id="sec-ca" class="kt-card scroll-mt-24 mb-5 p-4">
-                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4">
+                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4 p-5">
                         <div class="kt-card-heading">
                             <h2 class="kt-card-title flex items-center gap-2">
                                 <span class="flex items-center justify-center size-8 rounded-lg bg-primary/10 text-primary text-xs font-bold">2</span>
@@ -516,7 +516,7 @@
 
                 {{-- Sección 3: Sellado de Tiempo (TSA / NOM-151) --}}
                 <section id="sec-tsa" class="kt-card scroll-mt-24 mb-5 p-4">
-                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4">
+                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4 p-5">
                         <div class="kt-card-heading">
                             <h2 class="kt-card-title flex items-center gap-2">
                                 <span class="flex items-center justify-center size-8 rounded-lg bg-primary/10 text-primary text-xs font-bold">3</span>
@@ -662,7 +662,7 @@
 
                 {{-- Sección 4: Políticas de Identidad y Almacenamiento MinIO --}}
                 <section id="sec-identidad" class="kt-card scroll-mt-24 mb-5 p-4">
-                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4">
+                    <div class="kt-card-header flex flex-wrap items-center justify-between gap-4 p-5">
                         <div class="kt-card-heading">
                             <h2 class="kt-card-title flex items-center gap-2">
                                 <span class="flex items-center justify-center size-8 rounded-lg bg-primary/10 text-primary text-xs font-bold">4</span>
@@ -787,7 +787,7 @@
 
             {{-- Tarjeta independiente: Gestión del Bundle CA en MinIO --}}
             <section id="sec-ca-bundle" class="kt-card scroll-mt-24 mb-5 p-4">
-                <div class="kt-card-header flex flex-wrap items-center justify-between gap-4">
+                <div class="kt-card-header flex flex-wrap items-center justify-between gap-4 p-5">
                     <div class="kt-card-heading">
                         <h2 class="kt-card-title flex items-center gap-2">
                             <i class="ki-filled ki-folder-up text-primary text-lg"></i>
