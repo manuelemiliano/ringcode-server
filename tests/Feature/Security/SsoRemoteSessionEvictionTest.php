@@ -135,8 +135,8 @@ class SsoRemoteSessionEvictionTest extends TestCase
 
         // No debe enviar ningún logout global hacia /sso/logout ni redirigir a /sso/signout
         Http::assertNothingSent();
-        $response->assertRedirect(route('login'));
-        $response->assertSessionHasErrors('login');
+        $response->assertRedirect(route('sso.client.logged_out'));
+        $response->assertSessionHas('status');
         $this->assertFalse(Auth::check());
         $this->assertFalse($ssoSession->fresh()->activa);
         $this->assertSame('session_terminated', $ssoSession->fresh()->cerrada_razon);

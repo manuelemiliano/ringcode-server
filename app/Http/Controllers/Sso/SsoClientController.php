@@ -8,12 +8,14 @@ use App\Models\ConfiguracionSistema;
 use App\Models\Login;
 use App\Services\Organigrama\OrganigramaCanonicalHasher;
 use App\Services\Organigrama\OrganigramaReplicaSyncService;
+use App\Services\Sso\SsoClientLogoutService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 use App\Models\SsoSession;
 use App\Models\Role;
 use App\Models\Usuario;
@@ -575,44 +577,27 @@ class SsoClientController extends Controller
     /**
      * POST /auth/sso/logout
      *
-     * Cierra la sesión en el aplicativo y notifica al SSO.
+     * Cierra la sesión en el aplicativo y notifica al SSO si type=global.
      * Body: { "type": "local" | "global" }
      */
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, SsoClientLogoutService $logoutService): RedirectResponse
     {
         abort_if(config('sso.mode') !== 'remote', 404);
 
-        $tipo  = $request->input('type', 'local');
-        $rawToken = $request->session()->get('sso_access_token');
-        $token = is_string($rawToken) ? $rawToken : null;
+        return $logoutService->logout($request, 'local');
+    }
 
-        $ssoBaseUrl = config('sso.base_url');
-        $baseUrl = is_string($ssoBaseUrl) ? $ssoBaseUrl : '';
+    /**
+     * GET /auth/sso/logged-out
+     *
+     * Vista neutra de sesión cerrada para evitar el bucle de auto-login en logout local
+     * o expulsión remota.
+     */
+    public function loggedOut(): View
+    {
+        abort_if(config('sso.mode') !== 'remote', 404);
 
-        if ($token && $baseUrl !== '') {
-            try {
-                Http::withToken($token)
-                    ->timeout(5)
-                    ->post($baseUrl . '/sso/logout', ['type' => $tipo]);
-            } catch (\Exception) {
-                // Si el SSO no responde, cerramos sesión local de todas formas
-            }
-        }
-
-        // Limpiar sesión local del aplicativo
-        $request->session()->forget([
-            'sso_access_token',
-            'sso_token_expires',
-            'sso_session_id',
-            'sso_user',
-            'sso_oauth_state',
-            'sso_pkce_verifier',
-            'sso_oidc_nonce',
-        ]);
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect()->route('login');
+        return view('sso.logged-out');
     }
 
     // ── ENDPOINTS EXPUESTOS AL SSO (sincronización de roles) ──────────────────

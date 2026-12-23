@@ -18,6 +18,7 @@ use App\Models\Role;
 use App\Models\SsoSession;
 use App\Models\Usuario;
 use App\Services\External\CatalogoService;
+use App\Services\Sso\SsoClientLogoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -213,7 +214,10 @@ class ApiAndSsoControllersTest extends TestCase
         $logoutReq = Request::create('/auth/sso/logout', 'POST');
         $logoutReq->setLaravelSession($sessionStore);
         $logoutReq->session()->put('sso_access_token', $fakeJwt);
-        $this->assertSame(route('login'), $ctrl->logout($logoutReq)->getTargetUrl());
+        $this->assertSame(
+            route('sso.client.logged_out'),
+            $ctrl->logout($logoutReq, new SsoClientLogoutService())->getTargetUrl()
+        );
 
         // 6. roles() y rolesHash() rechazan sin X-SSO-Key y responden con clave válida
         $this->assertSame(401, $ctrl->roles(Request::create('/sso/roles', 'GET'))->getStatusCode());
