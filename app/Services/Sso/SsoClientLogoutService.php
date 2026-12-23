@@ -48,6 +48,10 @@ class SsoClientLogoutService
             $ssoSession = SsoSession::find($ssoSessionId);
 
             if ($ssoSession instanceof SsoSession) {
+                if ($idToken === null && is_string($ssoSession->id_token) && $ssoSession->id_token !== '') {
+                    $idToken = $ssoSession->id_token;
+                }
+
                 $ssoSession->cerrar($reason);
             } else {
                 SsoSession::where('id', $ssoSessionId)->update([

@@ -190,10 +190,16 @@ class SsoClientController extends Controller
         $tokenData = $respuesta->json();
         $tokenArray = is_array($tokenData) ? $tokenData : [];
         $accessToken = isset($tokenArray['access_token']) && is_string($tokenArray['access_token']) ? $tokenArray['access_token'] : '';
+        $refreshToken = isset($tokenArray['refresh_token']) && is_string($tokenArray['refresh_token']) && $tokenArray['refresh_token'] !== ''
+            ? $tokenArray['refresh_token']
+            : null;
+        $idToken = isset($tokenArray['id_token']) && is_string($tokenArray['id_token']) && $tokenArray['id_token'] !== ''
+            ? $tokenArray['id_token']
+            : null;
 
         // ── Validar id_token OIDC si fue emitido por el SSO ───────────────────
-        if (isset($tokenArray['id_token']) && is_string($tokenArray['id_token']) && $tokenArray['id_token'] !== '') {
-            $errorIdToken = $this->validarIdToken($tokenArray['id_token'], $nonceAlmacenado);
+        if ($idToken !== null) {
+            $errorIdToken = $this->validarIdToken($idToken, $nonceAlmacenado);
             if ($errorIdToken !== null) {
                 return redirect()->route('sso.client.error')->withErrors(['sso' => $errorIdToken]);
             }
@@ -236,6 +242,8 @@ class SsoClientController extends Controller
         $ssoSession = SsoSession::create([
             'jti'              => $jti ?? \Illuminate\Support\Str::uuid(),
             'access_token'     => $accessToken,
+            'refresh_token'    => $refreshToken,
+            'id_token'         => $idToken,
             'usuario_id'       => null,
             'usuario_sub'      => $subVal,
             'role_name'        => $roleNameVal,
@@ -247,7 +255,7 @@ class SsoClientController extends Controller
         ]);
 
         // Guardar también en session() de Laravel
-        $request->session()->put([
+        $sessionData = [
             'sso_access_token'  => $accessToken,
             'sso_token_expires' => now()->addSeconds($expiresIn)->toIso8601String(),
             'sso_session_id'    => $ssoSession->id,
@@ -260,7 +268,13 @@ class SsoClientController extends Controller
                 'role_name'  => $roleNameVal,
                 'app_id'     => $appIdVal,
             ],
-        ]);
+        ];
+
+        if ($idToken !== null) {
+            $sessionData['sso_id_token'] = $idToken;
+        }
+
+        $request->session()->put($sessionData);
 
         // ── Provisionar o sincronizar usuario local ───────────────────────────
         $usuarioLocal = Usuario::where('uuid', $subVal)
@@ -351,6 +365,10 @@ class SsoClientController extends Controller
             'sso_session_id'    => $request->session()->get('sso_session_id'),
             'sso_user'          => $request->session()->get('sso_user'),
         ];
+
+        if ($idToken !== null) {
+            $ssoMetadata['sso_id_token'] = $idToken;
+        }
 
         $request->session()->regenerate();
         $request->session()->put($ssoMetadata);
