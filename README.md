@@ -28,9 +28,11 @@ sudo systemctl status mongod
 #Inicio Automático
 sudo systemctl enable mongod
 
-#Connector php
+# Connector php (requiere el PPA ppa:ondrej/php que se agrega en el paso 4)
+# Si aún no tienes PHP 8.4 instalado, omite estas 3 líneas aquí y se instalará en el paso 4.
 sudo apt install software-properties-common -y
-sudo apt-get install php8.4-mongodb
+sudo add-apt-repository ppa:ondrej/php -y && sudo apt-get update
+sudo apt-get install php8.4-mongodb -y
 sudo phpenmod -v 8.4 mongodb
 ```
 
@@ -113,6 +115,31 @@ server {
     # Límite sugerido acorde a las reglas de negocio (Nginx limita a 1M por defecto; mantener >= post_max_size de PHP)
     client_max_body_size 16M;
 
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # Assets estáticos — servir directo con caché (amigable con Cloudflare)
+    location ~* \.(css|js|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|map)$ {
+        expires 30d;
+        add_header Cache-Control "public, no-transform";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Reverb / WebSockets proxy (mismo origen en 80/443, compatible con Cloudflare)
+    location ~ ^/(app|apps)/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 60s;
+    }
+
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
@@ -178,7 +205,7 @@ sudo apt install git
 git config --global credential.helper store
 
 # clonar el proyecto
-git clone https://github.com/activemediacdmx/Framedev12.git framedev12
+git clone https://github.com/activemediacdmx/Framedev12.git framedev13
 ```
 
 # 8. Permisos
@@ -190,22 +217,24 @@ sudo usermod -aG www-data $USER
 
 # 2. Asignar Dueño y Grupo (El paso definitivo)
 # Tú eres el dueño (para editar sin sudo) y www-data es el grupo (para que Nginx lea)
-sudo chown -R $USER:www-data /var/www/framedev12
+sudo chown -R $USER:www-data /var/www/framedev13
 
 # 3. Permisos Inteligentes (Directorios vs Archivos)
 # Directorios a 775 (Dueño y Grupo pueden hacer todo, Otros solo leer)
-sudo find /var/www/framedev12 -type d -exec chmod 775 {} \;
+# Usa "+" en lugar de "\;" para procesar en lote (evita decenas de miles de procesos)
+sudo find /var/www/framedev13 -type d -exec chmod 775 {} +
 
 # Archivos a 664 (Dueño y Grupo leen/escriben, Nadie ejecuta)
-sudo find /var/www/framedev12 -type f -exec chmod 664 {} \;
+sudo find /var/www/framedev13 -type f -exec chmod 664 {} +
 
 # 4. Permisos Críticos de Laravel (Donde la app escribe logs y caché)
 # Estos necesitan permiso total para el grupo
-sudo chmod -R 775 /var/www/framedev12/storage
-sudo chmod -R 775 /var/www/framedev12/bootstrap/cache
+sudo chmod -R 775 /var/www/framedev13/storage
+sudo chmod -R 775 /var/www/framedev13/bootstrap/cache
+sudo chmod +x /var/www/framedev13/artisan
 
 # 5. Configuración del Entorno y Seguridad
-cd /var/www/framedev12
+cd /var/www/framedev13
 cp .env.example .env
 
 # 6. Seguridad del .env
@@ -234,6 +263,7 @@ sudo setfacl -R -d -m u:$USER:rwx storage bootstrap/cache
 ```bash
 composer install
 npm install
+chmod +x node_modules/.bin/*
 npm run build
 php artisan key:generate
 ```
@@ -257,8 +287,8 @@ sudo apt install wget -y
 MinIO no está en los repositorios predeterminados de Ubuntu (o las versiones suelen ser obsoletas). Descargaremos la última versión estable oficial.
 
 ```bash
-# Descargar el paquete .deb más reciente para arquitectura AMD64
-wget https://dl.min.io/server/minio/release/linux-amd64/minio_20250907161309.0.0_amd64.deb -O minio.deb
+# Descargar el paquete .deb desde GitHub Releases (dl.min.io devuelve 410 Gone)
+wget https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio_20250907161309.0.0_amd64.deb -O minio.deb
 
 # Instalar el paquete
 sudo dpkg -i minio.deb
@@ -369,8 +399,8 @@ Utilería para administrar el servicio de min.io
 Descarga del ejecutable oficial para arquitectura Linux AMD64 utilizando la herramienta `wget`.
 
 ```bash
-wget https://dl.min.io/client/mc/release/linux-amd64/mc
-
+# Descargar desde GitHub Releases (dl.min.io devuelve 410 Gone)
+wget https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z -O mc
 ```
 ##### Configuración de Permisos y Ruta (Path)
 
@@ -414,6 +444,16 @@ El prefijo `branding/` dentro del bucket `framedev-bucket` almacena los logotipo
 mc anonymous set download local/framedev-bucket/branding
 ```
 
+Hacer pública la carpeta de mapas de arquitectura (`architecture/full_flow_map.svg`)
+
+La vista de **Arquitectura** consulta el archivo `architecture/full_flow_map.svg` directamente mediante `Storage::disk('s3')->url(...)`, por lo que requiere permiso de lectura pública en el prefijo `architecture/` (sin hacer público el resto del bucket):
+
+```bash
+mc anonymous set download local/framedev-bucket/architecture
+```
+
+> **Seguridad:** Mantén el bucket `framedev-bucket` en modo **privado**; únicamente los prefijos `avatars/`, `branding/` y `architecture/` deben tener política `download` (solo lectura). Los respaldos (`database-backups/`) y las exportaciones de datos de usuario deben permanecer privados.
+
 Para verificar que los permisos públicos (`readonly`) se aplicaron correctamente en el bucket:
 
 ```bash
@@ -422,12 +462,12 @@ mc anonymous list local/framedev-bucket
 # 11. Modificar el archivo .env
 
 ```
-APP_NAME='Mañutí v12'		<== Nombre de la Aplicacion
+APP_NAME='Mañutí v13'		<== Nombre de la Aplicacion
 APP_ENV=production			<== Si estas en production o local
 APP_KEY=<genera-con-php-artisan-key:generate>		<== genera una clave nueva
 APP_DEBUG=false		<== Si es tas en produccion regularmente va en false si es local true
 APP_URL=http://192.168.1.122  <== la ip, dominio, subdominio, url de tu app
-
+TRUST_PROXIES=*		<== En producción/Cloudflare acotar a la IP del proxy/LB o usar Tunnel
 
 # Modifica esta seccion para tu conexopn a la base de datos
 
@@ -439,7 +479,10 @@ DB_USERNAME=framedev_user
 DB_PASSWORD=<secreto-de-la-base-de-datos>
 
 
-# Modifica tus credenciales Redis
+# Modifica tus credenciales Redis (sesiones, caché y colas compartidas)
+SESSION_DRIVER=redis
+QUEUE_CONNECTION=redis
+CACHE_STORE=redis
 REDIS_CLIENT=phpredis
 REDIS_HOST=localhost
 REDIS_PASSWORD=
@@ -471,9 +514,19 @@ DB_MONGO_USERNAME=<usuario-mongodb>
 DB_MONGO_PASSWORD=<secreto-mongodb>
 DB_MONGO_AUTH_DATABASE=admin
 
-#Configuracion Vite depende, si esta balanceado, cambia a la IP del LB y pto 80
-VITE_REVERB_HOST="192.168.1.153"
-VITE_REVERB_PORT=8080
+# Reverb (WebSockets)
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=148200
+REVERB_APP_KEY=<clave-publica-reverb>
+REVERB_APP_SECRET=<secreto-privado-reverb>
+# En monolito con proxy Nginx: interno en 127.0.0.1:8080 (http)
+REVERB_HOST=127.0.0.1
+REVERB_PORT=8080
+REVERB_SCHEME=http
+# Cliente (navegador): puerto 80/http o 443/https detrás de Cloudflare / Nginx LB
+VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
+VITE_REVERB_HOST="tu-dominio-o-ip"
+VITE_REVERB_PORT=80
 VITE_REVERB_SCHEME="http"
 
 #Credenciales de min.io para persistencia de Archivos
@@ -521,14 +574,14 @@ sudo nano /etc/supervisor/conf.d/horizon.conf
 [program:horizon]
 process_name=%(program_name)s
 # CAMBIA LA RUTA AL ARTISAN DE TU PROYECTO:
-command=php /var/www/framedev12/artisan horizon
+command=/usr/bin/php /var/www/framedev13/artisan horizon
 # ACTIVA EL REINICIO AUTOMÁTICO:
 autostart=true
 autorestart=true
 # USUARIO LINUX QUE EJECUTA EL COMANDO (ej: manuelaguado o www-data):
 user=manuelaguado
 redirect_stderr=true
-stdout_logfile=/var/www/framedev12/storage/logs/horizon.log
+stdout_logfile=/var/www/framedev13/storage/logs/horizon.log
 stopwaitsecs=3600
 ```
 **Reverb:**
@@ -537,19 +590,19 @@ sudo nano /etc/supervisor/conf.d/reverb.conf
 
 [program:reverb]
 process_name=%(program_name)s
-# Ruta a tu artisan
-command=php /var/www/framedev12/artisan reverb:start
+# En monolito detrás de proxy Nginx usa --host=127.0.0.1; en distribuido usa --host=0.0.0.0
+command=/usr/bin/php /var/www/framedev13/artisan reverb:start --host=127.0.0.1 --port=8080
 autostart=true
 autorestart=true
 user=manuelaguado
 redirect_stderr=true
-stdout_logfile=/var/www/framedev12/storage/logs/reverb.log
+stdout_logfile=/var/www/framedev13/storage/logs/reverb.log
 ```
 **Activar en supervisor:**
 ```
 sudo supervisorctl reread
 sudo supervisorctl update
-sudo supervisorctl start reverb
+sudo supervisorctl restart all
 ```
 
 # 13. Ejecutar las migraciones
@@ -561,15 +614,16 @@ php artisan migrate:fresh --seed
 # 14. Aseguramiento de permisos
 
 ```
-sudo chown $USER:www-data /var/www/framedev12/.env
-sudo chmod 640 /var/www/framedev12/.env
-sudo chown :www-data /var/www/framedev12
-sudo chmod g+s /var/www/framedev12
-sudo chmod +x node_modules/.bin/*
-sudo chown -R $USER:www-data storage
-sudo chmod -R 775 storage
-sudo chown -R $USER:www-data bootstrap/cache
-sudo chmod -R 775 bootstrap/cache
+sudo chown $USER:www-data /var/www/framedev13/.env
+sudo chmod 640 /var/www/framedev13/.env
+sudo chown :www-data /var/www/framedev13
+sudo chmod g+s /var/www/framedev13
+sudo chmod +x /var/www/framedev13/artisan
+sudo chmod +x /var/www/framedev13/node_modules/.bin/*
+sudo chown -R $USER:www-data /var/www/framedev13/storage
+sudo chmod -R 775 /var/www/framedev13/storage
+sudo chown -R $USER:www-data /var/www/framedev13/bootstrap/cache
+sudo chmod -R 775 /var/www/framedev13/bootstrap/cache
 php artisan view:clear
 ```
 
@@ -857,9 +911,9 @@ cd /var/www/framedev13
 # Asegurar propietario ($USER) y grupo del servidor web (www-data)
 sudo chown -R "$USER":www-data /var/www/framedev13
 
-# Directorios en 775 y archivos en 664
-sudo find /var/www/framedev13 -type d -exec chmod 775 {} \;
-sudo find /var/www/framedev13 -type f -exec chmod 664 {} \;
+# Directorios en 775 y archivos en 664 (usa "+" para procesar en lote)
+sudo find /var/www/framedev13 -type d -exec chmod 775 {} +
+sudo find /var/www/framedev13 -type f -exec chmod 664 {} +
 
 # Mantener el grupo www-data en archivos nuevos (setgid)
 sudo chmod g+s /var/www/framedev13
