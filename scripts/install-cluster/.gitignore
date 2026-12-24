@@ -1,0 +1,6 @@
+cluster.conf
+servers.json
+logs/
+keys/
+*.tmp
+*.log
