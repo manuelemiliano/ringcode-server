@@ -20,14 +20,14 @@ Despliega un clúster completo de Mañutí en servidores **Ubuntu recién instal
    - Una **llave SSH dedicada (`ed25519`)** en `scripts/install-cluster/keys/id_ed25519_manuti` (ignorada por Git) si no existe la indicada en `SSH_KEY_PATH`.
    - Una sola **`APP_KEY` compartida** (si no se indicó una) para que sesiones, cookies y colas funcionen en todos los nodos web y workers.
 3. Empaqueta `scripts/install/` intacto y un `.conf` individual por rol, copiándolos por SSH/SCP a cada servidor destino.
-4. Ejecuta la instalación en **5 fases secuenciales** (en paralelo dentro de cada fase):
-   - **Fase 1 — Servicios de datos:** `maria`, `mongo` (opcional), `redis`, `minio`.
+4. Ejecuta la instalación en **5 fases secuenciales** (uno a uno dentro de cada fase para no saturar disco/controladora ni red):
+   - **Fase 1 — Servicios de datos:** `maria` → `redis` → `minio` → `mongo` (opcional).
    - **Fase 2 — Aplicación y workers:**
      - Primero `nodo-1` (con `RUN_MIGRATIONS` / `RUN_SEEDER` si están activos).
-     - Luego en paralelo: `nodo-2..N`, `horizon` y `reverb` (con `RUN_MIGRATIONS=false`).
+     - Luego uno a uno: `horizon`, `reverb` y `nodo-2..N` (con `RUN_MIGRATIONS=false`).
      - Sincroniza la misma `APP_KEY` en todos los nodos/workers y reinicia servicios.
    - **Fase 3 — Balanceador Nginx:** `balanceador` apuntando automáticamente a `LB_NODES` y `LB_REVERB_NODES`.
-   - **Fase 4 — Firewall UFW (`APPLY_UFW=true`):** aplica la matriz de comunicación mínima por rol.
+   - **Fase 4 — Firewall UFW (`APPLY_UFW=true`):** aplica la matriz de comunicación mínima por rol (uno a uno).
    - **Fase 5 — Deploy automatizado / CD en el LB (`SETUP_CD_BASTION=true`):** deja listo el bastión de despliegue en el Balanceador.
 5. Guarda logs individuales por servidor en `scripts/install-cluster/logs/<fecha>/`.
 
@@ -58,11 +58,68 @@ Cuando `SETUP_CD_BASTION=true`, el orquestador configura el Balanceador (`LB_IP`
 - **Archivo maestro de entorno:** copia el `.env` real de `nodo-1` a `~/scripts/.env.master` en el LB con permisos `600`.
 - **Script `~/scripts/deploy.sh`:** actualiza en paralelo nodos web, `horizon` y `reverb` (`git fetch`/`reset --hard`, `.env` con permisos **`640`**, limpieza/caché de Laravel, reinicio de servicios por rol y verificación de código de salida por PID).
 
-Para desplegar cambios futuros de código o de `.env.master`, conéctate al Balanceador y ejecuta:
+### Cómo ejecutar el deploy automatizado desde el Balanceador
 
+Conéctate por SSH al Balanceador **con el usuario de la aplicación (`APP_USER`, ej. `ubuntu` o `manuelaguado`, no `root`)**:
+
+```bash
+ssh <APP_USER>@<LB_IP>
+```
+
+#### 1. Desplegar cambios de código (o propagar `.env.master`)
 ```bash
 ~/scripts/deploy.sh
 ```
+*(También puedes ejecutarlo con `bash ~/scripts/deploy.sh`.)*
+
+#### 2. Actualizar una variable de entorno en todo el clúster
+Si necesitas cambiar algo en `.env` (por ejemplo `REVERB_SCALING_ENABLED=false`), edita primero el archivo maestro en el Balanceador y luego lanza el script:
+
+```bash
+nano ~/scripts/.env.master
+chmod 600 ~/scripts/.env.master
+~/scripts/deploy.sh
+```
+
+`deploy.sh` copiará `.env.master` a todos los nodos web, `horizon` y `reverb` con permisos `640`, ejecutará `git fetch`/`git reset --hard origin/<rama>`, regenerará cachés de Laravel y recargará `php-fpm` / `supervisor` según cada rol.
+
+#### 3. Distribuir el PAT de GitHub para `git fetch` (repositorios privados)
+Durante la instalación inicial, `scripts/install/modules/app.sh` usa el PAT en un archivo temporal y lo borra al terminar el `git clone`. Por eso, antes del primer `~/scripts/deploy.sh` en un repositorio privado (o cuando rotes el token), debes guardar el PAT en `~/.git-credentials` de los nodos web, `horizon` y `reverb` desde el Balanceador:
+
+```bash
+read -r -s -p "GitHub PAT: " GH_PAT && echo
+
+for IP in <WEB_1> <WEB_2> <WEB_3> <HORIZON_IP> <REVERB_IP>; do
+  ssh -p <SSH_PORT> -i ~/.ssh/id_ed25519_deploy <APP_USER>@"$IP" "
+    git config --global credential.helper store
+    printf 'https://x-access-token:%s@github.com\n' '$GH_PAT' > ~/.git-credentials
+    chmod 600 ~/.git-credentials
+  " && echo "OK $IP"
+done
+
+unset GH_PAT
+```
+
+VGR:
+
+```bash
+read -r -s -p "GitHub PAT: " GH_PAT && echo
+
+for IP in 192.168.16.148 192.168.16.138 192.168.16.189 192.168.16.227 192.168.16.104; do
+  ssh -p 22 -i ~/.ssh/id_ed25519_deploy root@"$IP" "
+    git config --global credential.helper store
+    printf 'https://x-access-token:%s@github.com\n' '$GH_PAT' > ~/.git-credentials
+    chmod 600 ~/.git-credentials
+  " && echo "OK $IP"
+done
+
+unset GH_PAT
+```
+
+
+*(Como alternativa más segura para evitar guardar el PAT en cada servidor, puedes configurar una **Deploy Key SSH** de solo lectura en GitHub o pasar un token temporal solo durante la ejecución de `deploy.sh`.)*
+
+> **Nota:** si entraste como `root` al Balanceador, cambia primero al usuario dueño del script (`su - <APP_USER>`) porque la llave `~/.ssh/id_ed25519_deploy` y `~/scripts/.env.master` viven en el `home` de `APP_USER`.
 
 ## Requisitos
 
