@@ -29,11 +29,11 @@ sudo systemctl status mongod
 sudo systemctl enable mongod
 
 # Connector php (requiere el PPA ppa:ondrej/php que se agrega en el paso 4)
-# Si aún no tienes PHP 8.4 instalado, omite estas 3 líneas aquí y se instalará en el paso 4.
+# Si aún no tienes PHP 8.5 instalado, omite estas 3 líneas aquí y se instalará en el paso 4.
 sudo apt install software-properties-common -y
 sudo add-apt-repository ppa:ondrej/php -y && sudo apt-get update
-sudo apt-get install php8.4-mongodb -y
-sudo phpenmod -v 8.4 mongodb
+sudo apt-get install php8.5-mongodb -y
+sudo phpenmod -v 8.5 mongodb
 ```
 
 # 2. Instalar Maria DB
@@ -64,11 +64,11 @@ sudo apt install redis
 # 4. PHP
 ```
 sudo add-apt-repository ppa:ondrej/php && sudo apt-get update
-sudo apt install php8.4-fpm php8.4-mysql php8.4-redis php8.4-mongodb php8.4-sqlite3 php8.4-soap php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-intl php8.4-gd -y
+sudo apt install php8.5-fpm php8.5-mysql php8.5-redis php8.5-mongodb php8.5-sqlite3 php8.5-soap php8.5-mbstring php8.5-xml php8.5-curl php8.5-zip php8.5-bcmath php8.5-intl php8.5-gd -y
 ```
 
 ### Límites de carga de archivos en PHP-FPM (configuración sugerida)
-Edita `/etc/php/8.4/fpm/php.ini` y ajusta los valores de acuerdo con las reglas de negocio de cada implementación (por defecto PHP usa `upload_max_filesize = 2M` y `post_max_size = 8M`):
+Edita `/etc/php/8.5/fpm/php.ini` y ajusta los valores de acuerdo con las reglas de negocio de cada implementación (por defecto PHP usa `upload_max_filesize = 2M` y `post_max_size = 8M`):
 ```ini
 upload_max_filesize = 10M
 post_max_size = 12M
@@ -83,8 +83,8 @@ post_max_size = 12M
 > | Expedientes pesados o cargas masivas de archivos | `25M` – `50M` | `30M` – `60M` | `32M` – `64M` |
 
 ```
-sudo systemctl reload php8.4-fpm.service
-sudo systemctl status php8.4-fpm
+sudo systemctl reload php8.5-fpm.service
+sudo systemctl status php8.5-fpm
 ```
 
 # 5. Nginx
@@ -146,7 +146,7 @@ server {
 
     location ~ \.php$ {
         include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/php8.4-fpm.sock; # Verifica tu versión de PHP
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock; # Verifica tu versión de PHP
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     }
 
@@ -631,7 +631,7 @@ php artisan view:clear
 
 ```
 php artisan config:clear
-sudo systemctl restart php8.4-fpm.service
+sudo systemctl restart php8.5-fpm.service
 sudo systemctl restart nginx
 sudo supervisorctl restart all
 ```
@@ -790,9 +790,9 @@ Esta guía reúne los pasos prácticos para diagnosticar y devolver la aplicaci�
 
 | Acción / Cambio realizado | Pasos recomendados después |
 | :--- | :--- |
-| **Modificación de código PHP** (`git pull`, hotfix, subida de archivos) | Limpiar cachés (`optimize:clear`), reiniciar Supervisor (`horizon` y `reverb`) y recargar `php8.4-fpm`. |
+| **Modificación de código PHP** (`git pull`, hotfix, subida de archivos) | Limpiar cachés (`optimize:clear`), reiniciar Supervisor (`horizon` y `reverb`) y recargar `php8.5-fpm`. |
 | **Subida de archivos por SSH / SFTP / SCP** | Verificar y reparar propietarios/permisos (`chown`, `chmod`, ACLs), limpiar cachés y reiniciar servicios. |
-| **Modificación del archivo `.env`** | Ejecutar `php artisan config:clear`, recompilar frontend (`npm run build`) si cambiaron variables `VITE_*` y reiniciar Supervisor y `php8.4-fpm`. |
+| **Modificación del archivo `.env`** | Ejecutar `php artisan config:clear`, recompilar frontend (`npm run build`) si cambiaron variables `VITE_*` y reiniciar Supervisor y `php8.5-fpm`. |
 | **Cambios en vistas Blade, CSS, JS o Tailwind** | Limpiar vistas (`view:clear` o borrado manual) y ejecutar `npm run build`. |
 | **Actualización de dependencias** (`composer.json` / `package.json`) | Ejecutar `composer install`, `composer dump-autoload -o`, `npm install`, `npm run build`, reparar permisos y reiniciar servicios. |
 | **Cambios en Jobs, Eventos, Colas o WebSockets** | Limpiar caché de configuración y reiniciar Horizon (`horizon:terminate` / `supervisorctl restart all`). |
@@ -966,11 +966,11 @@ sudo supervisorctl status
 sudo nginx -t
 
 # Recargar/reiniciar servidor web y PHP-FPM
-sudo systemctl restart php8.4-fpm
+sudo systemctl restart php8.5-fpm
 sudo systemctl reload nginx
 
 # Verificar que toda la pila esté activa (active / running)
-sudo systemctl status php8.4-fpm nginx redis-server mariadb mongod minio --no-pager
+sudo systemctl status php8.5-fpm nginx redis-server mariadb mongod minio --no-pager
 ```
 
 ---
@@ -1011,7 +1011,7 @@ php artisan migrate
 # 7. Reiniciar workers y servicios web
 php artisan horizon:terminate
 sudo supervisorctl restart all
-sudo systemctl restart php8.4-fpm
+sudo systemctl restart php8.5-fpm
 sudo nginx -t && sudo systemctl reload nginx
 
 # 8. Verificación final
@@ -1025,13 +1025,13 @@ sudo supervisorctl status
 | Síntoma / Error | Causa más probable | Solución directa |
 | :--- | :--- | :--- |
 | `The stream or file ".../storage/logs/laravel.log" could not be opened: Permission denied` | Archivos creados por `root` o permisos alterados tras subir archivos por SSH. | Ejecutar la reparación de permisos de la [sección 17.4](#174-verificación-y-reparación-de-permisos-de-archivos). |
-| Cambios en `.env` no surten efecto | La configuración está cacheada o los workers conservan el entorno previo. | Ejecutar `php artisan config:clear`, `npm run build` (si cambió `VITE_*`), `sudo supervisorctl restart all` y `sudo systemctl restart php8.4-fpm`. |
-| Vistas Blade muestran contenido antiguo incluso tras `view:clear` | Archivos huérfanos o sin permiso de borrado en `storage/framework/views`. | Ejecutar `sudo rm -f storage/framework/views/*.php`, corregir permisos y recargar `php8.4-fpm`. |
+| Cambios en `.env` no surten efecto | La configuración está cacheada o los workers conservan el entorno previo. | Ejecutar `php artisan config:clear`, `npm run build` (si cambió `VITE_*`), `sudo supervisorctl restart all` y `sudo systemctl restart php8.5-fpm`. |
+| Vistas Blade muestran contenido antiguo incluso tras `view:clear` | Archivos huérfanos o sin permiso de borrado en `storage/framework/views`. | Ejecutar `sudo rm -f storage/framework/views/*.php`, corregir permisos y recargar `php8.5-fpm`. |
 | `Vite manifest not found at: .../public/build/manifest.json` | No se han compilado los assets o se borró `public/build`. | Ejecutar `sudo chmod +x node_modules/.bin/* && npm run build`. |
 | Jobs encolados no se procesan o ejecutan lógica vieja | Horizon detenido o corriendo con código anterior en memoria. | Ejecutar `php artisan horizon:terminate && sudo supervisorctl restart horizon` y revisar `storage/logs/horizon.log`. |
 | Notificaciones / eventos en tiempo real no conectan (Reverb) | Proceso `reverb` caído o variables `VITE_REVERB_*` sin recompilar. | Verificar `sudo supervisorctl status reverb`, recompilar con `npm run build` y reiniciar `reverb`. |
-| Error `413 Request Entity Too Large` al subir archivos | Límite de `client_max_body_size` en Nginx o `upload_max_filesize`/`post_max_size` en PHP-FPM insuficiente. | Ajustar `/etc/php/8.4/fpm/php.ini` y el bloque `server` de Nginx (ver secciones 4 y 5), y recargar ambos servicios. |
-| Error `502 Bad Gateway` | `php8.4-fpm` detenido o ruta del socket incorrecta en Nginx. | Verificar `sudo systemctl status php8.4-fpm` y revisar `/var/log/nginx/error.log`. |
+| Error `413 Request Entity Too Large` al subir archivos | Límite de `client_max_body_size` en Nginx o `upload_max_filesize`/`post_max_size` en PHP-FPM insuficiente. | Ajustar `/etc/php/8.5/fpm/php.ini` y el bloque `server` de Nginx (ver secciones 4 y 5), y recargar ambos servicios. |
+| Error `502 Bad Gateway` | `php8.5-fpm` detenido o ruta del socket incorrecta en Nginx. | Verificar `sudo systemctl status php8.5-fpm` y revisar `/var/log/nginx/error.log`. |
 
 ### Comandos útiles para revisar logs
 
@@ -1045,5 +1045,5 @@ tail -n 100 -f /var/www/framedev13/storage/logs/reverb.log
 
 # Logs de Nginx y PHP-FPM
 sudo tail -n 100 -f /var/log/nginx/error.log
-sudo tail -n 100 -f /var/log/php8.4-fpm.log
+sudo tail -n 100 -f /var/log/php8.5-fpm.log
 ```
