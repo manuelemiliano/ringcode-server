@@ -66,9 +66,9 @@ MONGO_PASSWORD=""
 MONGO_HOST_PORT="27017"
 
 # MinIO (S3)
-# Nota: el repo open-source de MinIO fue archivado; fija aquí un tag funcional de Docker Hub / GHCR si usas mirror privado.
-MINIO_IMAGE="minio/minio:RELEASE.2025-09-07T16-13-09Z"
-MINIO_MC_IMAGE="minio/mc:RELEASE.2025-08-13T08-35-41Z"
+# Se construye localmente desde GitHub Releases (minio + mc) porque minio/minio y minio/mc ya no existen en Docker Hub.
+MINIO_IMAGE="manuti-minio:2025-09-07"
+MINIO_MC_IMAGE="manuti-minio:2025-09-07"
 MINIO_ROOT_USER="minioadmin"
 MINIO_ROOT_PASSWORD=""
 MINIO_BUCKET="framedev-bucket"

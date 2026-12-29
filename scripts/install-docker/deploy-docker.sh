@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Mañutí v13 - Automatización de Despliegue con Docker (PHP 8.5 / Laravel 13)
-# Compatible con Ubuntu 24.04 / 26.04.1 (VM recomendada; LXC soportado con nesting+keyctl)
+# Compatible con Ubuntu 24.04 / 26.04.1 (requiere VM KVM/QEMU; no se soporta LXC)
 #
 # Uso:
 #   sudo bash scripts/install-docker/deploy-docker.sh
@@ -100,10 +100,8 @@ detect_os_and_virt() {
     log_info "Sistema detectado: ${OS_PRETTY} (${OS_CODENAME})"
     if [[ "$IS_LXC" == "true" ]]; then
         log_warn "Se detectó ejecución dentro de un contenedor LXC."
-        log_warn "Para Docker dentro de LXC (ej. Proxmox), el host debe tener:"
-        log_warn "  - pct set <CTID> -features nesting=1,keyctl=1"
-        log_warn "  - Si Docker falla por AppArmor: lxc.apparmor.profile: unconfined en /etc/pve/lxc/<CTID>.conf"
-        log_warn "  - Recomendación para producción: usar una VM KVM dedicada (mejor aislamiento y seguridad)."
+        log_warn "Este stack requiere una Máquina Virtual (VM KVM/QEMU) dedicada."
+        log_warn "Docker dentro de LXC suele fallar por restricciones de AppArmor (/sys/kernel/security/apparmor/profiles)."
     fi
 }
 
@@ -170,8 +168,8 @@ set_defaults() {
     MONGO_PASSWORD="${MONGO_PASSWORD:-$(rand_secret 20)}"
     MONGO_HOST_PORT="${MONGO_HOST_PORT:-27017}"
 
-    MINIO_IMAGE="${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}"
-    MINIO_MC_IMAGE="${MINIO_MC_IMAGE:-minio/mc:RELEASE.2025-08-13T08-35-41Z}"
+    MINIO_IMAGE="${MINIO_IMAGE:-manuti-minio:2025-09-07}"
+    MINIO_MC_IMAGE="${MINIO_MC_IMAGE:-manuti-minio:2025-09-07}"
     MINIO_ROOT_USER="${MINIO_ROOT_USER:-minioadmin}"
     MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-$(rand_secret 24)}"
     MINIO_BUCKET="${MINIO_BUCKET:-framedev-bucket}"
@@ -267,8 +265,9 @@ collect_configuration() {
 
 save_config_file() {
     local out="$1"
-    umask 077
-    cat > "$out" <<EOF
+    (
+        umask 077
+        cat > "$out" <<EOF
 # Generado automáticamente por deploy-docker.sh el $(date -Iseconds)
 STACK_DIR=$(printf '%q' "$STACK_DIR")
 DOCKER_PROJECT_NAME=$(printf '%q' "$DOCKER_PROJECT_NAME")
@@ -339,6 +338,7 @@ RUN_NPM_BUILD=$(printf '%q' "$RUN_NPM_BUILD")
 BACKUP_PREFLIGHT_TEMP_DATABASE=$(printf '%q' "$BACKUP_PREFLIGHT_TEMP_DATABASE")
 AUTH_MODE=$(printf '%q' "$AUTH_MODE")
 EOF
+    )
     chmod 600 "$out"
     log_ok "Configuración guardada en ${out} (permisos 600)."
 }
@@ -427,6 +427,14 @@ EOF
         die "El daemon de Docker no responde (revisa: journalctl -u docker)."
     fi
 
+    # Agregar el usuario que invocó sudo al grupo docker (evita 'permission denied' en docker.sock)
+    if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]] && getent group docker >/dev/null 2>&1; then
+        if ! id -nG "$SUDO_USER" | tr ' ' '\n' | grep -qx 'docker'; then
+            usermod -aG docker "$SUDO_USER" || true
+            log_info "Usuario '${SUDO_USER}' agregado al grupo 'docker' (requiere reconectar SSH o ejecutar 'newgrp docker')."
+        fi
+    fi
+
     log_ok "Docker activo: $(docker --version)"
     log_ok "Docker Compose: $(docker compose version)"
 }
@@ -510,6 +518,35 @@ WORKDIR /var/www/html
 USER www-data
 
 CMD ["php-fpm"]
+EOF
+    log_ok "Generado ${target}"
+}
+
+generate_minio_dockerfile() {
+    local target="$1"
+    cat > "$target" <<'EOF'
+FROM debian:bookworm-slim
+
+ARG TARGETARCH=amd64
+ENV MINIO_TAG="RELEASE.2025-09-07T16-13-09Z" \
+    MINIO_DEB_VER="20250907161309.0.0" \
+    MC_TAG="RELEASE.2025-08-13T08-35-41Z"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && curl -fsSL -o /tmp/minio.deb "https://github.com/minio/minio/releases/download/${MINIO_TAG}/minio_${MINIO_DEB_VER}_${TARGETARCH}.deb" \
+    && dpkg -i /tmp/minio.deb \
+    && rm -f /tmp/minio.deb \
+    && curl -fsSL -o /usr/local/bin/mc "https://github.com/minio/mc/releases/download/${MC_TAG}/mc.linux-${TARGETARCH}.${MC_TAG}" \
+    && chmod +x /usr/local/bin/mc \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data
+
+VOLUME ["/data"]
+EXPOSE 9000 9001
+ENTRYPOINT ["minio"]
 EOF
     log_ok "Generado ${target}"
 }
@@ -762,6 +799,9 @@ ${redis_ports_block}
 ${mongo_service}
 
   minio:
+    build:
+      context: ./minio
+      dockerfile: Dockerfile
     image: ${MINIO_IMAGE}
     container_name: ${DOCKER_PROJECT_NAME}_minio
     restart: unless-stopped
@@ -782,17 +822,17 @@ ${mongo_service}
     container_name: ${DOCKER_PROJECT_NAME}_minio_init
     depends_on:
       - minio
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 '${MINIO_ROOT_USER}' '${MINIO_ROOT_PASSWORD}'; do
-        sleep 2;
-      done;
-      mc mb --ignore-existing local/${MINIO_BUCKET};
-      mc anonymous set download local/${MINIO_BUCKET}/avatars || true;
-      mc anonymous set download local/${MINIO_BUCKET}/branding || true;
-      mc anonymous set download local/${MINIO_BUCKET}/architecture || true;
-      echo 'MinIO bucket y políticas configuradas.';
-      "
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until mc alias set local http://minio:9000 '${MINIO_ROOT_USER}' '${MINIO_ROOT_PASSWORD}'; do
+          sleep 2;
+        done;
+        mc mb --ignore-existing local/${MINIO_BUCKET};
+        mc anonymous set download local/${MINIO_BUCKET}/avatars || true;
+        mc anonymous set download local/${MINIO_BUCKET}/branding || true;
+        mc anonymous set download local/${MINIO_BUCKET}/architecture || true;
+        echo 'MinIO bucket y políticas configuradas.';
     networks:
       - backend_net
 
@@ -874,6 +914,11 @@ prepare_source_code() {
     [[ -f "${src_dir}/artisan" ]] && chmod +x "${src_dir}/artisan" || true
 
     chown -R 1000:1000 "$src_dir"
+    chmod 755 "$src_dir"
+    if [[ -d "${src_dir}/public" ]]; then
+        find "${src_dir}/public" -type d -exec chmod 755 {} +
+        find "${src_dir}/public" -type f -exec chmod 644 {} +
+    fi
     chmod -R 775 "${src_dir}/storage" "${src_dir}/bootstrap/cache"
     log_ok "Código fuente listo en ${src_dir}"
 }
@@ -993,6 +1038,9 @@ build_and_start_stack() {
 
     docker compose --profile build-only build app-build \
         || die "Falló la construcción de la imagen ${APP_IMAGE_NAME}:${APP_IMAGE_TAG}."
+
+    docker compose build minio \
+        || die "Falló la construcción de la imagen MinIO (${MINIO_IMAGE})."
 
     log_info "Verificando extensiones críticas en la imagen (${APP_IMAGE_NAME}:${APP_IMAGE_TAG})..."
     docker run --rm "${APP_IMAGE_NAME}:${APP_IMAGE_TAG}" php -m | grep -E 'pcntl|sockets|redis|mongodb|soap|gd|intl|bcmath' || true
@@ -1118,8 +1166,9 @@ main() {
 
     if [[ "$DRY_RUN" == "true" ]]; then
         local out_dir="${SCRIPT_DIR}/logs/dry-run-$(date +%Y%m%d-%H%M%S)"
-        mkdir -p "${out_dir}/nginx" "${out_dir}/php"
+        mkdir -p "${out_dir}/nginx" "${out_dir}/php" "${out_dir}/minio"
         generate_dockerfile "${out_dir}/Dockerfile"
+        generate_minio_dockerfile "${out_dir}/minio/Dockerfile"
         generate_php_ini "${out_dir}/php/custom.ini"
         generate_nginx_conf "${out_dir}/nginx/default.conf"
         generate_compose_file "${out_dir}/docker-compose.yml"
@@ -1142,11 +1191,14 @@ main() {
     ensure_host_dependencies
     install_docker_engine
 
-    mkdir -p "${STACK_DIR}/nginx" "${STACK_DIR}/php"
+    mkdir -p "${STACK_DIR}/nginx" "${STACK_DIR}/php" "${STACK_DIR}/minio"
+    chmod 755 "$STACK_DIR" "${STACK_DIR}/nginx" "${STACK_DIR}/php" "${STACK_DIR}/minio"
     generate_dockerfile "${STACK_DIR}/Dockerfile"
+    generate_minio_dockerfile "${STACK_DIR}/minio/Dockerfile"
     generate_php_ini "${STACK_DIR}/php/custom.ini"
     generate_nginx_conf "${STACK_DIR}/nginx/default.conf"
     generate_compose_file "${STACK_DIR}/docker-compose.yml"
+    chmod 644 "${STACK_DIR}/Dockerfile" "${STACK_DIR}/minio/Dockerfile" "${STACK_DIR}/php/custom.ini" "${STACK_DIR}/nginx/default.conf" "${STACK_DIR}/docker-compose.yml"
 
     prepare_source_code
     configure_env_file
