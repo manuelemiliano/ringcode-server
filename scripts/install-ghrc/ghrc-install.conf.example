@@ -1,0 +1,90 @@
+# =============================================================================
+# Mañutí v13 - Configuración de Automatización desde GHCR (ghcr.io)
+# Copia este archivo como ghrc-install.conf y ajusta los valores.
+# Uso:
+#   sudo bash scripts/install-ghrc/deploy-ghrc.sh --config scripts/install-ghrc/ghrc-install.conf --non-interactive
+# =============================================================================
+
+# Directorio donde se generará el stack Docker (docker-compose.yml, nginx, .env, .env.app, upgrade.sh)
+STACK_DIR="/opt/manuti-docker"
+DOCKER_PROJECT_NAME="manuti"
+
+# Imágenes publicadas en GHCR (activemediacdmx/Manuti-docker)
+GHCR_OWNER="activemediacdmx"
+MANUTI_IMAGE_REPO="ghcr.io/activemediacdmx/manuti"
+MANUTI_IMAGE_TAG="v13.00.00"
+MINIO_IMAGE="ghcr.io/activemediacdmx/manuti-minio:2025-09-07"
+NGINX_IMAGE="nginx:alpine"
+
+# Autenticación GHCR (activar solo si los paquetes en ghcr.io son privados)
+GHCR_AUTH_REQUIRED="false"
+GHCR_USERNAME=""
+GHCR_TOKEN=""
+
+# Configuración de la aplicación Laravel
+SERVER_IP="192.168.1.100"
+HTTP_PORT="80"
+APP_URL="http://192.168.1.100"
+APP_NAME="Mañutí v13"
+APP_ENV="production"
+APP_DEBUG="false"
+APP_TIMEZONE="America/Mexico_City"
+APP_LOCALE="es"
+APP_KEY=""
+TRUST_PROXIES="*"
+WEBHOOK_CLIENT_SECRET=""
+
+# Escalado, límites Nginx y exposición de puertos
+WEB_REPLICAS="3"
+CLIENT_MAX_BODY_SIZE="16M"
+EXPOSE_DATA_PORTS="false"
+
+# MariaDB (dejar contraseñas vacías para autogenerarlas)
+MARIADB_IMAGE="mariadb:11.4"
+DB_DATABASE="framedev_db"
+DB_USERNAME="framedev_user"
+DB_PASSWORD=""
+DB_ROOT_PASSWORD=""
+DB_HOST_PORT="3306"
+
+# Redis
+REDIS_IMAGE="redis:7-alpine"
+REDIS_PASSWORD=""
+REDIS_HOST_PORT="6379"
+
+# MongoDB
+ENABLE_MONGO="true"
+MONGO_IMAGE="mongo:8"
+MONGO_DATABASE="framedev_logs"
+MONGO_AUTH_ENABLED="true"
+MONGO_USERNAME="manuti_mongo"
+MONGO_PASSWORD=""
+MONGO_HOST_PORT="27017"
+
+# MinIO (S3)
+MINIO_ROOT_USER="minioadmin"
+MINIO_ROOT_PASSWORD=""
+MINIO_BUCKET="framedev-bucket"
+MINIO_PORT="9000"
+MINIO_CONSOLE_PORT="9001"
+MINIO_PUBLIC_URL="http://192.168.1.100:9000/framedev-bucket"
+
+# Laravel Reverb (REVERB_APP_KEY debe coincidir con la clave compilada en la imagen GHCR)
+REVERB_APP_ID="148200"
+REVERB_APP_KEY="manutiv13reverbkey001"
+REVERB_APP_SECRET=""
+REVERB_PORT="8080"
+
+# Correo (SMTP)
+MAIL_MAILER="smtp"
+MAIL_HOST="sandbox.smtp.mailtrap.io"
+MAIL_PORT="2525"
+MAIL_USERNAME=""
+MAIL_PASSWORD=""
+MAIL_FROM_ADDRESS="no-reply@framedev.com"
+
+# Base de datos / Bootstrap / Auth
+RUN_MIGRATIONS="true"
+RUN_SEEDER="true"
+BACKUP_PREFLIGHT_TEMP_DATABASE="false"
+AUTH_MODE="local"
