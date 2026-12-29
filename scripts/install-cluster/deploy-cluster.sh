@@ -179,7 +179,7 @@ set_defaults() {
     APP_USER="${APP_USER:-ubuntu}"
     APP_DIR="${APP_DIR:-/var/www/framedev13}"
     APP_CLONE_REPO="${APP_CLONE_REPO:-true}"
-    APP_REPO_URL="${APP_REPO_URL:-https://github.com/activemediacdmx/Framedev12.git}"
+    APP_REPO_URL="${APP_REPO_URL:-https://github.com/activemediacdmx/manuti.git}"
     APP_BRANCH="${APP_BRANCH:-main}"
     APP_REPO_PRIVATE="${APP_REPO_PRIVATE:-false}"
     APP_REPO_PAT="${APP_REPO_PAT:-}"
