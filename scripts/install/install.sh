@@ -140,6 +140,10 @@ main() {
         collect_configuration
     fi
 
+    if has_component "nodo" || has_component "horizon" || has_component "reverb"; then
+        validate_app_dir
+    fi
+
     print_summary
 
     if [[ "$NON_INTERACTIVE" != "true" ]]; then

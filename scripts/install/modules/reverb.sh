@@ -11,6 +11,10 @@ install_reverb() {
     local reverb_bind="0.0.0.0"
     [[ "$INSTALL_MODE" == "monolito" ]] && reverb_bind="127.0.0.1"
 
+    [[ "$APP_DIR" == /* ]] || die "APP_DIR debe ser una ruta absoluta para Supervisor. Valor actual: '${APP_DIR}'"
+    mkdir -p "${APP_DIR}/storage/logs"
+    chown "${APP_USER}:www-data" "${APP_DIR}/storage/logs" 2>/dev/null || true
+
     cat > /etc/supervisor/conf.d/reverb.conf <<EOF
 [program:reverb]
 process_name=%(program_name)s

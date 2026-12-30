@@ -17,6 +17,10 @@ install_horizon() {
             || log_warn "Recuerda instalar mongodb-database-tools si este worker ejecutará respaldos de MongoDB."
     fi
 
+    [[ "$APP_DIR" == /* ]] || die "APP_DIR debe ser una ruta absoluta para Supervisor. Valor actual: '${APP_DIR}'"
+    mkdir -p "${APP_DIR}/storage/logs"
+    chown "${APP_USER}:www-data" "${APP_DIR}/storage/logs" 2>/dev/null || true
+
     cat > /etc/supervisor/conf.d/horizon.conf <<EOF
 [program:horizon]
 process_name=%(program_name)s

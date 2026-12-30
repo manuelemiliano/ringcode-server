@@ -105,6 +105,15 @@ set_defaults() {
     LB_STICKY_METHOD="${LB_STICKY_METHOD:-least_conn}"
 }
 
+# Valida que APP_DIR sea una ruta absoluta (Supervisor y Nginx requieren rutas absolutas)
+validate_app_dir() {
+    APP_DIR="${APP_DIR%/}"
+    [[ -z "$APP_DIR" ]] && APP_DIR="/"
+    if [[ "$APP_DIR" != /* ]]; then
+        die "APP_DIR debe ser una ruta absoluta (ej: /var/www/${APP_DIR}). Valor actual: '${APP_DIR}'"
+    fi
+}
+
 # Valida y normaliza jerarquía upload_max_filesize < post_max_size <= client_max_body_size
 validate_upload_limits() {
     local orig_u="$UPLOAD_MAX_FILESIZE"
@@ -192,9 +201,20 @@ prompt_app_basics() {
     ask_text APP_USER "Usuario Linux dueño del proyecto" "$APP_USER"
 
     set_q_meta \
-        "Ruta absoluta donde se instalará o ya reside el código Laravel de Mañutí." \
+        "Ruta absoluta donde se instalará o ya reside el código Laravel de Mañutí (debe empezar con /)." \
         "Carpeta del proyecto, Nginx y Supervisor"
-    ask_text APP_DIR "Directorio de instalación" "$APP_DIR"
+    while true; do
+        ask_text APP_DIR "Directorio de instalación (ruta absoluta)" "$APP_DIR"
+        [[ "$WIZ_GO_BACK" == "true" ]] && return 0
+        APP_DIR="${APP_DIR%/}"
+        [[ -z "$APP_DIR" ]] && APP_DIR="/"
+        if [[ "$APP_DIR" == /* ]]; then
+            break
+        fi
+        log_warn "APP_DIR debe ser una ruta absoluta (ej: /var/www/${APP_DIR})."
+        APP_DIR="/var/www/${APP_DIR}"
+        Q_CURRENT=$(( Q_CURRENT > 0 ? Q_CURRENT - 1 : 0 ))
+    done
 
     if [[ -f "${APP_DIR}/artisan" ]]; then
         log_info "Se detectó un proyecto Laravel existente en ${APP_DIR}."
