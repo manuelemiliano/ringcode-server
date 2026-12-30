@@ -1,0 +1,18 @@
+@extends('layouts.backend.base')
+@section('content')
+    @include('pages.administracion.content.index')
+@endsection
+<x-shared.theme-mode>
+</x-shared.theme-mode>
+
+@push('custom_css')
+    <style>
+        /* Page-specific styles */
+    </style>
+@endpush
+
+@push('page_js')
+    <script>
+        // Page-specific JavaScript
+    </script>
+@endpush

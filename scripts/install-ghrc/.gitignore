@@ -1,0 +1,4 @@
+ghrc-install.conf
+logs/
+*.log
+stack/

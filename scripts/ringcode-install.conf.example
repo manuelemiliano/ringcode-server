@@ -1,0 +1,63 @@
+# =============================================================================
+# Plantilla de configuración para scripts/install-ringcode.sh
+# =============================================================================
+# Copia este archivo como scripts/ringcode-install.conf, ajusta tus valores y ejecuta:
+#   sudo bash scripts/install-ringcode.sh --config scripts/ringcode-install.conf --non-interactive
+# =============================================================================
+
+# Directorio y usuario del aplicativo Laravel (instalación base Mañutí)
+APP_DIR=/var/www/RingCode
+APP_USER=manuelaguado
+APP_DOMAIN=192.168.16.197
+
+# Modo HTTPS en Nginx:
+#   hybrid -> API móvil (/api/*, ws://) en HTTP :80 y visitantes Chrome (/q/*) en HTTPS :443
+#   strict -> Todo el tráfico redirigido a HTTPS :443 (recomendado con dominio + CA/Let's Encrypt)
+#   none   -> No modificar Nginx ni generar certificados
+RINGCODE_HTTPS_MODE=hybrid
+SECURITY_HSTS_ENABLED=false
+
+# Parámetros de negocio Ring Code
+RINGCODE_DEFAULT_APP_ROLE="Usuario RingCode"
+RINGCODE_PUBLIC_QR_PREFIX=q
+RINGCODE_ANDROID_APP_URL=""
+RINGCODE_SNAPSHOT_DISK=local
+RINGCODE_SNAPSHOT_RETENTION_HOURS=24
+RINGCODE_EMAIL_VERIFICATION_TTL=900
+RINGCODE_PASSWORD_RESET_TTL=900
+RINGCODE_INVITE_CODE_TTL=900
+RINGCODE_VISITOR_TOKEN_TTL=7200
+
+# -----------------------------------------------------------------------------
+# WebRTC — STUN / TURN (Coturn)
+# -----------------------------------------------------------------------------
+# Cambia COTURN_INSTALL=true para instalar y configurar Coturn localmente
+# (obligatorio para llamadas entre redes distintas, 4G/5G o NAT simétrico).
+COTURN_INSTALL=false
+COTURN_REALM=192.168.16.197
+COTURN_PORT=3478
+COTURN_MIN_PORT=49152
+COTURN_MAX_PORT=65535
+# Si el servidor está detrás de NAT con IP pública fija, indicar: IP_PUBLICA/IP_PRIVADA
+COTURN_EXTERNAL_IP=""
+COTURN_PUBLIC_HOST=192.168.16.197
+COTURN_STUN_URLS="stun:stun.l.google.com:19302"
+COTURN_TURN_URLS=""
+# Si se deja vacío y COTURN_INSTALL=true, el script genera un secreto aleatorio seguro
+COTURN_STATIC_AUTH_SECRET=""
+COTURN_CREDENTIAL_TTL=3600
+
+# -----------------------------------------------------------------------------
+# Firebase Cloud Messaging (HTTP v1) — Push para app en segundo plano
+# -----------------------------------------------------------------------------
+FCM_ENABLED=false
+FCM_PROJECT_ID=""
+FCM_CREDENTIALS_PATH=""
+FCM_TIMEOUT=5
+
+# -----------------------------------------------------------------------------
+# Tareas de despliegue
+# -----------------------------------------------------------------------------
+RUN_COMPOSER_INSTALL=true
+RUN_MIGRATIONS=true
+RUN_SEEDER=true

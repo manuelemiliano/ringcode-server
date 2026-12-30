@@ -1,0 +1,103 @@
+# =============================================================================
+# Mañutí v13 - Configuración de Automatización Docker (PHP 8.5 / Laravel 13)
+# Copia este archivo como docker-install.conf y ajusta los valores.
+# Uso:
+#   sudo bash scripts/install-docker/deploy-docker.sh --config scripts/install-docker/docker-install.conf --non-interactive
+# =============================================================================
+
+# Directorio donde se generará el stack Docker (Dockerfile, docker-compose.yml, nginx, php, src)
+STACK_DIR="/opt/manuti-docker"
+DOCKER_PROJECT_NAME="manuti"
+
+# Imagen de la aplicación
+APP_IMAGE_NAME="manuti-app"
+APP_IMAGE_TAG="8.5-v13"
+PHP_VERSION="8.5"
+NODE_VERSION_MAJOR="22"
+
+# Código fuente: "clone" (clonar repo Git en STACK_DIR/src) o "local" (copiar/usar LOCAL_APP_DIR)
+SOURCE_MODE="clone"
+LOCAL_APP_DIR="/var/www/framedev13"
+APP_REPO_URL="https://github.com/activemediacdmx/manuti.git"
+APP_BRANCH="main"
+APP_REPO_PRIVATE="false"
+APP_REPO_PAT=""
+
+# Configuración de la aplicación Laravel
+SERVER_IP="192.168.1.100"
+APP_NAME="Mañutí v13"
+APP_ENV="production"
+APP_DEBUG="false"
+APP_URL="http://192.168.1.100"
+APP_TIMEZONE="America/Mexico_City"
+APP_KEY=""
+TRUST_PROXIES="*"
+
+# Límites de carga (jerarquía: UPLOAD_MAX_FILESIZE < POST_MAX_SIZE <= CLIENT_MAX_BODY_SIZE)
+UPLOAD_MAX_FILESIZE="10M"
+POST_MAX_SIZE="12M"
+CLIENT_MAX_BODY_SIZE="16M"
+
+# Escalado y puertos expuestos en el host
+HTTP_PORT="80"
+WEB_REPLICAS="3"
+EXPOSE_DATA_PORTS="false"
+
+# MariaDB
+MARIADB_IMAGE="mariadb:11.4"
+DB_DATABASE="framedev_db"
+DB_USERNAME="framedev_user"
+DB_PASSWORD=""
+DB_ROOT_PASSWORD=""
+DB_HOST_PORT="3306"
+
+# Redis
+REDIS_IMAGE="redis:7-alpine"
+REDIS_PASSWORD=""
+REDIS_HOST_PORT="6379"
+
+# MongoDB
+ENABLE_MONGO="true"
+MONGO_IMAGE="mongo:8"
+MONGO_DATABASE="framedev_logs"
+MONGO_AUTH_ENABLED="true"
+MONGO_USERNAME="manuti_mongo"
+MONGO_PASSWORD=""
+MONGO_HOST_PORT="27017"
+
+# MinIO (S3)
+# Se construye localmente desde GitHub Releases (minio + mc) porque minio/minio y minio/mc ya no existen en Docker Hub.
+MINIO_IMAGE="manuti-minio:2025-09-07"
+MINIO_MC_IMAGE="manuti-minio:2025-09-07"
+MINIO_ROOT_USER="minioadmin"
+MINIO_ROOT_PASSWORD=""
+MINIO_BUCKET="framedev-bucket"
+MINIO_PORT="9000"
+MINIO_CONSOLE_PORT="9001"
+MINIO_PUBLIC_URL="http://192.168.1.100:9000/framedev-bucket"
+
+# Laravel Reverb (WebSockets detrás de Nginx en /app y /apps)
+REVERB_APP_ID="148200"
+REVERB_APP_KEY=""
+REVERB_APP_SECRET=""
+REVERB_PORT="8080"
+VITE_REVERB_HOST="192.168.1.100"
+VITE_REVERB_PORT="80"
+VITE_REVERB_SCHEME="http"
+
+# Correo (SMTP)
+MAIL_MAILER="smtp"
+MAIL_HOST="sandbox.smtp.mailtrap.io"
+MAIL_PORT="2525"
+MAIL_USERNAME=""
+MAIL_PASSWORD=""
+MAIL_FROM_ADDRESS="no-reply@framedev.com"
+
+# Base de datos / Bootstrap
+RUN_MIGRATIONS="true"
+RUN_SEEDER="true"
+RUN_NPM_BUILD="true"
+BACKUP_PREFLIGHT_TEMP_DATABASE="false"
+
+# SSO / Autenticación
+AUTH_MODE="local"

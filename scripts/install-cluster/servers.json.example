@@ -1,0 +1,82 @@
+{
+  "defaults": {
+    "port": 22,
+    "user": "ubuntu",
+    "auth_mode": "password",
+    "password": "CAMBIA_PASSWORD_SSH",
+    "sudo_password": "",
+    "key_path": "./scripts/install-cluster/keys/id_ed25519_manuti"
+  },
+  "servers": [
+    {
+      "name": "lb-01",
+      "type": "lb",
+      "ip": "192.168.16.100",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "web-01",
+      "type": "web",
+      "ip": "192.168.16.101",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "web-02",
+      "type": "web",
+      "ip": "192.168.16.102",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "web-03",
+      "type": "web",
+      "ip": "192.168.16.103",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "db-01",
+      "type": "db",
+      "ip": "192.168.16.110",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "redis-01",
+      "type": "redis",
+      "ip": "192.168.16.111",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "minio-01",
+      "type": "minio",
+      "ip": "192.168.16.112",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "horizon-01",
+      "type": "horizon",
+      "ip": "192.168.16.113",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "reverb-01",
+      "type": "reverb",
+      "ip": "192.168.16.114",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    },
+    {
+      "name": "mongo-01",
+      "type": "mongo",
+      "ip": "192.168.16.115",
+      "user": "ubuntu",
+      "password": "CAMBIA_PASSWORD_SSH"
+    }
+  ]
+}

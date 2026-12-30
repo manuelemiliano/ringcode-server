@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html class="h-full" data-kt-theme="true" data-kt-theme-mode="light" dir="ltr" lang="{{ str_replace('_', '-', app()->getLocale()) }}>
+@include('layouts.backend.partials.head')
+ <body class="antialiased flex h-full text-base text-foreground bg-background">
+@include('layouts.backend.partials.thememode')
+  <!-- Page -->
+@include('layouts.backend.partials.logincover')
+  <div class="grid lg:grid-cols-2 grow">
+   <div class="flex justify-center items-center p-8 lg:p-10 order-2 lg:order-1">
+    <div class="kt-card max-w-[370px] w-full">
+     <form action="{{ route('password.email') }}" method="POST" class="kt-card-content flex flex-col gap-5 p-10" id="reset_password_enter_email_form">
+      @csrf  
+      <div class="text-center">
+       <h3 class="text-lg font-medium text-mono">
+        Recuperar Acceso
+       </h3>
+       <span class="text-sm text-secondary-foreground">
+        Ingresa tu correo y te enviaremos las instrucciones.
+       </span>
+      </div>
+              <!-- Mensaje de Éxito -->
+        @if (session('status'))
+            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4 text-sm" role="alert">
+                <span class="block sm:inline">{{ session('status') }}</span>
+            </div>
+        @endif
+
+      <div class="flex flex-col gap-1">
+       <label class="kt-form-label font-normal text-mono">
+        Email
+       </label>
+       <input type="email" id="email" name="email" class="kt-input" placeholder="email@email.com"
+                value="{{ old('email') }}"/>
+        @error('email')
+            <span class="text-xs text-red-500 mt-1">{{ $message }}</span>
+        @enderror
+      </div>
+      <button type="submit" class="kt-btn kt-btn-primary flex justify-center grow" href="html/demo1/authentication/branded/reset-password/check-email.html">
+       Continue
+       <i class="ki-filled ki-black-right">
+       </i>
+      </button>
+        <div class="mt-6 text-center">
+            <a href="{{ route('login') }}" class="text-sm text-gray-600 hover:text-blue-600 font-medium flex items-center justify-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                </svg>
+                Volver al Login
+            </a>
+        </div>
+     </form>
+    </div>
+   </div>
+   <div class="lg:rounded-xl lg:border lg:border-border lg:m-5 order-1 lg:order-2 bg-top xxl:bg-center xl:bg-cover bg-no-repeat branded-bg"></div>
+  </div>
+  <!-- End of Page -->
+  <!-- Scripts -->
+  <!-- Core JS -->
+  <script src="{{ asset('assets/js/core.bundle.js') }}"></script>
+
+  <!-- Vendors JS -->
+  <script src="{{ asset('assets/vendors/ktui/ktui.min.js') }}"></script>
+  <script src="{{ asset('assets/vendors/apexcharts/apexcharts.min.js') }}"></script>
+  <!-- End of Scripts -->
+ </body>
+</html>
