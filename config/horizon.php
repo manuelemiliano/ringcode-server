@@ -214,18 +214,6 @@ return [
 
     'environments' => [
         'production' => [
-            'ringcode-high-supervisor' => [
-                'connection' => 'redis',
-                'queue' => ['high'],
-                'balance' => 'auto',
-                'minProcesses' => 2,
-                'maxProcesses' => 10,
-                'balanceMaxShift' => 2,
-                'balanceCooldown' => 1,
-                'timeout' => 15,
-                'tries' => 3,
-                'memory' => 128,
-            ],
             'supervisor-1' => [
                 'connection'   => 'redis',
                 'queue'        => ['default', 'auditoria'],
@@ -234,16 +222,6 @@ return [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
-            ],
-            'ringcode-low-supervisor' => [
-                'connection' => 'redis',
-                'queue' => ['low'],
-                'balance' => 'simple',
-                'minProcesses' => 1,
-                'maxProcesses' => 2,
-                'timeout' => 120,
-                'tries' => 2,
-                'memory' => 128,
             ],
             'sso-inbound-supervisor' => [
                 'connection'   => 'redis',
@@ -267,30 +245,12 @@ return [
             ],
         ],
         'local' => [
-            'ringcode-high-supervisor' => [
-                'connection' => 'redis',
-                'queue' => ['high'],
-                'balance' => 'auto',
-                'minProcesses' => 1,
-                'maxProcesses' => 3,
-                'timeout' => 15,
-                'tries' => 3,
-            ],
             'supervisor-1' => [
                 'connection'   => 'redis',
                 'queue'        => ['default', 'auditoria', 'sso-inbound', 'sso-outbound'],
                 'balance'      => 'auto',
                 'minProcesses' => 1,
                 'maxProcesses' => 3,
-            ],
-            'ringcode-low-supervisor' => [
-                'connection' => 'redis',
-                'queue' => ['low'],
-                'balance' => 'simple',
-                'minProcesses' => 1,
-                'maxProcesses' => 1,
-                'timeout' => 120,
-                'tries' => 2,
             ],
         ],
     ],

@@ -21,12 +21,6 @@ Conjunto de scripts modulares para instalar **Mañutí** de forma guiada o desat
   - `reverb.sh`: Supervisor + `reverb.conf`.
   - `nginx_node.sh`: Virtual host Nginx para Monolito o Nodo Mañutí.
   - `nginx_lb.sh`: Nginx Load Balancer con `upstream` de nodos Mañutí y WebSockets Reverb (`/app`, `/apps`).
-  - `ringcode.sh`: configuración integral de **Ring Code** (variables `.env`, instalación opcional de Coturn STUN/TURN para WebRTC, cron del Scheduler, permisos/rol `Usuario RingCode`, HTTPS híbrido/estricto en Nginx y recarga de Horizon/Reverb).
-
-## Scripts complementarios de Ring Code (en `scripts/`)
-
-- `scripts/install-ringcode.sh`: instala y configura **Ring Code** encima de una instalación base ya existente del framework Mañutí (usa `scripts/ringcode-install.conf.example`).
-- `scripts/enable-https-selfsigned.sh`: genera CA raíz local + certificado X.509 v3 con SAN y alterna Nginx entre `--hybrid` (API móvil en HTTP :80 + Chrome `/q/*` en HTTPS :443) y `--strict` (todo HTTPS :443).
 
 ## Uso rápido
 

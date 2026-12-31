@@ -17,15 +17,15 @@ INSTALL_MODE=monolito
 SELECTED_COMPONENTS=(mongo maria redis minio nodo horizon reverb)
 
 # -----------------------------------------------------------------------------
-# Aplicación Ring Code (sobre Mañutí Framework v13)
+# Aplicación Mañutí Framework v13
 # -----------------------------------------------------------------------------
 APP_USER=manuelaguado
-APP_DIR=/var/www/RingCode
+APP_DIR=/var/www/manuti
 APP_CLONE_REPO=true
 APP_REPO_URL=https://github.com/activemediacdmx/manuti.git
 APP_BRANCH=main
 
-APP_NAME="Ring Code"
+APP_NAME="Mañutí"
 APP_ENV=local
 APP_DEBUG=true
 APP_DOMAIN=192.168.16.197
@@ -98,7 +98,7 @@ MINIO_ENDPOINT=http://192.168.16.109:9000
 MINIO_PUBLIC_URL=http://192.168.16.109:9000/framedev-bucket
 
 # -----------------------------------------------------------------------------
-# Laravel Reverb (WebSockets + Señalización WebRTC)
+# Laravel Reverb (WebSockets)
 # -----------------------------------------------------------------------------
 REVERB_APP_ID=148200
 REVERB_APP_KEY=CAMBIA_ESTA_KEY_REVERB
@@ -111,45 +111,6 @@ REVERB_SCHEME=http
 VITE_REVERB_HOST=192.168.16.197
 VITE_REVERB_PORT=80
 VITE_REVERB_SCHEME=http
-
-# -----------------------------------------------------------------------------
-# Ring Code — HTTPS, WebRTC (STUN/TURN Coturn), FCM y Permisos
-# -----------------------------------------------------------------------------
-# Modo HTTPS en Nginx:
-#   hybrid -> API móvil (/api/*, ws://) en HTTP :80 y visitantes Chrome (/q/*) en HTTPS :443
-#   strict -> Todo el tráfico redirigido a HTTPS :443 (recomendado con dominio público)
-#   none   -> Sin HTTPS automático (no recomendado: Chrome bloquea cámara/mic/GPS en HTTP)
-RINGCODE_HTTPS_MODE=hybrid
-SECURITY_HSTS_ENABLED=false
-RINGCODE_DEFAULT_APP_ROLE="Usuario RingCode"
-RINGCODE_PUBLIC_QR_PREFIX=q
-RINGCODE_ANDROID_APP_URL=""
-RINGCODE_SNAPSHOT_DISK=local
-RINGCODE_SNAPSHOT_RETENTION_HOURS=24
-RINGCODE_EMAIL_VERIFICATION_TTL=900
-RINGCODE_PASSWORD_RESET_TTL=900
-RINGCODE_INVITE_CODE_TTL=900
-RINGCODE_VISITOR_TOKEN_TTL=7200
-
-# WebRTC STUN / TURN (Coturn)
-# En LAN (misma Wi-Fi) basta STUN; para producción o 4G/5G cambia COTURN_INSTALL=true
-COTURN_INSTALL=false
-COTURN_REALM=192.168.16.197
-COTURN_PORT=3478
-COTURN_MIN_PORT=49152
-COTURN_MAX_PORT=65535
-COTURN_EXTERNAL_IP=""
-COTURN_PUBLIC_HOST=192.168.16.197
-COTURN_STUN_URLS="stun:stun.l.google.com:19302"
-COTURN_TURN_URLS=""
-COTURN_STATIC_AUTH_SECRET=""
-COTURN_CREDENTIAL_TTL=3600
-
-# Firebase Cloud Messaging (HTTP v1) — Push para despertar la app en segundo plano
-FCM_ENABLED=false
-FCM_PROJECT_ID=""
-FCM_CREDENTIALS_PATH=""
-FCM_TIMEOUT=5
 
 # -----------------------------------------------------------------------------
 # Correo SMTP (opcional)

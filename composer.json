@@ -12,6 +12,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/activemediacdmx/addressform.git"
+        },
+        {
+            "type": "path",
+            "url": "packages/ringcode"
         }
     ],
     "require": {
@@ -29,6 +33,7 @@
         "league/flysystem-sftp-v3": "^3.30",
         "mongodb/laravel-mongodb": "^5.5",
         "pragmarx/google2fa": "^9.0",
+        "ringcode/core": "@dev",
         "spatie/laravel-backup": "^10.3.1"
     },
     "require-dev": {

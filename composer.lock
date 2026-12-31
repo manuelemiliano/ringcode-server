@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9859732886193bcde15077ce6907b72e",
+    "content-hash": "bfd875a6a974df557d2449c246f52b39",
     "packages": [
         {
             "name": "activemediacdmx/addressform",
@@ -6070,6 +6070,46 @@
             "time": "2024-06-11T12:45:25+00:00"
         },
         {
+            "name": "ringcode/core",
+            "version": "dev-inmutabilidad",
+            "dist": {
+                "type": "path",
+                "url": "packages/ringcode",
+                "reference": "f799ec0ce19432ab3000548de418c5a7511a731f"
+            },
+            "require": {
+                "bacon/bacon-qr-code": "^3.0",
+                "illuminate/contracts": "^13.0",
+                "illuminate/support": "^13.0",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "RingCode\\RingCodeServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "RingCode\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "RingCode\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Paquete del sistema de intercomunicación QR y WebRTC RingCode para Mañutí.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "spatie/db-dumper",
             "version": "4.1.1",
             "source": {
@@ -11752,7 +11792,8 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "activemediacdmx/addressform": 20
+        "activemediacdmx/addressform": 20,
+        "ringcode/core": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
@@ -11760,5 +11801,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
