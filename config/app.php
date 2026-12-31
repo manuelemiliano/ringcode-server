@@ -130,22 +130,4 @@ return [
     */
     'encrypt_pii' => env('APP_ENCRYPT_PII', false),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cabecera HSTS (Strict-Transport-Security)
-    |--------------------------------------------------------------------------
-    | En entornos locales con certificados autofirmados puede desactivarse
-    | (SECURITY_HSTS_ENABLED=false) para que Chrome permita continuar tras la
-    | advertencia del certificado.
-    */
-    'hsts_enabled' => filter_var(env('SECURITY_HSTS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Proxies de Confianza (Cloudflare Tunnel / Nginx / Load Balancer)
-    |--------------------------------------------------------------------------
-    */
-    'trusted_proxies' => env('TRUST_PROXIES'),
-    'trusted_proxy_headers' => env('TRUST_PROXY_HEADERS', 'all'),
-
 ];

@@ -176,22 +176,8 @@ class AclFullPermissionsSeeder extends Seeder
             $allPermissionIds[] = $perm->id;
         }
 
-        // --- MÓDULO: RING CODE ---
-        foreach (RingCodePermissionsSeeder::definitions() as $slug => $data) {
-            $perm = Permission::firstOrCreate(['slug' => $slug], [
-                'name' => $data['name'],
-                'description' => $data['description'],
-                'module' => 'Ring Code',
-                'auditable' => true,
-            ]);
-            $allPermissionIds[] = $perm->id;
-        }
-
         // 2. Sincronizar todos los permisos al Super Admin
         $rolAdmin->permissions()->syncWithoutDetaching($allPermissionIds);
-
-        // 2b. Asegurar rol por defecto para usuarios de la aplicación Ring Code
-        RingCodePermissionsSeeder::ensureDefaultRole();
 
         // 3. Asignar el Rol al Usuario ID 1 (Manuel)
         $usuario = Usuario::find(1);
