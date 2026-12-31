@@ -43,8 +43,6 @@ source "${SCRIPT_DIR}/modules/reverb.sh"
 source "${SCRIPT_DIR}/modules/nginx_node.sh"
 # shellcheck source=modules/nginx_lb.sh
 source "${SCRIPT_DIR}/modules/nginx_lb.sh"
-# shellcheck source=modules/ringcode.sh
-source "${SCRIPT_DIR}/modules/ringcode.sh"
 
 trap 'cleanup_wizard_inputrc 2>/dev/null || true; log_error "Error en línea $LINENO del comando: $BASH_COMMAND (log: $LOG_FILE)"' ERR
 trap 'cleanup_wizard_inputrc 2>/dev/null || true' EXIT
@@ -94,7 +92,7 @@ parse_args() {
 final_health_report() {
     log_section "Verificación final de servicios"
     local svc
-    for svc in mongod mariadb redis-server minio "php${PHP_VERSION}-fpm" nginx supervisor coturn; do
+    for svc in mongod mariadb redis-server minio "php${PHP_VERSION}-fpm" nginx supervisor; do
         if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 && systemctl is-enabled "$svc" >/dev/null 2>&1; then
             if systemctl is-active --quiet "$svc"; then
                 log_ok "Servicio ${svc}: activo"
@@ -194,11 +192,6 @@ main() {
     # 6. Nginx (Nodo o Balanceador)
     has_component "nodo" && install_nginx_node
     has_component "balanceador" && install_nginx_lb
-
-    # 6b. Configuración específica de Ring Code (WebRTC/Coturn, HTTPS, Scheduler, Permisos/Roles)
-    if [[ "$needs_app" == "true" ]]; then
-        install_ringcode
-    fi
 
     # 7. Reinicio final limpio si hay servicios web/app
     if has_component "nodo" || [[ "$INSTALL_MODE" == "monolito" ]]; then

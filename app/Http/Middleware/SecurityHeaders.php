@@ -42,9 +42,9 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // 4. HSTS (HTTP Strict Transport Security)
-        // Fuerza el uso de HTTPS. Puede desactivarse con SECURITY_HSTS_ENABLED=false
-        // cuando se usa un certificado autofirmado en red local.
-        if (config('app.hsts_enabled', true) && ($request->isSecure() || app()->environment('production'))) {
+        // Fuerza el uso de HTTPS. Solo se activa si estás en producción o accediendo vía HTTPS.
+        // (Evita activarlo en local si usas http://192..., o te bloqueará el acceso).
+        if ($request->isSecure() || app()->environment('production')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
         }
 
@@ -65,13 +65,9 @@ class SecurityHeaders
         $response->headers->set('Content-Security-Policy', preg_replace('/\s+/', ' ', trim($csp)));
 
         // 6. PERMISSIONS POLICY
-        // En el módulo web público de visitantes (/q/*) Chrome requiere acceso a
-        // cámara, micrófono y geolocalización para capturar foto, validar geovalla y negociar WebRTC.
-        if ($request->is('q/*')) {
-            $response->headers->set('Permissions-Policy', 'geolocation=(self), microphone=(self), camera=(self)');
-        } else {
-            $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
-        }
+        // Deshabilita acceso a hardware que no usamos (Cámara, Micro, Geolocalización por defecto)
+        // Puedes ajustar esto si tu app móvil (WebView) los requiere.
+        $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
         return $response;
     }

@@ -1,221 +1,163 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+
+// ─── Controladores de Auth ────────────────────────────────────────────────────
 use App\Http\Controllers\Api\AuthController;
+
+// ─── Controladores existentes del sistema ────────────────────────────────────
 use App\Http\Controllers\Api\Rest\CatalogoRestController;
 use App\Http\Controllers\Api\Soap\CatalogoSoapController;
-use App\Http\Controllers\Api\V1\CallController;
-use App\Http\Controllers\Api\V1\DoorbellController;
-use App\Http\Controllers\Api\V1\DoorbellMemberController;
-use App\Http\Controllers\Api\V1\DoorbellUnitController;
-use App\Http\Controllers\Api\V1\InvitationController;
-use App\Http\Controllers\Api\V1\PublicCallController;
-use App\Http\Controllers\Api\V1\PublicQrController;
-use App\Http\Controllers\Api\V1\RingCodeAuthController;
-use Illuminate\Support\Facades\Route;
 
 /*
 |=============================================================================
-| API ROUTES — RingCode & Framework Base (/api/v1)
-| Arquitectura: Stateless / Bearer Token (Laravel Sanctum) + Reverb + Horizon
+| API ROUTES — Mañutí v12
+| Arquitectura: Stateless / Bearer Token / Sanctum
+| Consumer: App Móvil Flutter
 |=============================================================================
+|
+| ESTRUCTURA DE VERSIONES:
+|   /api/v1/...  → Versión estable actual
+|
+| CONVENCIÓN DE RESPUESTA:
+|   { success, code, message, data }
+|
+| GUARDS:
+|   auth:sanctum → Bearer Token emitido por AuthController@login
+|
 */
 
 // =============================================================================
-// BLOQUE 1 — RUTAS PÚBLICAS DE RINGCODE (/api/v1)
+// BLOQUE 1 — RUTAS PÚBLICAS (sin autenticación)
 // =============================================================================
+// Solo los endpoints mínimos necesarios para iniciar sesión.
+// NUNCA exponer lógica de negocio aquí.
+// =============================================================================
+
 Route::prefix('v1')->group(function () {
 
-    // ── A. Autenticación por correo y recuperación ────────────────────────────
+    // ── Autenticación ─────────────────────────────────────────────────────────
     Route::prefix('auth')->name('api.v1.auth.')->group(function () {
-        Route::post('register', [RingCodeAuthController::class, 'register'])
-            ->middleware('throttle:ringcode-auth-email')
-            ->name('register');
 
-        Route::post('verify-email', [RingCodeAuthController::class, 'verifyEmail'])
-            ->middleware('throttle:30,1')
-            ->name('verify-email');
-
-        Route::post('resend-verification', [RingCodeAuthController::class, 'resendVerification'])
-            ->middleware('throttle:ringcode-auth-email')
-            ->name('resend-verification');
-
-        Route::post('login', [RingCodeAuthController::class, 'login'])
-            ->middleware('throttle:30,1')
+        /**
+         * POST /api/v1/auth/login
+         *
+         * Body (JSON):
+         *   { "login": "usuario_o_correo", "password": "...", "device_name": "Flutter App" }
+         *
+         * Respuesta 200:
+         *   { success, code, message, data: { token, token_type, expires_at,
+         *     flags, usuario: { id, uuid, usuario, nombre_completo, correo, roles } } }
+         *
+         * Respuesta 401: Credenciales inválidas o cuenta inactiva
+         * Respuesta 422: Datos de entrada con formato incorrecto
+         */
+        Route::post('login', [AuthController::class, 'login'])
             ->name('login');
 
-        Route::post('forgot-password', [RingCodeAuthController::class, 'forgotPassword'])
-            ->middleware('throttle:ringcode-auth-email')
-            ->name('forgot-password');
-
-        Route::post('reset-password', [RingCodeAuthController::class, 'resetPassword'])
-            ->middleware('throttle:20,1')
-            ->name('reset-password');
     });
 
-    // ── F. Endpoints Públicos (Visitante: Chrome o Modo Visitante App) ────────
-    Route::prefix('public')->name('api.v1.public.')->middleware('throttle:ringcode-public')->group(function () {
-        Route::get('qr/{qr_hash}', [PublicQrController::class, 'show'])
-            ->name('qr.show');
-
-        Route::post('calls/initiate', [PublicCallController::class, 'initiate'])
-            ->middleware('throttle:ringcode-public-call-initiate')
-            ->name('calls.initiate');
-
-        Route::post('calls/{call_uuid}/signal', [PublicCallController::class, 'signal'])
-            ->whereUuid('call_uuid')
-            ->name('calls.signal');
-
-        Route::post('calls/{call_uuid}/cancel', [PublicCallController::class, 'cancel'])
-            ->whereUuid('call_uuid')
-            ->name('calls.cancel');
-    });
-
-    // ── Health Check ──────────────────────────────────────────────────────────
+    // ── Health Check (útil para monitoreo de la app Flutter) ──────────────────
     Route::get('health', fn () => response()->json([
         'success' => true,
-        'code' => 200,
+        'code'    => 200,
         'message' => 'API operativa.',
-        'data' => [
-            'app' => config('app.name'),
+        'data'    => [
+            'app'     => config('app.name'),
             'version' => 'v1',
-            'env' => config('app.env'),
+            'env'     => config('app.env'),
         ],
     ]))->name('api.v1.health');
+
 });
 
+
 // =============================================================================
-// BLOQUE 2 — RUTAS PROTEGIDAS (Bearer Token Sanctum)
+// BLOQUE 2 — RUTAS PROTEGIDAS (requieren Bearer Token válido de Sanctum)
 // =============================================================================
+// Middleware 'auth:sanctum':
+//   - Verifica el Bearer Token en el header Authorization
+//   - Inyecta el Usuario autenticado en $request->user()
+//   - Retorna 401 automáticamente si el token es inválido o fue revocado
+//
+// Middleware 'auditar:api_rest':
+//   - Middleware existente del sistema que registra la actividad en auditoría
+// =============================================================================
+
 Route::prefix('v1')
     ->middleware(['auth:sanctum', 'auditar:api_rest'])
     ->group(function () {
 
-        // ── A. Sesión, Perfil y Token FCM ─────────────────────────────────────
-        Route::prefix('auth')->name('api.v1.auth.')->group(function () {
-            Route::post('logout', [RingCodeAuthController::class, 'logout'])->name('logout');
-            Route::get('me', [AuthController::class, 'me'])->name('me');
-            Route::post('logout-all', [AuthController::class, 'logoutAll'])->name('logout-all');
-        });
+    // ── Auth: Gestión de sesión activa ────────────────────────────────────────
 
-        Route::prefix('user')->name('api.v1.user.')->group(function () {
-            Route::put('fcm-token', [RingCodeAuthController::class, 'updateFcmToken'])
-                ->middleware('can:ringcode.devices.manage')
-                ->name('fcm-token');
-            Route::get('profile', [RingCodeAuthController::class, 'profile'])->name('profile');
-        });
+    Route::prefix('auth')->name('api.v1.auth.')->group(function () {
 
-        // ── B. Gestión de Timbres, QR, Geovalla y Pausa ───────────────────────
-        Route::prefix('doorbells')->name('api.v1.doorbells.')->group(function () {
-            Route::get('/', [DoorbellController::class, 'index'])
-                ->middleware('can:ringcode.doorbells.view')
-                ->name('index');
-            Route::post('/', [DoorbellController::class, 'store'])
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('store');
-            Route::get('{uuid}', [DoorbellController::class, 'show'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.view')
-                ->name('show');
-            Route::put('{uuid}', [DoorbellController::class, 'update'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('update');
-            Route::delete('{uuid}', [DoorbellController::class, 'destroy'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('destroy');
+        /**
+         * GET /api/v1/auth/me
+         *
+         * Retorna el perfil completo del usuario autenticado,
+         * sus roles, permisos y abilities del token actual.
+         * Útil para que Flutter refresque el estado del usuario.
+         */
+        Route::get('me', [AuthController::class, 'me'])
+            ->name('me');
 
-            Route::post('{uuid}/pause', [DoorbellController::class, 'pause'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('pause');
-            Route::delete('{uuid}/pause', [DoorbellController::class, 'resume'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('resume');
-            Route::get('{uuid}/qr', [DoorbellController::class, 'qrSvg'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.view')
-                ->name('qr');
+        /**
+         * POST /api/v1/auth/logout
+         *
+         * Revoca el token del dispositivo actual.
+         * No afecta otras sesiones abiertas en otros dispositivos.
+         */
+        Route::post('logout', [AuthController::class, 'logout'])
+            ->name('logout');
 
-            // ── C. Condominios (Unidades Interiores) ──────────────────────────
-            Route::get('{uuid}/units', [DoorbellUnitController::class, 'index'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.view')
-                ->name('units.index');
-            Route::post('{uuid}/units', [DoorbellUnitController::class, 'store'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('units.store');
-            Route::delete('{uuid}/units/{unit_uuid}', [DoorbellUnitController::class, 'destroy'])
-                ->whereUuid('uuid')
-                ->whereUuid('unit_uuid')
-                ->middleware('can:ringcode.doorbells.manage')
-                ->name('units.destroy');
+        /**
+         * POST /api/v1/auth/logout-all
+         *
+         * Revoca TODOS los tokens del usuario (cierre global de sesiones).
+         * Recomendado tras un cambio de contraseña o detección de compromiso.
+         */
+        Route::post('logout-all', [AuthController::class, 'logoutAll'])
+            ->name('logout-all');
 
-            // ── D. Miembros de Timbre ─────────────────────────────────────────
-            Route::get('{uuid}/members', [DoorbellMemberController::class, 'index'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.members.manage')
-                ->name('members.index');
-            Route::post('{uuid}/members/invite-email', [DoorbellMemberController::class, 'inviteEmail'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.members.manage')
-                ->name('members.invite-email');
-            Route::post('{uuid}/members/invite-code', [DoorbellMemberController::class, 'inviteCode'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.members.manage')
-                ->name('members.invite-code');
-            Route::delete('{uuid}/members/{user_id}', [DoorbellMemberController::class, 'destroy'])
-                ->whereUuid('uuid')
-                ->whereNumber('user_id')
-                ->middleware('can:ringcode.members.manage')
-                ->name('members.destroy');
-
-            // ── E. Historial de Llamadas del Timbre ───────────────────────────
-            Route::get('{uuid}/logs', [CallController::class, 'logs'])
-                ->whereUuid('uuid')
-                ->middleware('can:ringcode.calls.manage')
-                ->name('logs');
-        });
-
-        // ── D. Invitaciones Recibidas y Canje de Código ───────────────────────
-        Route::prefix('invitations')
-            ->name('api.v1.invitations.')
-            ->middleware('can:ringcode.invitations.manage')
-            ->group(function () {
-                Route::get('/', [InvitationController::class, 'index'])->name('index');
-                Route::post('redeem-code', [InvitationController::class, 'redeemCode'])->name('redeem-code');
-                Route::post('{id}/accept', [InvitationController::class, 'accept'])->whereNumber('id')->name('accept');
-                Route::post('{id}/reject', [InvitationController::class, 'reject'])->whereNumber('id')->name('reject');
-            });
-
-        // ── E. Llamadas y Señalización WebRTC (Residente) ─────────────────────
-        Route::prefix('calls')
-            ->name('api.v1.calls.')
-            ->middleware('can:ringcode.calls.manage')
-            ->group(function () {
-                Route::get('ice-servers', [CallController::class, 'iceServers'])->name('ice-servers');
-                Route::post('{call_uuid}/answer', [CallController::class, 'answer'])->whereUuid('call_uuid')->name('answer');
-                Route::post('{call_uuid}/reject', [CallController::class, 'reject'])->whereUuid('call_uuid')->name('reject');
-                Route::post('{call_uuid}/signal', [CallController::class, 'signal'])->whereUuid('call_uuid')->name('signal');
-                Route::post('{call_uuid}/end', [CallController::class, 'end'])->whereUuid('call_uuid')->name('end');
-                Route::get('{call_uuid}/snapshot', [CallController::class, 'snapshot'])->whereUuid('call_uuid')->name('snapshot');
-            });
-
-        // ── Catálogos (REST) — Rutas existentes del sistema ───────────────────
-        Route::get('catalogos/{slug}', [CatalogoRestController::class, 'index'])
-            ->name('api.v1.catalogos.index');
     });
+
+    // ── Catálogos (REST) — Rutas existentes del sistema ───────────────────────
+
+    /**
+     * GET /api/v1/catalogos/{slug}
+     * Retorna los ítems de un catálogo por su slug.
+     */
+    Route::get('catalogos/{slug}', [CatalogoRestController::class, 'index'])
+        ->name('api.v1.catalogos.index');
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ZONA DE EXPANSIÓN
+    // Agrega aquí los nuevos módulos de la app Flutter siguiendo la convención:
+    //
+    // Route::apiResource('recurso', RecursoController::class);
+    // Route::prefix('modulo')->name('api.v1.modulo.')->group(function() { ... });
+    // ─────────────────────────────────────────────────────────────────────────
+
+});
+
 
 // =============================================================================
 // BLOQUE 3 — API SOAP (Híbrida — Legado)
 // =============================================================================
+// Mantenida para compatibilidad con integraciones externas.
+// No orientada a la app Flutter.
+// =============================================================================
+
 Route::prefix('soap')->group(function () {
+
+    // WSDL público — El mapa del servicio debe ser accesible sin autenticación
     Route::get('/catalogos', [CatalogoSoapController::class, 'wsdl'])
         ->name('api.soap.wsdl');
 
+    // Endpoint POST protegido con Sanctum + auditoría SOAP
     Route::post('/catalogos', [CatalogoSoapController::class, 'handle'])
         ->middleware(['auth:sanctum', 'auditar:api_soap'])
         ->name('api.soap.endpoint');
+
 });

@@ -1,0 +1,32 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "ringcode/core",
+    "description": "Paquete del sistema de intercomunicación QR y WebRTC RingCode para Mañutí.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.4",
+        "bacon/bacon-qr-code": "^3.0",
+        "illuminate/contracts": "^13.0",
+        "illuminate/support": "^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "RingCode\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RingCode\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "RingCode\\RingCodeServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

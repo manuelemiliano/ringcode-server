@@ -4,7 +4,6 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Log;
-use App\Jobs\RingCode\CleanupCallSnapshotsJob;
 use App\Models\ConfiguracionSistema;
 
 // Definición de comandos de consola (No afecta al scheduler directamente, pero está bien mantenerlo aquí)
@@ -53,12 +52,6 @@ Schedule::call(function () {
 ->name('system-backup-dynamic') // IMPORTANTE: Nombre único para el mutex en Redis cuando usamos Closures
 ->onOneServer(); // EL REQUERIMIENTO: Garantiza ejecución única en el cluster
 
-
-// 3. Limpieza programada de fotografías temporales de visitantes (cola 'low')
-Schedule::job(new CleanupCallSnapshotsJob(), 'low')
-    ->hourly()
-    ->name('ringcode-cleanup-call-snapshots')
-    ->onOneServer();
 
 /*
  * TAREA DE DIAGNÓSTICO (ELIMINAR TRAS VERIFICACIÓN)

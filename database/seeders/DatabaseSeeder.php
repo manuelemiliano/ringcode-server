@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             AclFullPermissionsSeeder::class,
             DatabaseBackupPermissionsSeeder::class,
             FirmaElectronicaPermissionsSeeder::class,
-            RingCodePermissionsSeeder::class,
             OrganigramaSeeder::class,
             SystemConfigSeeder::class,
             TimezoneSeeder::class,

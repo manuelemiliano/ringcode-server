@@ -55,7 +55,7 @@ class Usuario extends Authenticatable implements FirmaActor
 
     protected $fillable = [
         'uuid','sso_managed','usuario', 'nombres', 'apellido_paterno', 'apellido_materno', 
-        'correo', 'email_verified_at', 'password', 'cat_status', 'password_changed_at',
+        'correo', 'password', 'cat_status', 'password_changed_at',
         'must_change_password','two_factor_secret','two_factor_confirmed_at',
         'two_factor_recovery_codes',
     ];
@@ -136,25 +136,6 @@ class Usuario extends Authenticatable implements FirmaActor
     public function historialPasswords(): HasMany
     {
         return $this->hasMany(PasswordHistory::class, 'usuario_id')->orderBy('created_at', 'desc');
-    }
-
-    /** @return HasMany<UserDevice, $this> */
-    public function devices(): HasMany
-    {
-        return $this->hasMany(UserDevice::class, 'user_id');
-    }
-
-    /** @return HasMany<Doorbell, $this> */
-    public function ownedDoorbells(): HasMany
-    {
-        return $this->hasMany(Doorbell::class, 'owner_id');
-    }
-
-    /** @return BelongsToMany<Doorbell, $this> */
-    public function memberDoorbells(): BelongsToMany
-    {
-        return $this->belongsToMany(Doorbell::class, 'doorbell_members', 'user_id', 'doorbell_id')
-            ->withPivot(['role', 'created_at']);
     }
 
     /* HELPERS */

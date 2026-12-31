@@ -7,11 +7,11 @@ window.Pusher = Pusher;
 const envPort = import.meta.env.VITE_REVERB_PORT;
 
 // 2. Lógica de Autodetección:
-// Si la página está en HTTPS y VITE_REVERB_PORT quedó en 80 (modo híbrido),
-// promovemos automáticamente al puerto 443 para evitar Mixed Content en WSS.
-const isHttps = window.location.protocol === 'https:';
-const currentPort = window.location.port || (isHttps ? 443 : 80);
-const finalPort = (isHttps && String(envPort) === '80') ? 443 : (envPort || currentPort);
+// Si envPort existe, lo usamos.
+// Si NO existe (undefined), usamos el puerto actual del navegador (window.location.port).
+// Si el puerto actual está vacío (es el 80 o 443 estándar), ponemos 80 por defecto.
+const currentPort = window.location.port || (window.location.protocol === 'https:' ? 443 : 80);
+const finalPort = envPort || currentPort;
 
 window.Echo = new Echo({
     broadcaster: 'reverb',
