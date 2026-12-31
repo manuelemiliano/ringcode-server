@@ -167,5 +167,19 @@ class RingCodeAuthTest extends TestCase
             'device_id' => 'android-reset-1',
             'fcm_token' => 'fcm-reset-1',
         ])->assertOk();
+
+        // Placeholder pending_fcm_token se normaliza a null para evitar errores 400 en FCM
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'reset@ringcode.test',
+            'password' => 'NewPassword#2026',
+            'device_id' => 'android-placeholder-1',
+            'fcm_token' => 'pending_fcm_token',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('user_devices', [
+            'user_id' => $user->id,
+            'device_id' => 'android-placeholder-1',
+            'fcm_token' => null,
+        ]);
     }
 }

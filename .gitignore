@@ -37,4 +37,7 @@ storage/app/public/*.png
 # Configuraciones locales de instalación con secretos
 /scripts/ringcode-install.conf
 
-
+# Credenciales Firebase Admin SDK (cuentas de servicio) y cliente
+*-firebase-adminsdk-*.json
+storage/app/private/firebase-service-account.json
+google-services.json

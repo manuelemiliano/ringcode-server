@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class SendIncomingCallFcmJob implements ShouldQueue
 {
@@ -47,8 +48,15 @@ class SendIncomingCallFcmJob implements ShouldQueue
             ->values()
             ->all();
 
-        $fcmService->sendHighPriorityData($tokens, array_merge($this->payload, [
-            'event' => 'call.incoming',
-        ]));
+        if ($tokens === []) {
+            Log::warning('[RingCode FCM] Sin tokens FCM activos para llamada entrante.', [
+                'target_user_ids' => $this->targetUserIds,
+                'call_uuid' => $this->payload['call_uuid'] ?? null,
+            ]);
+
+            return;
+        }
+
+        $fcmService->sendIncomingCall($tokens, $this->payload);
     }
 }

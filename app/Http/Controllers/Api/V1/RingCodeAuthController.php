@@ -369,11 +369,25 @@ class RingCodeAuthController extends Controller
                 'device_id' => $deviceId,
             ],
             [
-                'fcm_token' => $fcmToken !== null && trim($fcmToken) !== '' ? trim($fcmToken) : null,
+                'fcm_token' => $this->normalizeFcmToken($fcmToken),
                 'platform' => $platform,
                 'last_active_at' => now(),
             ]
         );
+    }
+
+    private function normalizeFcmToken(?string $fcmToken): ?string
+    {
+        if ($fcmToken === null) {
+            return null;
+        }
+
+        $trimmed = trim($fcmToken);
+        if ($trimmed === '' || strtolower($trimmed) === 'pending_fcm_token') {
+            return null;
+        }
+
+        return $trimmed;
     }
 
     private function issueSanctumToken(Usuario $user, string $deviceId): string

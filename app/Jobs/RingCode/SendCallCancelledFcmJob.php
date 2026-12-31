@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class SendCallCancelledFcmJob implements ShouldQueue
 {
@@ -28,6 +29,7 @@ class SendCallCancelledFcmJob implements ShouldQueue
         public readonly string $callUuid,
         public readonly string $reason,
         public readonly ?string $excludeDeviceId = null,
+        public readonly ?string $type = null,
     ) {
         $this->onQueue('high');
     }
@@ -54,10 +56,28 @@ class SendCallCancelledFcmJob implements ShouldQueue
             ->values()
             ->all();
 
-        $fcmService->sendHighPriorityData($tokens, [
-            'event' => 'call.cancelled',
-            'call_uuid' => $this->callUuid,
-            'reason' => $this->reason,
-        ]);
+        $resolvedType = $this->type ?? match ($this->reason) {
+            'answered_elsewhere' => FcmService::TYPE_CALL_ANSWERED,
+            'ended' => FcmService::TYPE_CALL_ENDED,
+            default => FcmService::TYPE_CALL_CANCELLED,
+        };
+
+        if ($tokens === []) {
+            Log::info('[RingCode FCM] Sin tokens FCM activos para actualización de estado de llamada.', [
+                'target_user_ids' => $this->targetUserIds,
+                'call_uuid' => $this->callUuid,
+                'type' => $resolvedType,
+                'reason' => $this->reason,
+            ]);
+
+            return;
+        }
+
+        $fcmService->sendCallStateUpdate(
+            $tokens,
+            $this->callUuid,
+            $resolvedType,
+            $this->reason
+        );
     }
 }

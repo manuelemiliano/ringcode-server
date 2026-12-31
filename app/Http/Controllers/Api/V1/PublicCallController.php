@@ -14,6 +14,7 @@ use App\Jobs\RingCode\SendCallCancelledFcmJob;
 use App\Jobs\RingCode\SendIncomingCallFcmJob;
 use App\Models\CallLog;
 use App\Models\Doorbell;
+use App\Services\RingCode\FcmService;
 use App\Services\RingCode\GeofenceService;
 use App\Services\RingCode\IceServerService;
 use App\Services\RingCode\TemporaryCodeService;
@@ -149,6 +150,10 @@ class PublicCallController extends Controller
         $targetUserIds = $targetDoorbell->notifiableUserIds();
         $startedIso = $call->started_at?->toIso8601String() ?? now()->toIso8601String();
         $snapshotUrl = $call->snapshotUrl();
+        $geofenceVerified = $geoResult['required'];
+        $distanceMeters = $geoResult['distance_meters'] !== null
+            ? (string) (int) round($geoResult['distance_meters'])
+            : '';
 
         if ($targetUserIds !== []) {
             event(new CallIncoming($targetUserIds, [
@@ -157,15 +162,20 @@ class PublicCallController extends Controller
                 'doorbell_name' => $targetDoorbell->name,
                 'unit_label' => $targetDoorbell->unit_label,
                 'snapshot_url' => $snapshotUrl,
+                'geofence_verified' => $geofenceVerified,
+                'distance_meters' => $geoResult['distance_meters'],
                 'started_at' => $startedIso,
             ]));
 
             SendIncomingCallFcmJob::dispatch($targetUserIds, [
+                'type' => FcmService::TYPE_INCOMING_CALL,
                 'call_uuid' => $call->uuid,
                 'doorbell_uuid' => $targetDoorbell->uuid,
                 'doorbell_name' => $targetDoorbell->name,
                 'unit_label' => (string) ($targetDoorbell->unit_label ?? ''),
                 'snapshot_url' => (string) ($snapshotUrl ?? ''),
+                'geofence_verified' => $geofenceVerified ? 'true' : 'false',
+                'distance_meters' => $distanceMeters,
                 'started_at' => $startedIso,
             ]);
         }
@@ -249,12 +259,26 @@ class PublicCallController extends Controller
 
             event(new CallEnded($call->uuid, 'visitor', $wasRinging ? 'visitor_cancelled' : 'ended'));
 
+            $userIds = $call->doorbell->notifiableUserIds();
             if ($wasRinging) {
-                $userIds = $call->doorbell->notifiableUserIds();
                 if ($userIds !== []) {
                     event(new CallCancelled($userIds, $call->uuid, 'visitor_cancelled'));
-                    SendCallCancelledFcmJob::dispatch($userIds, $call->uuid, 'visitor_cancelled');
+                    SendCallCancelledFcmJob::dispatch(
+                        $userIds,
+                        $call->uuid,
+                        'visitor_cancelled',
+                        null,
+                        FcmService::TYPE_CALL_CANCELLED
+                    );
                 }
+            } elseif ($userIds !== []) {
+                SendCallCancelledFcmJob::dispatch(
+                    $userIds,
+                    $call->uuid,
+                    'ended',
+                    null,
+                    FcmService::TYPE_CALL_ENDED
+                );
             }
         }
 

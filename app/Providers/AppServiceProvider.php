@@ -34,6 +34,7 @@ use App\Services\Organigrama\OrganigramaService;
 use App\Services\Routing\PublicSiteRegistry;
 use App\Services\Sso\SsoCredentialVerifier;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -93,7 +94,34 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // 0. Forzar esquema HTTPS cuando APP_URL usa https:// (p. ej. detrás de Cloudflare en HTTP)
+        // 0. Configurar proxies de confianza (Cloudflare Tunnel / Nginx) desde config()
+        // para que funcione incluso con php artisan config:cache y tras cargar .env.
+        $rawTrustedProxies = config('app.trusted_proxies');
+        if (is_string($rawTrustedProxies) && trim($rawTrustedProxies) !== '') {
+            $trimmedProxies = trim($rawTrustedProxies);
+            if ($trimmedProxies === '*') {
+                TrustProxies::at('*');
+            } else {
+                $proxiesArray = array_values(array_filter(array_map('trim', explode(',', $trimmedProxies))));
+                if ($proxiesArray !== []) {
+                    TrustProxies::at($proxiesArray);
+                }
+            }
+        }
+
+        $rawTrustHeaders = config('app.trusted_proxy_headers', 'all');
+        $trustHeadersMode = is_string($rawTrustHeaders) ? $rawTrustHeaders : 'all';
+        TrustProxies::withHeaders(match ($trustHeadersMode) {
+            'aws_elb' => Request::HEADER_X_FORWARDED_AWS_ELB,
+            'for_only' => Request::HEADER_X_FORWARDED_FOR,
+            default => Request::HEADER_X_FORWARDED_FOR |
+                Request::HEADER_X_FORWARDED_HOST |
+                Request::HEADER_X_FORWARDED_PORT |
+                Request::HEADER_X_FORWARDED_PROTO |
+                Request::HEADER_X_FORWARDED_PREFIX,
+        });
+
+        // 0b. Forzar esquema HTTPS cuando APP_URL usa https:// (p. ej. detrás de Cloudflare en HTTP)
         $appUrl = config('app.url');
         if (is_string($appUrl) && str_starts_with($appUrl, 'https://')) {
             URL::forceScheme('https');

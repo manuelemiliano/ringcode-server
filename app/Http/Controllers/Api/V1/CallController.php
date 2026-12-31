@@ -14,6 +14,7 @@ use App\Jobs\RingCode\SendCallCancelledFcmJob;
 use App\Models\CallLog;
 use App\Models\Doorbell;
 use App\Models\Usuario;
+use App\Services\RingCode\FcmService;
 use App\Services\RingCode\IceServerService;
 use App\Services\RingCode\TemporaryCodeService;
 use Illuminate\Http\JsonResponse;
@@ -114,7 +115,8 @@ class CallController extends Controller
             $allUsers,
             $call->uuid,
             'answered_elsewhere',
-            $answeringDeviceId !== '' ? $answeringDeviceId : null
+            $answeringDeviceId !== '' ? $answeringDeviceId : null,
+            FcmService::TYPE_CALL_ANSWERED
         );
 
         return response()->json([
@@ -231,10 +233,30 @@ class CallController extends Controller
 
             event(new CallEnded($call->uuid, 'resident', 'ended'));
 
+            $userIds = $call->doorbell->notifiableUserIds();
             if ($wasRinging) {
-                $userIds = $call->doorbell->notifiableUserIds();
-                event(new CallCancelled($userIds, $call->uuid, 'ended'));
-                SendCallCancelledFcmJob::dispatch($userIds, $call->uuid, 'ended');
+                if ($userIds !== []) {
+                    event(new CallCancelled($userIds, $call->uuid, 'ended'));
+                    SendCallCancelledFcmJob::dispatch(
+                        $userIds,
+                        $call->uuid,
+                        'ended',
+                        null,
+                        FcmService::TYPE_CALL_ENDED
+                    );
+                }
+            } elseif ($userIds !== []) {
+                $endingDeviceId = $request->filled('device_id')
+                    ? trim($request->string('device_id')->toString())
+                    : $user->currentAccessToken()->name;
+
+                SendCallCancelledFcmJob::dispatch(
+                    $userIds,
+                    $call->uuid,
+                    'ended',
+                    $endingDeviceId !== '' ? $endingDeviceId : null,
+                    FcmService::TYPE_CALL_ENDED
+                );
             }
 
             $this->codeService->revokeVisitorToken($call->uuid);

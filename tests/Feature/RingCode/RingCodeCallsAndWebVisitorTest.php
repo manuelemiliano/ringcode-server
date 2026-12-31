@@ -22,6 +22,7 @@ use App\Models\Usuario;
 use App\Services\RingCode\FcmService;
 use Database\Seeders\RingCodePermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Cache;
@@ -145,7 +146,14 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
             return in_array($owner->id, $event->targetUserIds, true)
                 && in_array($member->id, $event->targetUserIds, true);
         });
-        Queue::assertPushedOn('high', SendIncomingCallFcmJob::class);
+        Queue::assertPushedOn('high', SendIncomingCallFcmJob::class, static function (SendIncomingCallFcmJob $job) use ($callUuid, $doorbell): bool {
+            return ($job->payload['type'] ?? null) === FcmService::TYPE_INCOMING_CALL
+                && ($job->payload['call_uuid'] ?? null) === $callUuid
+                && ($job->payload['doorbell_uuid'] ?? null) === $doorbell->uuid
+                && ($job->payload['doorbell_name'] ?? null) === 'Casa Geovalla'
+                && ($job->payload['geofence_verified'] ?? null) === 'true'
+                && is_numeric($job->payload['distance_meters'] ?? null);
+        });
 
         // 5. Autenticación dual en /broadcasting/auth (probando driver real de Reverb/Pusher)
         config()->set('broadcasting.default', 'reverb');
@@ -235,7 +243,11 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
 
         Event::assertDispatched(CallAnswered::class, static fn (CallAnswered $e): bool => $e->callUuid === $callUuid && $e->answeredByUserId === $owner->id);
         Event::assertDispatched(CallCancelled::class, static fn (CallCancelled $e): bool => $e->targetUserIds === [$member->id]);
-        Queue::assertPushedOn('high', SendCallCancelledFcmJob::class);
+        Queue::assertPushedOn('high', SendCallCancelledFcmJob::class, static function (SendCallCancelledFcmJob $job) use ($callUuid): bool {
+            return $job->callUuid === $callUuid
+                && $job->reason === 'answered_elsewhere'
+                && $job->type === FcmService::TYPE_CALL_ANSWERED;
+        });
 
         // 10. Miembro intenta contestar después -> 409 Conflict
         Sanctum::actingAs($member);
@@ -258,6 +270,11 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
             ->assertOk()
             ->assertJsonPath('call.status', CallLog::STATUS_ENDED);
         Event::assertDispatched(CallEnded::class);
+        Queue::assertPushedOn('high', SendCallCancelledFcmJob::class, static function (SendCallCancelledFcmJob $job) use ($callUuid): bool {
+            return $job->callUuid === $callUuid
+                && $job->reason === 'ended'
+                && $job->type === FcmService::TYPE_CALL_ENDED;
+        });
 
         // 12. Historial paginado (PaginatedLogsResponse + CallLogDto)
         $this->getJson("/api/v1/doorbells/{$doorbell->uuid}/logs?page=1")
@@ -320,7 +337,11 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
             'status' => CallLog::STATUS_CANCELLED,
         ]);
         Event::assertDispatched(CallCancelled::class);
-        Queue::assertPushedOn('high', SendCallCancelledFcmJob::class);
+        Queue::assertPushedOn('high', SendCallCancelledFcmJob::class, static function (SendCallCancelledFcmJob $job) use ($callUuid): bool {
+            return $job->callUuid === $callUuid
+                && $job->reason === 'visitor_cancelled'
+                && $job->type === FcmService::TYPE_CALL_CANCELLED;
+        });
 
         // Módulo web público GET /q/{qr_hash} con Permissions-Policy habilitada
         $webRes = $this->get("/q/{$condo->qr_hash}");
@@ -370,7 +391,7 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
         $this->assertNull($oldCall->fresh()?->snapshot_path);
         $this->assertSame('ringcode/snapshots/fresh.jpg', $freshCall->fresh()?->snapshot_path);
 
-        // FCM HTTP v1 test: limpia tokens UNREGISTERED
+        // FCM HTTP v1 test: limpia tokens UNREGISTERED e INVALID_ARGUMENT (message.token), pero conserva errores ajenos al token
         UserDevice::query()->create([
             'user_id' => $owner->id,
             'device_id' => 'dev-ok',
@@ -381,16 +402,46 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
             'device_id' => 'dev-stale',
             'fcm_token' => 'token-unregistered',
         ]);
+        UserDevice::query()->create([
+            'user_id' => $owner->id,
+            'device_id' => 'dev-invalid-arg',
+            'fcm_token' => 'pending_fcm_token',
+        ]);
+        UserDevice::query()->create([
+            'user_id' => $owner->id,
+            'device_id' => 'dev-server-err',
+            'fcm_token' => 'token-server-error',
+        ]);
 
         config()->set('ringcode.fcm.enabled', true);
         config()->set('ringcode.fcm.project_id', 'ringcode-demo');
         config()->set('ringcode.fcm.access_token', 'fake-oauth-token');
 
         Http::fake([
-            'https://fcm.googleapis.com/v1/projects/ringcode-demo/messages:send' => function (\Illuminate\Http\Client\Request $request) {
+            'https://fcm.googleapis.com/v1/projects/ringcode-demo/messages:send' => function (Request $request) {
                 $body = $request->data();
-                if (($body['message']['token'] ?? '') === 'token-unregistered') {
+                $token = (string) ($body['message']['token'] ?? '');
+
+                if ($token === 'token-unregistered') {
                     return Http::response(['error' => ['status' => 'NOT_FOUND', 'details' => [['errorCode' => 'UNREGISTERED']]]], 404);
+                }
+
+                if ($token === 'pending_fcm_token') {
+                    return Http::response([
+                        'error' => [
+                            'code' => 400,
+                            'message' => 'The registration token is not a valid FCM registration token',
+                            'status' => 'INVALID_ARGUMENT',
+                            'details' => [
+                                ['errorCode' => 'INVALID_ARGUMENT'],
+                                ['fieldViolations' => [['field' => 'message.token']]],
+                            ],
+                        ],
+                    ], 400);
+                }
+
+                if ($token === 'token-server-error') {
+                    return Http::response(['error' => ['code' => 500, 'status' => 'INTERNAL']], 500);
                 }
 
                 return Http::response(['name' => 'projects/ringcode-demo/messages/123'], 200);
@@ -398,13 +449,145 @@ class RingCodeCallsAndWebVisitorTest extends TestCase
         ]);
 
         $result = app(FcmService::class)->sendHighPriorityData(
-            ['token-valid', 'token-unregistered'],
+            ['token-valid', 'token-unregistered', 'pending_fcm_token', 'token-server-error'],
             ['event' => 'call.incoming', 'call_uuid' => 'uuid-123']
         );
 
         $this->assertSame(1, $result['sent']);
-        $this->assertSame(1, $result['failed']);
+        $this->assertSame(3, $result['failed']);
         $this->assertDatabaseHas('user_devices', ['device_id' => 'dev-ok', 'fcm_token' => 'token-valid']);
         $this->assertDatabaseHas('user_devices', ['device_id' => 'dev-stale', 'fcm_token' => null]);
+        $this->assertDatabaseHas('user_devices', ['device_id' => 'dev-invalid-arg', 'fcm_token' => null]);
+        $this->assertDatabaseHas('user_devices', ['device_id' => 'dev-server-err', 'fcm_token' => 'token-server-error']);
+    }
+
+    #[Test]
+    public function fcm_envia_payloads_data_only_de_alta_prioridad_para_llamada_entrante_y_estados(): void
+    {
+        $owner = Usuario::factory()->create();
+        $member = Usuario::factory()->create();
+
+        UserDevice::query()->create([
+            'user_id' => $owner->id,
+            'device_id' => 'android-owner-1',
+            'fcm_token' => 'fcm-token-owner',
+        ]);
+        UserDevice::query()->create([
+            'user_id' => $member->id,
+            'device_id' => 'android-member-1',
+            'fcm_token' => 'fcm-token-member',
+        ]);
+
+        // Generar clave RSA temporal para probar firma JWT OAuth2 + resolución automática de project_id
+        $keyResource = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $this->assertNotFalse($keyResource);
+        $privateKeyPem = '';
+        $this->assertTrue(openssl_pkey_export($keyResource, $privateKeyPem));
+
+        config()->set('ringcode.fcm.enabled', true);
+        config()->set('ringcode.fcm.project_id', '');
+        config()->set('ringcode.fcm.access_token', '');
+        config()->set('ringcode.fcm.credentials_json', (string) json_encode([
+            'project_id' => 'ringcode-auto-proj',
+            'client_email' => 'firebase-adminsdk@ringcode-auto-proj.iam.gserviceaccount.com',
+            'private_key' => $privateKeyPem,
+            'token_uri' => 'https://oauth2.googleapis.com/token',
+        ]));
+
+        /** @var list<array<string, mixed>> $capturedPayloads */
+        $capturedPayloads = [];
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'oauth-token-generated',
+                'expires_in' => 3600,
+            ], 200),
+            'https://fcm.googleapis.com/v1/projects/ringcode-auto-proj/messages:send' => function (Request $request) use (&$capturedPayloads) {
+                /** @var array<string, mixed> $body */
+                $body = $request->data();
+                $capturedPayloads[] = $body;
+
+                return Http::response(['name' => 'projects/ringcode-auto-proj/messages/ok'], 200);
+            },
+        ]);
+
+        $fcmService = app(FcmService::class);
+
+        // 1. Incoming call data-only
+        (new SendIncomingCallFcmJob(
+            [$owner->id, $member->id],
+            [
+                'call_uuid' => 'call-uuid-101',
+                'doorbell_uuid' => 'doorbell-uuid-01',
+                'doorbell_name' => 'Puerta Principal',
+                'unit_label' => 'Depto 101',
+                'snapshot_url' => 'https://ringcode.test/api/v1/calls/call-uuid-101/snapshot',
+                'geofence_verified' => 'true',
+                'distance_meters' => '12',
+            ]
+        ))->handle($fcmService);
+
+        // 2. Call answered (excluye dispositivo que contestó)
+        (new SendCallCancelledFcmJob(
+            [$owner->id, $member->id],
+            'call-uuid-101',
+            'answered_elsewhere',
+            'android-owner-1',
+            FcmService::TYPE_CALL_ANSWERED
+        ))->handle($fcmService);
+
+        // 3. Call cancelled
+        (new SendCallCancelledFcmJob(
+            [$owner->id],
+            'call-uuid-102',
+            'visitor_cancelled',
+            null,
+            FcmService::TYPE_CALL_CANCELLED
+        ))->handle($fcmService);
+
+        // 4. Call ended
+        (new SendCallCancelledFcmJob(
+            [$owner->id],
+            'call-uuid-101',
+            'ended',
+            null,
+            FcmService::TYPE_CALL_ENDED
+        ))->handle($fcmService);
+
+        $this->assertCount(5, $capturedPayloads);
+
+        // Verificar estructura incoming_call (solo data + android.priority=high, sin notification)
+        $incomingMsg = $capturedPayloads[0]['message'];
+        $this->assertIsArray($incomingMsg);
+        $this->assertArrayNotHasKey('notification', $incomingMsg);
+        $this->assertSame('high', $incomingMsg['android']['priority'] ?? null);
+        $this->assertSame('incoming_call', $incomingMsg['data']['type'] ?? null);
+        $this->assertSame('call-uuid-101', $incomingMsg['data']['call_uuid'] ?? null);
+        $this->assertSame('Puerta Principal', $incomingMsg['data']['doorbell_name'] ?? null);
+        $this->assertSame('Depto 101', $incomingMsg['data']['unit_label'] ?? null);
+        $this->assertSame('true', $incomingMsg['data']['geofence_verified'] ?? null);
+        $this->assertSame('12', $incomingMsg['data']['distance_meters'] ?? null);
+
+        // Verificar call_answered solo se envió al otro dispositivo (member)
+        $answeredMsg = $capturedPayloads[2]['message'];
+        $this->assertIsArray($answeredMsg);
+        $this->assertSame('fcm-token-member', $answeredMsg['token'] ?? null);
+        $this->assertSame('call_answered', $answeredMsg['data']['type'] ?? null);
+        $this->assertSame('call-uuid-101', $answeredMsg['data']['call_uuid'] ?? null);
+
+        // Verificar call_cancelled
+        $cancelledMsg = $capturedPayloads[3]['message'];
+        $this->assertIsArray($cancelledMsg);
+        $this->assertSame('call_cancelled', $cancelledMsg['data']['type'] ?? null);
+        $this->assertSame('call-uuid-102', $cancelledMsg['data']['call_uuid'] ?? null);
+
+        // Verificar call_ended
+        $endedMsg = $capturedPayloads[4]['message'];
+        $this->assertIsArray($endedMsg);
+        $this->assertSame('call_ended', $endedMsg['data']['type'] ?? null);
+        $this->assertSame('call-uuid-101', $endedMsg['data']['call_uuid'] ?? null);
     }
 }

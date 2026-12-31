@@ -140,4 +140,12 @@ return [
     */
     'hsts_enabled' => filter_var(env('SECURITY_HSTS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Proxies de Confianza (Cloudflare Tunnel / Nginx / Load Balancer)
+    |--------------------------------------------------------------------------
+    */
+    'trusted_proxies' => env('TRUST_PROXIES'),
+    'trusted_proxy_headers' => env('TRUST_PROXY_HEADERS', 'all'),
+
 ];
