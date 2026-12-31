@@ -17,7 +17,7 @@ INSTALL_MODE=monolito
 SELECTED_COMPONENTS=(mongo maria redis minio nodo horizon reverb)
 
 # -----------------------------------------------------------------------------
-# Aplicación Mañutí Framework v13
+# Aplicación Mañutí
 # -----------------------------------------------------------------------------
 APP_USER=manuelaguado
 APP_DIR=/var/www/manuti
@@ -25,11 +25,11 @@ APP_CLONE_REPO=true
 APP_REPO_URL=https://github.com/activemediacdmx/manuti.git
 APP_BRANCH=main
 
-APP_NAME="Mañutí"
+APP_NAME="Manuti desatendido"
 APP_ENV=local
 APP_DEBUG=true
-APP_DOMAIN=192.168.16.197
-APP_URL=http://192.168.16.197
+APP_DOMAIN=192.168.16.109
+APP_URL=http://192.168.16.109
 TRUST_PROXIES="*"
 
 # -----------------------------------------------------------------------------
@@ -103,13 +103,12 @@ MINIO_PUBLIC_URL=http://192.168.16.109:9000/framedev-bucket
 REVERB_APP_ID=148200
 REVERB_APP_KEY=CAMBIA_ESTA_KEY_REVERB
 REVERB_APP_SECRET=CAMBIA_ESTE_SECRET_REVERB
-# En monolito detrás de Nginx proxy (/app, /apps): PHP -> Reverb interno en 127.0.0.1:8080
-REVERB_HOST=127.0.0.1
+REVERB_HOST=192.168.16.109
 REVERB_PORT=8080
 REVERB_SCHEME=http
-# Cliente navegador/móvil conecta por el proxy Nginx (puerto 80 en modo hybrid o 443 en strict)
-VITE_REVERB_HOST=192.168.16.197
-VITE_REVERB_PORT=80
+# En arquitectura balanceada con LB Nginx, VITE_REVERB_HOST es la IP/dominio del LB y VITE_REVERB_PORT=80
+VITE_REVERB_HOST=192.168.16.109
+VITE_REVERB_PORT=8080
 VITE_REVERB_SCHEME=http
 
 # -----------------------------------------------------------------------------

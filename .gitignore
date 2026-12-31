@@ -2,7 +2,6 @@
 .DS_Store
 .env
 .env.backup
-.env.bak.*
 .env.production
 .phpactor.json
 .phpunit.result.cache
@@ -33,3 +32,5 @@ python/venv/
 # Grafos generados (opcional, si no quieres que se guarden los mapas viejos)
 storage/app/public/*.svg
 storage/app/public/*.png
+
+
