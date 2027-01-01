@@ -39,6 +39,7 @@ use Illuminate\Support\Str;
  * @property-read Collection<int, \App\Models\Usuario> $members
  * @property-read Collection<int, \RingCode\Models\Invitation> $invitations
  * @property-read Collection<int, \RingCode\Models\CallLog> $callLogs
+ * @property-read Collection<int, \RingCode\Models\BlockedCaller> $blockedCallers
  */
 class Doorbell extends Model
 {
@@ -139,6 +140,12 @@ class Doorbell extends Model
     public function callLogs(): HasMany
     {
         return $this->hasMany(CallLog::class, 'doorbell_id')->orderByDesc('started_at');
+    }
+
+    /** @return HasMany<BlockedCaller, $this> */
+    public function blockedCallers(): HasMany
+    {
+        return $this->hasMany(BlockedCaller::class, 'doorbell_id')->orderByDesc('created_at');
     }
 
     public function isCondominium(): bool

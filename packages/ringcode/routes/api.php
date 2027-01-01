@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use RingCode\Http\Controllers\Api\V1\BlockedCallerController;
 use RingCode\Http\Controllers\Api\V1\CallController;
 use RingCode\Http\Controllers\Api\V1\DoorbellController;
 use RingCode\Http\Controllers\Api\V1\DoorbellMemberController;
@@ -55,6 +56,10 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('public')->name('api.v1.public.')->middleware('throttle:ringcode-public')->group(function (): void {
         Route::get('qr/{qr_hash}', [PublicQrController::class, 'show'])
             ->name('qr.show');
+
+        Route::post('qr/{qr_hash}/call', [PublicCallController::class, 'initiateForQr'])
+            ->middleware('throttle:ringcode-public-call-initiate')
+            ->name('qr.call');
 
         Route::post('calls/initiate', [PublicCallController::class, 'initiate'])
             ->middleware('throttle:ringcode-public-call-initiate')
@@ -162,7 +167,37 @@ Route::prefix('v1')
                 ->whereUuid('uuid')
                 ->middleware('can:ringcode.calls.manage')
                 ->name('logs');
+
+            // ── F. Visitantes Bloqueados del Timbre ───────────────────────────
+            Route::get('{uuid}/blocked-callers', [BlockedCallerController::class, 'indexForDoorbell'])
+                ->whereUuid('uuid')
+                ->middleware('can:ringcode.calls.manage')
+                ->name('blocked-callers.index');
+            Route::post('{uuid}/blocked-callers', [BlockedCallerController::class, 'storeForDoorbell'])
+                ->whereUuid('uuid')
+                ->middleware('can:ringcode.calls.manage')
+                ->name('blocked-callers.store');
+            Route::delete('{uuid}/blocked-callers/{id}', [BlockedCallerController::class, 'destroyForDoorbell'])
+                ->whereUuid('uuid')
+                ->whereNumber('id')
+                ->middleware('can:ringcode.calls.manage')
+                ->name('blocked-callers.destroy');
         });
+
+        // ── F. Visitantes Bloqueados (Nivel Cuenta / Sincronización App) ─────
+        Route::prefix('blocked-callers')
+            ->name('api.v1.blocked-callers.')
+            ->middleware('can:ringcode.calls.manage')
+            ->group(function (): void {
+                Route::get('/', [BlockedCallerController::class, 'index'])->name('index');
+                Route::post('/', [BlockedCallerController::class, 'store'])->name('store');
+                Route::delete('caller/{caller_id}', [BlockedCallerController::class, 'destroyByCallerId'])
+                    ->where('caller_id', '[A-Za-z0-9._:-]+')
+                    ->name('destroy-by-caller');
+                Route::delete('{id}', [BlockedCallerController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+            });
 
         // ── D. Invitaciones Recibidas y Canje de Código ───────────────────────
         Route::prefix('invitations')

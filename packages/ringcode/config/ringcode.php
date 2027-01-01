@@ -111,6 +111,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Identificación Híbrida y Bloqueo de Visitantes
+    |--------------------------------------------------------------------------
+    */
+    'visitor_blocking' => [
+        'cookie_name' => env('RINGCODE_VISITOR_COOKIE_NAME', 'ringcode_visitor_id'),
+        'cookie_ttl_minutes' => (int) env('RINGCODE_VISITOR_COOKIE_TTL_MINUTES', 525600),
+        'fingerprint_ttl_days' => env('RINGCODE_BLOCK_FINGERPRINT_TTL_DAYS', 30),
+        'blocked_subnet_max_attempts' => (int) env('RINGCODE_BLOCKED_SUBNET_MAX_ATTEMPTS', 2),
+        'blocked_subnet_decay_minutes' => (int) env('RINGCODE_BLOCKED_SUBNET_DECAY_MINUTES', 15),
+        'default_blocked_message' => env(
+            'RINGCODE_VISITOR_BLOCKED_MESSAGE',
+            'No es posible realizar llamadas a este timbre desde este dispositivo.'
+        ),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Seguridad HTTP (HSTS)
     |--------------------------------------------------------------------------
     | En entornos locales con certificados autofirmados puede desactivarse

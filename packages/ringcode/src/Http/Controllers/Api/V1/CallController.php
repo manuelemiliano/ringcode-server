@@ -23,6 +23,7 @@ use RingCode\Models\Doorbell;
 use RingCode\Services\FcmService;
 use RingCode\Services\IceServerService;
 use RingCode\Services\TemporaryCodeService;
+use RingCode\Services\VisitorBlockingService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CallController extends Controller
@@ -30,6 +31,7 @@ class CallController extends Controller
     public function __construct(
         private readonly IceServerService $iceServerService,
         private readonly TemporaryCodeService $codeService,
+        private readonly VisitorBlockingService $blockingService,
     ) {}
 
     /**
@@ -125,6 +127,8 @@ class CallController extends Controller
                 'uuid' => $call->uuid,
                 'doorbell_uuid' => $call->doorbell->uuid,
                 'status' => $call->status,
+                'caller_id' => $call->visitor_device_id,
+                'caller_label' => $call->caller_label,
                 'answered_by_user_id' => $call->answered_by_user_id,
                 'snapshot_url' => $call->snapshotUrl(),
                 'started_at' => $call->started_at?->toIso8601String(),
@@ -290,10 +294,14 @@ class CallController extends Controller
 
         $perPage = min(100, max(1, (int) $request->query('per_page', '20')));
         $paginator = $doorbell->callLogs()
-            ->with('answeredBy')
+            ->with(['answeredBy', 'doorbell'])
             ->paginate($perPage);
 
-        $items = $paginator->getCollection()->map(static function (CallLog $log) use ($doorbell): array {
+        /** @var \Illuminate\Database\Eloquent\Collection<int, CallLog> $pageCalls */
+        $pageCalls = $paginator->getCollection();
+        $blockedMap = $this->blockingService->blockedCallLogIdMap($pageCalls, $user);
+
+        $items = $pageCalls->map(static function (CallLog $log) use ($doorbell, $blockedMap): array {
             $durationSeconds = 0;
             if ($log->answered_at !== null && $log->ended_at !== null) {
                 $durationSeconds = max(0, (int) $log->answered_at->diffInSeconds($log->ended_at));
@@ -307,6 +315,9 @@ class CallController extends Controller
                 'doorbell_uuid' => $doorbell->uuid,
                 'doorbell_name' => $doorbell->name,
                 'unit_label' => $doorbell->unit_label,
+                'caller_id' => $log->visitor_device_id,
+                'caller_label' => $log->caller_label,
+                'is_blocked' => isset($blockedMap[$log->id]),
                 'status' => $log->status,
                 'started_at' => $log->started_at?->toIso8601String() ?? '',
                 'answered_at' => $log->answered_at?->toIso8601String(),

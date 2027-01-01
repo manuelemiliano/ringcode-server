@@ -7,6 +7,7 @@ namespace RingCode;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -53,6 +54,12 @@ class RingCodeServiceProvider extends ServiceProvider
         $this->registerRateLimiters();
 
         ValidateCsrfToken::except(['broadcasting/auth']);
+
+        $rawVisitorCookie = config('ringcode.visitor_blocking.cookie_name', 'ringcode_visitor_id');
+        $visitorCookieName = is_string($rawVisitorCookie) && trim($rawVisitorCookie) !== ''
+            ? trim($rawVisitorCookie)
+            : 'ringcode_visitor_id';
+        EncryptCookies::except([$visitorCookieName]);
 
         require __DIR__.'/../routes/channels.php';
 
@@ -163,6 +170,10 @@ class RingCodeServiceProvider extends ServiceProvider
             $rawLimit = config('ringcode.rate_limits.public_call_initiate_per_minute', 10);
             $maxPerMinute = max(1, is_numeric($rawLimit) ? (int) $rawLimit : 10);
             $qrHash = trim($request->string('qr_hash')->toString());
+            if ($qrHash === '') {
+                $routeHash = $request->route('qr_hash');
+                $qrHash = is_string($routeHash) ? trim($routeHash) : '';
+            }
 
             return Limit::perMinute($maxPerMinute)->by((string) $request->ip().'|'.$qrHash);
         });

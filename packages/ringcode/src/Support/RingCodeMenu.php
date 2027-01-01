@@ -47,6 +47,13 @@ final class RingCodeMenu
                 'permission' => 'ringcode.calls.manage',
             ],
             [
+                'title' => 'Visitantes Bloqueados',
+                'icon' => 'ki-shield-cross',
+                'route' => 'ringcode.blocked-callers.index',
+                'active_prefixes' => ['ringcode.blocked-callers'],
+                'permission' => 'ringcode.calls.manage',
+            ],
+            [
                 'title' => 'Mis Dispositivos',
                 'icon' => 'ki-phone',
                 'route' => 'ringcode.devices.index',

@@ -6,6 +6,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use RingCode\Http\Controllers\Api\V1\BroadcastingAuthController;
 use RingCode\Http\Controllers\PublicDoorbellWebController;
+use RingCode\Http\Controllers\Web\BlockedCallerWebController;
 use RingCode\Http\Controllers\Web\CallWebController;
 use RingCode\Http\Controllers\Web\DeviceWebController;
 use RingCode\Http\Controllers\Web\DoorbellWebController;
@@ -127,6 +128,17 @@ Route::middleware([
             ->group(function (): void {
                 Route::get('/', 'index')->name('index');
                 Route::get('{uuid}/snapshot', 'snapshot')->whereUuid('uuid')->name('snapshot');
+            });
+
+        // ── Visitantes Bloqueados ────────────────────────────────────────────
+        Route::prefix('bloqueados')
+            ->name('blocked-callers.')
+            ->controller(BlockedCallerWebController::class)
+            ->middleware('can:ringcode.calls.manage')
+            ->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::delete('{id}', 'destroy')->whereNumber('id')->name('destroy');
             });
 
         // ── Mis Dispositivos ─────────────────────────────────────────────────

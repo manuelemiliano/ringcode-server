@@ -13,6 +13,11 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property string $uuid
  * @property int $doorbell_id
+ * @property string|null $visitor_device_id
+ * @property string|null $visitor_fingerprint
+ * @property string|null $caller_label
+ * @property string|null $visitor_ip_hash
+ * @property string|null $visitor_ip_subnet_hash
  * @property string $status
  * @property int|null $answered_by_user_id
  * @property string|null $snapshot_path
@@ -37,6 +42,11 @@ class CallLog extends Model
     protected $fillable = [
         'uuid',
         'doorbell_id',
+        'visitor_device_id',
+        'visitor_fingerprint',
+        'caller_label',
+        'visitor_ip_hash',
+        'visitor_ip_subnet_hash',
         'status',
         'answered_by_user_id',
         'snapshot_path',

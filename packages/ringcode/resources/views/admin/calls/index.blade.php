@@ -50,10 +50,12 @@
                             <tr>
                                 <th class="w-20">Foto</th>
                                 <th>Timbre</th>
+                                <th>Visitante</th>
                                 <th>Estado</th>
                                 <th>Atendida por</th>
                                 <th>Inicio</th>
                                 <th>Duración</th>
+                                <th class="text-end">Acciones</th>
                             </tr>
                         </thead>
                         <tbody class="text-secondary-foreground">
@@ -91,6 +93,18 @@
                                         @endif
                                     </td>
                                     <td>
+                                        @if($call->visitor_device_id || $call->caller_label)
+                                            <div class="flex flex-col gap-0.5">
+                                                <span class="text-xs font-medium text-mono">{{ $call->caller_label ?? 'Visitante' }}</span>
+                                                @if($call->visitor_device_id)
+                                                    <span class="font-mono text-2xs text-secondary-foreground">{{ \Illuminate\Support\Str::limit($call->visitor_device_id, 18) }}</span>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <span class="text-xs text-secondary-foreground">—</span>
+                                        @endif
+                                    </td>
+                                    <td>
                                         <span class="kt-badge kt-badge-sm {{ $statusBadge }}">
                                             {{ strtoupper($call->status) }}
                                         </span>
@@ -98,6 +112,26 @@
                                     <td>{{ $call->answeredBy?->firmaActorNombre() ?? '—' }}</td>
                                     <td class="text-xs">{{ $call->started_at?->format('d/m/Y H:i:s') }}</td>
                                     <td class="text-xs">{{ $duration }}</td>
+                                    <td class="text-end">
+                                        @if(isset($blockedCallIds[$call->id]))
+                                            <a href="{{ route('ringcode.blocked-callers.index', ['doorbell' => $call->doorbell?->uuid]) }}"
+                                               class="kt-badge kt-badge-sm kt-badge-destructive">
+                                                Bloqueado
+                                            </a>
+                                        @elseif($call->visitor_device_id || $call->visitor_fingerprint)
+                                            <form method="POST" action="{{ route('ringcode.blocked-callers.store') }}"
+                                                  onsubmit="return confirm('¿Bloquear a {{ e($call->caller_label ?? 'este visitante') }} en {{ e($call->doorbell?->name ?? 'este timbre') }}?');">
+                                                @csrf
+                                                <input type="hidden" name="call_uuid" value="{{ $call->uuid }}">
+                                                <button type="submit" class="kt-btn kt-btn-xs kt-btn-destructive kt-btn-outline">
+                                                    <i class="ki-filled ki-shield-cross"></i>
+                                                    Bloquear
+                                                </button>
+                                            </form>
+                                        @else
+                                            <span class="text-2xs text-secondary-foreground">—</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -5,22 +5,24 @@ declare(strict_types=1);
 namespace RingCode\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use RingCode\Models\Doorbell;
 use RingCode\Services\GeofenceService;
+use RingCode\Services\VisitorBlockingService;
 
 class PublicDoorbellWebController extends Controller
 {
     public function __construct(
         private readonly GeofenceService $geofenceService,
+        private readonly VisitorBlockingService $blockingService,
     ) {}
 
     /**
      * GET /q/{qr_hash}
      * Interfaz ligera para visitantes (Chrome / navegador móvil).
      */
-    public function show(Request $request, string $qrHash): View
+    public function show(Request $request, string $qrHash): Response
     {
         $doorbell = Doorbell::query()
             ->with(['parentDoorbell', 'units'])
@@ -65,16 +67,23 @@ class PublicDoorbellWebController extends Controller
             'scheme' => $scheme,
         ];
 
-        return view('ringcode::visitor', [
-            'doorbell' => $doorbell,
-            'isPaused' => $doorbell->isPaused(),
-            'pauseMessage' => $doorbell->activePauseMessage(),
-            'pausedUntil' => $doorbell->isPaused() ? $doorbell->paused_until?->toIso8601String() : null,
-            'geofenceEnabled' => (bool) $effectiveGeo->geofence_enabled,
-            'radiusMeters' => $effectiveGeo->radius_meters,
-            'units' => $units,
-            'androidAppUrl' => is_string($rawAndroidUrl) ? trim($rawAndroidUrl) : '',
-            'reverbConfig' => $reverbConfig,
-        ]);
+        $resolvedVisitor = $this->blockingService->resolveOrCreateVisitorDeviceId($request);
+        $visitorCookie = $this->blockingService->makeVisitorCookie($request, $resolvedVisitor['visitor_device_id']);
+
+        return response()
+            ->view('ringcode::visitor', [
+                'doorbell' => $doorbell,
+                'isPaused' => $doorbell->isPaused(),
+                'pauseMessage' => $doorbell->activePauseMessage(),
+                'pausedUntil' => $doorbell->isPaused() ? $doorbell->paused_until?->toIso8601String() : null,
+                'geofenceEnabled' => (bool) $effectiveGeo->geofence_enabled,
+                'radiusMeters' => $effectiveGeo->radius_meters,
+                'units' => $units,
+                'androidAppUrl' => is_string($rawAndroidUrl) ? trim($rawAndroidUrl) : '',
+                'reverbConfig' => $reverbConfig,
+                'visitorDeviceId' => $resolvedVisitor['visitor_device_id'],
+                'visitorCookieName' => $this->blockingService->cookieName(),
+            ])
+            ->withCookie($visitorCookie);
     }
 }

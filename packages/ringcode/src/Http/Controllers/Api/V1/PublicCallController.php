@@ -25,6 +25,7 @@ use RingCode\Services\FcmService;
 use RingCode\Services\GeofenceService;
 use RingCode\Services\IceServerService;
 use RingCode\Services\TemporaryCodeService;
+use RingCode\Services\VisitorBlockingService;
 
 class PublicCallController extends Controller
 {
@@ -32,7 +33,19 @@ class PublicCallController extends Controller
         private readonly GeofenceService $geofenceService,
         private readonly IceServerService $iceServerService,
         private readonly TemporaryCodeService $codeService,
+        private readonly VisitorBlockingService $blockingService,
     ) {}
+
+    /**
+     * POST /api/v1/public/qr/{qr_hash}/call
+     * Alias compatible con la ruta basada en qr_hash que delega en initiate().
+     */
+    public function initiateForQr(Request $request, string $qrHash): JsonResponse
+    {
+        $request->merge(['qr_hash' => $qrHash]);
+
+        return $this->initiate($request);
+    }
 
     /**
      * POST /api/v1/public/calls/initiate
@@ -51,6 +64,14 @@ class PublicCallController extends Controller
             'lat' => ['nullable', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'snapshot' => ['nullable', 'file', 'image', "max:{$maxSnapshotKb}"],
+            'visitor_device_id' => ['nullable', 'string', 'max:128'],
+            'caller_id' => ['nullable', 'string', 'max:128'],
+            'caller_identifier' => ['nullable', 'string', 'max:128'],
+            'visitor_id' => ['nullable', 'string', 'max:128'],
+            'visitor_fingerprint' => ['nullable', 'string', 'max:128'],
+            'fingerprint_hash' => ['nullable', 'string', 'max:128'],
+            'caller_label' => ['nullable', 'string', 'max:150'],
+            'visitor_name' => ['nullable', 'string', 'max:150'],
         ]);
 
         $qrHash = is_string($validated['qr_hash']) ? $validated['qr_hash'] : '';
@@ -88,6 +109,41 @@ class PublicCallController extends Controller
             }
 
             $targetDoorbell = $unit;
+        }
+
+        // 0. Resolver identidad híbrida y verificar bloqueo ANTES de subir snapshot o disparar FCM/Reverb/TURN
+        $visitorIdentity = $this->blockingService->resolveVisitorIdentity($request, $validated);
+        $visitorCookie = $this->blockingService->makeVisitorCookie($request, $visitorIdentity['caller_id']);
+
+        $parentDoorbell = $qrDoorbell->isCondominium()
+            ? $qrDoorbell
+            : $targetDoorbell->parentDoorbell;
+
+        $blockEvaluation = $this->blockingService->evaluateIncomingCall(
+            targetDoorbell: $targetDoorbell,
+            parentDoorbell: $parentDoorbell,
+            callerId: $visitorIdentity['caller_id'],
+            fingerprintHash: $visitorIdentity['fingerprint_hash'],
+            ipSubnetHash: $visitorIdentity['ip_subnet_hash'],
+        );
+
+        if ($blockEvaluation['blocked']) {
+            return response()->json([
+                'message' => $blockEvaluation['message'] ?? $this->blockingService->defaultBlockedMessage(),
+                'error' => 'visitor_blocked',
+            ], 403)->withCookie($visitorCookie);
+        }
+
+        if ($blockEvaluation['rate_limited']) {
+            $retryAfter = $blockEvaluation['retry_after'] ?? 60;
+
+            return response()->json([
+                'message' => $blockEvaluation['message'] ?? 'Se superó el límite de intentos permitidos desde esta red.',
+                'error' => 'visitor_rate_limited',
+                'retry_after' => $retryAfter,
+            ], 429)
+                ->header('Retry-After', (string) $retryAfter)
+                ->withCookie($visitorCookie);
         }
 
         // 1. Verificar modo pausa -> 423 Locked
@@ -137,6 +193,11 @@ class PublicCallController extends Controller
         $call = CallLog::query()->create([
             'uuid' => $callUuid,
             'doorbell_id' => $targetDoorbell->id,
+            'visitor_device_id' => $visitorIdentity['caller_id'],
+            'visitor_fingerprint' => $visitorIdentity['fingerprint_hash'],
+            'caller_label' => $visitorIdentity['caller_label'],
+            'visitor_ip_hash' => $visitorIdentity['ip_hash'],
+            'visitor_ip_subnet_hash' => $visitorIdentity['ip_subnet_hash'],
             'status' => CallLog::STATUS_RINGING,
             'snapshot_path' => $snapshotPath,
             'started_at' => now(),
@@ -161,6 +222,9 @@ class PublicCallController extends Controller
                 'doorbell_uuid' => $targetDoorbell->uuid,
                 'doorbell_name' => $targetDoorbell->name,
                 'unit_label' => $targetDoorbell->unit_label,
+                'caller_id' => $visitorIdentity['caller_id'],
+                'caller_label' => $visitorIdentity['caller_label'],
+                'visitor_fingerprint' => $visitorIdentity['fingerprint_hash'],
                 'snapshot_url' => $snapshotUrl,
                 'geofence_verified' => $geofenceVerified,
                 'distance_meters' => $geoResult['distance_meters'],
@@ -173,6 +237,9 @@ class PublicCallController extends Controller
                 'doorbell_uuid' => $targetDoorbell->uuid,
                 'doorbell_name' => $targetDoorbell->name,
                 'unit_label' => (string) ($targetDoorbell->unit_label ?? ''),
+                'caller_id' => $visitorIdentity['caller_id'],
+                'caller_label' => $visitorIdentity['caller_label'],
+                'visitor_fingerprint' => (string) ($visitorIdentity['fingerprint_hash'] ?? ''),
                 'snapshot_url' => (string) ($snapshotUrl ?? ''),
                 'geofence_verified' => $geofenceVerified ? 'true' : 'false',
                 'distance_meters' => $distanceMeters,
@@ -183,10 +250,12 @@ class PublicCallController extends Controller
         return response()->json([
             'call_uuid' => $call->uuid,
             'visitor_token' => $visitorToken,
+            'visitor_device_id' => $visitorIdentity['caller_id'],
+            'caller_id' => $visitorIdentity['caller_id'],
             'ice_servers' => $iceServers,
             'doorbell_name' => $targetDoorbell->name,
             'unit_label' => $targetDoorbell->unit_label,
-        ], 201);
+        ], 201)->withCookie($visitorCookie);
     }
 
     /**

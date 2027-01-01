@@ -226,6 +226,8 @@
                 apiBase: @json(url('/api/v1/public')),
                 broadcastAuthUrl: @json(url('/broadcasting/auth')),
                 reverb: @json($reverbConfig),
+                serverVisitorId: @json($visitorDeviceId),
+                visitorCookieName: @json($visitorCookieName),
             };
 
             const els = {
@@ -261,6 +263,241 @@
             let offerSendTimer = null;
             let offerRetryTimer = null;
             let offerRetryCount = 0;
+
+            // ── Identificación híbrida persistente (localStorage + Cookie + IndexedDB + Fingerprint) ──
+            const VISITOR_STORAGE_KEY = 'ringcode_visitor_device_id';
+            const VISITOR_IDB_NAME = 'ringcode_visitor_db';
+            const VISITOR_IDB_STORE = 'identity';
+            const VISITOR_IDB_KEY = 'visitor_device_id';
+
+            const sanitizeVisitorId = (value) => {
+                if (typeof value !== 'string') return null;
+                const clean = value.trim();
+                return /^[A-Za-z0-9._:-]{6,128}$/.test(clean) ? clean : null;
+            };
+
+            const readVisitorCookie = () => {
+                try {
+                    const nameEq = `${encodeURIComponent(CONFIG.visitorCookieName)}=`;
+                    const parts = document.cookie ? document.cookie.split(';') : [];
+                    for (const rawPart of parts) {
+                        const part = rawPart.trim();
+                        if (part.startsWith(nameEq)) {
+                            return sanitizeVisitorId(decodeURIComponent(part.slice(nameEq.length)));
+                        }
+                    }
+                } catch (_) {}
+                return null;
+            };
+
+            const writeVisitorCookie = (id) => {
+                try {
+                    const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+                    document.cookie = `${encodeURIComponent(CONFIG.visitorCookieName)}=${encodeURIComponent(id)}; max-age=31536000; path=/; SameSite=Lax${secureAttr}`;
+                } catch (_) {}
+            };
+
+            const readLocalStorageId = () => {
+                try {
+                    return sanitizeVisitorId(window.localStorage.getItem(VISITOR_STORAGE_KEY));
+                } catch (_) {
+                    return null;
+                }
+            };
+
+            const writeLocalStorageId = (id) => {
+                try {
+                    window.localStorage.setItem(VISITOR_STORAGE_KEY, id);
+                } catch (_) {}
+            };
+
+            const openIdentityDb = () => new Promise((resolve) => {
+                if (!window.indexedDB) {
+                    resolve(null);
+                    return;
+                }
+                try {
+                    const req = window.indexedDB.open(VISITOR_IDB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(VISITOR_IDB_STORE)) {
+                            db.createObjectStore(VISITOR_IDB_STORE);
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => resolve(null);
+                } catch (_) {
+                    resolve(null);
+                }
+            });
+
+            const readIndexedDbId = async () => {
+                const db = await openIdentityDb();
+                if (!db) return null;
+                return new Promise((resolve) => {
+                    try {
+                        const tx = db.transaction(VISITOR_IDB_STORE, 'readonly');
+                        const getReq = tx.objectStore(VISITOR_IDB_STORE).get(VISITOR_IDB_KEY);
+                        getReq.onsuccess = () => {
+                            db.close();
+                            resolve(sanitizeVisitorId(typeof getReq.result === 'string' ? getReq.result : null));
+                        };
+                        getReq.onerror = () => {
+                            db.close();
+                            resolve(null);
+                        };
+                    } catch (_) {
+                        db.close();
+                        resolve(null);
+                    }
+                });
+            };
+
+            const writeIndexedDbId = async (id) => {
+                const db = await openIdentityDb();
+                if (!db) return;
+                return new Promise((resolve) => {
+                    try {
+                        const tx = db.transaction(VISITOR_IDB_STORE, 'readwrite');
+                        tx.objectStore(VISITOR_IDB_STORE).put(id, VISITOR_IDB_KEY);
+                        tx.oncomplete = () => { db.close(); resolve(); };
+                        tx.onerror = () => { db.close(); resolve(); };
+                    } catch (_) {
+                        db.close();
+                        resolve();
+                    }
+                });
+            };
+
+            const persistVisitorId = async (id) => {
+                const clean = sanitizeVisitorId(id);
+                if (!clean) return;
+                writeLocalStorageId(clean);
+                writeVisitorCookie(clean);
+                await writeIndexedDbId(clean);
+            };
+
+            const generateFallbackUuid = () => {
+                if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                    return window.crypto.randomUUID();
+                }
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                    const r = Math.floor(Math.random() * 16);
+                    const v = c === 'x' ? r : ((r & 0x3) | 0x8);
+                    return v.toString(16);
+                });
+            };
+
+            const resolvePersistentVisitorId = async () => {
+                const [idbId, lsId, cookieId] = await Promise.all([
+                    readIndexedDbId(),
+                    Promise.resolve(readLocalStorageId()),
+                    Promise.resolve(readVisitorCookie()),
+                ]);
+                const chosen = idbId || lsId || cookieId || sanitizeVisitorId(CONFIG.serverVisitorId) || generateFallbackUuid();
+                await persistVisitorId(chosen);
+                return chosen;
+            };
+
+            const computeCanvasSignal = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = 240;
+                    c.height = 60;
+                    const ctx = c.getContext('2d');
+                    if (!ctx) return 'no-canvas';
+                    ctx.textBaseline = 'top';
+                    ctx.font = '14px Arial, sans-serif';
+                    ctx.fillStyle = '#1d4ed8';
+                    ctx.fillRect(10, 8, 120, 24);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillText('RingCode-FP-2026!', 14, 14);
+                    ctx.strokeStyle = '#16a34a';
+                    ctx.beginPath();
+                    ctx.arc(180, 30, 18, 0, Math.PI * 2);
+                    ctx.stroke();
+                    return c.toDataURL();
+                } catch (_) {
+                    return 'canvas-err';
+                }
+            };
+
+            const computeWebGlSignal = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+                    if (!gl) return 'no-webgl';
+                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    if (!ext) return String(gl.getParameter(gl.VERSION) || 'webgl');
+                    const vendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || '';
+                    const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '';
+                    return `${vendor}|${renderer}`;
+                } catch (_) {
+                    return 'webgl-err';
+                }
+            };
+
+            const sha256Hex = async (text) => {
+                if (window.crypto && window.crypto.subtle && typeof window.TextEncoder !== 'undefined') {
+                    try {
+                        const bytes = new TextEncoder().encode(text);
+                        const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+                        return Array.from(new Uint8Array(digest))
+                            .map((b) => b.toString(16).padStart(2, '0'))
+                            .join('');
+                    } catch (_) {}
+                }
+                // Fallback determinista de 64 hex chars en contextos HTTP no seguros
+                let h1 = 0xdeadbeef ^ text.length;
+                let h2 = 0x41c6ce57 ^ text.length;
+                for (let i = 0; i < text.length; i++) {
+                    const ch = text.charCodeAt(i);
+                    h1 = Math.imul(h1 ^ ch, 2654435761);
+                    h2 = Math.imul(h2 ^ ch, 1597334677);
+                }
+                h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+                h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+                const part = (n) => (n >>> 0).toString(16).padStart(8, '0');
+                return `${part(h1)}${part(h2)}${part(h1 ^ h2)}${part(h1 + h2)}`;
+            };
+
+            const computeBrowserFingerprint = async () => {
+                const tz = (() => {
+                    try {
+                        return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                    } catch (_) {
+                        return '';
+                    }
+                })();
+                const platform = (navigator.userAgentData && navigator.userAgentData.platform)
+                    ? navigator.userAgentData.platform
+                    : (navigator.platform || '');
+                const signals = [
+                    navigator.userAgent || '',
+                    platform,
+                    navigator.language || '',
+                    Array.isArray(navigator.languages) ? navigator.languages.join(',') : '',
+                    tz,
+                    String(new Date().getTimezoneOffset()),
+                    `${window.screen ? window.screen.width : 0}x${window.screen ? window.screen.height : 0}x${window.screen ? window.screen.colorDepth : 0}`,
+                    String(window.devicePixelRatio || 1),
+                    String(navigator.hardwareConcurrency || ''),
+                    String(navigator.deviceMemory || ''),
+                    String(navigator.maxTouchPoints || 0),
+                    computeCanvasSignal(),
+                    computeWebGlSignal(),
+                ].join('||');
+
+                return sha256Hex(signals);
+            };
+
+            const visitorIdentityPromise = (async () => {
+                const [visitorDeviceId, visitorFingerprint] = await Promise.all([
+                    resolvePersistentVisitorId(),
+                    computeBrowserFingerprint(),
+                ]);
+                return { visitorDeviceId, visitorFingerprint };
+            })();
 
             if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
                 els.httpsWarning.classList.remove('hidden');
@@ -560,8 +797,15 @@
                     const snapshotBlob = await captureSnapshotBlob();
 
                     setStatus('Timbrando al residente...');
+                    const visitorIdentity = await visitorIdentityPromise;
                     const formData = new FormData();
                     formData.append('qr_hash', CONFIG.qrHash);
+                    if (visitorIdentity.visitorDeviceId) {
+                        formData.append('visitor_device_id', visitorIdentity.visitorDeviceId);
+                    }
+                    if (visitorIdentity.visitorFingerprint) {
+                        formData.append('visitor_fingerprint', visitorIdentity.visitorFingerprint);
+                    }
                     if (els.unitSelect && els.unitSelect.value) {
                         formData.append('unit_uuid', els.unitSelect.value);
                     }
@@ -573,13 +817,24 @@
                         formData.append('snapshot', snapshotBlob, 'visitor.jpg');
                     }
 
+                    const reqHeaders = { 'Accept': 'application/json' };
+                    if (visitorIdentity.visitorDeviceId) {
+                        reqHeaders['X-Visitor-Device-Id'] = visitorIdentity.visitorDeviceId;
+                    }
+                    if (visitorIdentity.visitorFingerprint) {
+                        reqHeaders['X-Visitor-Fingerprint'] = visitorIdentity.visitorFingerprint;
+                    }
+
                     const res = await fetch(`${CONFIG.apiBase}/calls/initiate`, {
                         method: 'POST',
-                        headers: { 'Accept': 'application/json' },
+                        headers: reqHeaders,
                         body: formData,
                     });
 
                     const json = await res.json();
+                    if (json && typeof json.visitor_device_id === 'string') {
+                        persistVisitorId(json.visitor_device_id);
+                    }
                     if (!res.ok) {
                         cleanup('No se pudo iniciar la llamada.');
                         showError(json.message || 'Error al iniciar la llamada.');

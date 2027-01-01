@@ -11,10 +11,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use RingCode\Models\CallLog;
 use RingCode\Models\Doorbell;
+use RingCode\Services\VisitorBlockingService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CallWebController extends Controller
 {
+    public function __construct(
+        private readonly VisitorBlockingService $blockingService,
+    ) {}
     public function index(Request $request): View
     {
         /** @var Usuario $user */
@@ -58,9 +62,14 @@ class CallWebController extends Controller
 
         $calls = $query->orderByDesc('started_at')->paginate(15)->withQueryString();
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, CallLog> $pageCalls */
+        $pageCalls = $calls->getCollection();
+        $blockedCallIds = $this->blockingService->blockedCallLogIdMap($pageCalls, $user);
+
         return view('ringcode::admin.calls.index', [
             'pageTitle' => 'Bitácora de Llamadas — Ring Code',
             'calls' => $calls,
+            'blockedCallIds' => $blockedCallIds,
             'doorbells' => $doorbells,
             'selectedDoorbellUuid' => $selectedDoorbellUuid,
             'selectedStatus' => $selectedStatus,

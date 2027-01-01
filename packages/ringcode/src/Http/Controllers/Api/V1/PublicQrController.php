@@ -6,20 +6,23 @@ namespace RingCode\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use RingCode\Models\Doorbell;
 use RingCode\Services\GeofenceService;
+use RingCode\Services\VisitorBlockingService;
 
 class PublicQrController extends Controller
 {
     public function __construct(
         private readonly GeofenceService $geofenceService,
+        private readonly VisitorBlockingService $blockingService,
     ) {}
 
     /**
      * GET /api/v1/public/qr/{qr_hash}
      * Resuelve información pública del QR sin exponer datos personales.
      */
-    public function show(string $qrHash): JsonResponse
+    public function show(Request $request, string $qrHash): JsonResponse
     {
         $doorbell = Doorbell::query()
             ->with(['parentDoorbell', 'units'])
@@ -27,6 +30,8 @@ class PublicQrController extends Controller
             ->firstOrFail();
 
         $effectiveGeo = $this->geofenceService->resolveEffectiveDoorbell($doorbell);
+        $resolvedVisitor = $this->blockingService->resolveOrCreateVisitorDeviceId($request);
+        $visitorCookie = $this->blockingService->makeVisitorCookie($request, $resolvedVisitor['visitor_device_id']);
 
         $data = [
             'qr_hash' => $doorbell->qr_hash,
@@ -34,6 +39,7 @@ class PublicQrController extends Controller
             'type' => $doorbell->type,
             'asset_category' => $doorbell->asset_category,
             'unit_label' => $doorbell->unit_label,
+            'visitor_device_id' => $resolvedVisitor['visitor_device_id'],
             'is_paused' => $doorbell->isPaused(),
             'pause_message' => $doorbell->activePauseMessage(),
             'paused_until' => $doorbell->isPaused() ? $doorbell->paused_until?->toIso8601String() : null,
@@ -51,6 +57,6 @@ class PublicQrController extends Controller
             ])->values()->all();
         }
 
-        return response()->json($data, 200);
+        return response()->json($data, 200)->withCookie($visitorCookie);
     }
 }
