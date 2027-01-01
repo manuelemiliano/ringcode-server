@@ -38,6 +38,12 @@ class OrganigramaController extends Controller
 
     public function index(Request $request): View
     {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+        $canViewGeneral = $actor->can('organigrama.view');
+        $canViewMiEstructura = $actor->can('organigrama.mi_estructura.view');
+        abort_unless($canViewGeneral || $canViewMiEstructura, 403);
+
         $versiones = OrganigramaVersion::query()
             ->with('emisor')
             ->orderByRaw("CASE estado WHEN 'borrador' THEN 0 WHEN 'definitiva' THEN 1 ELSE 2 END")
@@ -59,8 +65,6 @@ class OrganigramaController extends Controller
         $ssoOrganigramaSync = $this->organigramaService->esGestionadoPorSso();
 
         if (! $versionActual instanceof OrganigramaVersion && ! $ssoOrganigramaSync) {
-            /** @var Usuario|null $actor */
-            $actor = $request->user();
             $versionActual = $this->organigramaService->obtenerOCrearBorradorActivo($actor);
             $versiones = OrganigramaVersion::query()->with('emisor')->orderByDesc('id')->get();
         }
@@ -80,8 +84,12 @@ class OrganigramaController extends Controller
             ->limit(15)
             ->get();
 
+        $areasAsignadas = $this->organigramaService->obtenerAreasDeUsuario($actor->id);
+        $areasVisiblesIds = $this->organigramaService->obtenerAreasVisiblesParaUsuario($actor);
+        $defaultScope = $canViewGeneral ? 'completo' : 'mi_estructura';
+
         return view('admin.organigrama.index', [
-            'pageTitle' => 'Organigrama',
+            'pageTitle' => 'Estructura',
             'versiones' => $versiones,
             'versionActual' => $versionActual,
             'borradorActivo' => $borradorActivo,
@@ -95,11 +103,30 @@ class OrganigramaController extends Controller
             'usuarios' => $usuarios,
             'areasDisponibles' => $areasDisponibles,
             'ultimasAuditorias' => $ultimasAuditorias,
+            'areasAsignadas' => $areasAsignadas,
+            'totalAreasVisibles' => count($areasVisiblesIds),
+            'defaultScope' => $defaultScope,
+            'canViewGeneral' => $canViewGeneral,
+            'canViewMiEstructura' => $canViewMiEstructura,
         ]);
     }
 
     public function treeData(Request $request): JsonResponse
     {
+        /** @var Usuario $actor */
+        $actor = $request->user();
+        $canViewGeneral = $actor->can('organigrama.view');
+        $canViewMiEstructura = $actor->can('organigrama.mi_estructura.view');
+        abort_unless($canViewGeneral || $canViewMiEstructura, 403);
+
+        $alcance = $request->string('alcance')->toString() === 'mi_estructura'
+            ? 'mi_estructura'
+            : 'completo';
+
+        if (! $canViewGeneral) {
+            $alcance = 'mi_estructura';
+        }
+
         $versionId = $request->integer('version_id') ?: null;
         $dependenciaId = $request->integer('dependencia_id') ?: null;
 
@@ -112,11 +139,60 @@ class OrganigramaController extends Controller
             return response()->json([
                 'version' => null,
                 'nodos' => [],
+                'alcance' => $alcance,
+                'areas_propias_ids' => [],
+                'total_unidades' => 0,
                 'requiere_password' => $this->organigramaService->requierePasswordParaModificar(),
             ]);
         }
 
         $nodos = $this->organigramaService->obtenerNodosPlanosParaDiagrama($version, $dependenciaId);
+        $areasVisibles = $this->organigramaService->obtenerAreasVisiblesParaUsuario($actor, $version->id);
+
+        $titularidadesPropias = OrganigramaAsignacion::query()
+            ->where('organigrama_version_id', $version->id)
+            ->where('usuario_id', $actor->id)
+            ->where('es_titular', true)
+            ->where('activo', true)
+            ->pluck('area_id')
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
+            ->all();
+
+        $enriquecerNodos = static function (array $items) use ($titularidadesPropias): array {
+            return array_map(static function (array $nodo) use ($titularidadesPropias): array {
+                $areaId = is_int($nodo['area_id'] ?? null) ? $nodo['area_id'] : 0;
+                $totalAsig = is_int($nodo['total_asignaciones'] ?? null) ? $nodo['total_asignaciones'] : 0;
+                $tieneTitular = ! empty($nodo['titular']);
+                $nodo['es_mi_titularidad'] = in_array($areaId, $titularidadesPropias, true);
+                $nodo['total_adscritos'] = max(0, $totalAsig - ($tieneTitular ? 1 : 0));
+
+                return $nodo;
+            }, $items);
+        };
+
+        if ($alcance === 'mi_estructura') {
+            if ($areasVisibles === []) {
+                $nodos = [];
+            } else {
+                $nodos = array_values(array_map(
+                    static function (array $nodo) use ($areasVisibles): array {
+                        $padreId = is_int($nodo['area_padre_id'] ?? null) ? $nodo['area_padre_id'] : null;
+                        if ($padreId !== null && ! in_array($padreId, $areasVisibles, true)) {
+                            $nodo['area_padre_id'] = null;
+                            $nodo['parentId'] = null;
+                        }
+
+                        return $nodo;
+                    },
+                    array_filter(
+                        $nodos,
+                        static fn (array $nodo): bool => is_int($nodo['area_id'] ?? null) && in_array($nodo['area_id'], $areasVisibles, true)
+                    )
+                ));
+            }
+        }
+
+        $nodos = $enriquecerNodos($nodos);
 
         return response()->json([
             'version' => [
@@ -136,6 +212,9 @@ class OrganigramaController extends Controller
                     : null,
             ],
             'nodos' => $nodos,
+            'alcance' => $alcance,
+            'areas_propias_ids' => $areasVisibles,
+            'total_unidades' => count($nodos),
             'requiere_password' => $this->organigramaService->requierePasswordParaModificar(),
             'asignaciones_en_vivo' => $this->organigramaService->asignacionesEnVivoHabilitadas(),
         ]);

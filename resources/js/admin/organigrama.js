@@ -54,6 +54,7 @@ const initOrganigramaDiagram = () => {
     const scopeSwitchEl = document.getElementById('org_scope_switch');
     const scopeCountBadgeEl = document.getElementById('org_scope_count_badge');
     const scopeFooterLabelEl = document.getElementById('org_scope_footer_label');
+    const miAdscripcionFooterEl = document.getElementById('org_mi_adscripcion_footer');
     const btnEmptyVerCompleto = document.getElementById('btn_org_empty_ver_completo');
 
     let chart = null;
@@ -62,7 +63,7 @@ const initOrganigramaDiagram = () => {
     let isCompact = false;
     let showDepFrames = true;
     let currentLayout = 'top';
-    let currentScope = 'mi_estructura';
+    let currentScope = configEl.dataset.defaultScope === 'completo' ? 'completo' : 'mi_estructura';
     let areasPropiasSet = new Set();
 
     const PASTEL_PALETTE_LIGHT = [
@@ -946,10 +947,14 @@ const initOrganigramaDiagram = () => {
             }
         }
 
+        if (miAdscripcionFooterEl) {
+            miAdscripcionFooterEl.classList.toggle('hidden', currentScope !== 'mi_estructura');
+        }
+
         if (scopeFooterLabelEl) {
             scopeFooterLabelEl.textContent = currentScope === 'completo'
-                ? 'Solo lectura · Estructura organizacional pública completa'
-                : 'Solo lectura · Encapsulado a tu alcance jerárquico';
+                ? 'Estructura organizacional general'
+                : 'Encapsulado a tu alcance jerárquico';
         }
 
         if (searchInput) {

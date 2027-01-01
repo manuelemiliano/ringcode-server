@@ -462,12 +462,10 @@ Route::middleware(['auth', 'no-cache', 'auditar', 'check.session', 'password.for
 
     // ORGANIGRAMA INSTITUCIONAL, ÁREAS, PUESTOS Y ADSCRIPCIÓN DE USUARIOS
     Route::prefix('organigrama')->name('admin.organigrama.')->group(function () {
-        // 1. Organigrama institucional (diagrama d3-org-chart + versionado + actas)
+        // 1. Estructura / Organigrama institucional (diagrama d3-org-chart + versionado + actas + mi estructura)
         Route::get('/', [OrganigramaController::class, 'index'])
-            ->middleware('can:organigrama.view')
             ->name('index');
         Route::get('/api/arbol', [OrganigramaController::class, 'treeData'])
-            ->middleware('can:organigrama.view')
             ->name('tree');
         Route::get('/api/auditoria', [OrganigramaController::class, 'auditoria'])
             ->middleware('can:organigrama.view')
