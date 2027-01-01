@@ -28,6 +28,13 @@
             'bullet'        => true,
             'submenu_wrap'  => 'gap-1 relative before:absolute before:start-[32px] ps-[22px] before:top-0 before:bottom-0 before:border-s before:border-border',
         ],
+        3 => [
+            'link_gap'      => 'gap-[5px]',
+            'link_padding'  => 'py-[8px]',
+            'font'          => 'text-2sm font-normal',
+            'bullet'        => true,
+            'submenu_wrap'  => 'gap-1 relative before:absolute before:start-[18px] ps-[14px] before:top-0 before:bottom-0 before:border-s before:border-border',
+        ],
         default => [
             'link_gap'      => 'gap-[5px]',
             'link_padding'  => 'py-[8px]',

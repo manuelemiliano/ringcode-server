@@ -43,14 +43,9 @@ class Sidebar extends Component
     {
         $organigramaSubmenu = [
             [
-                'title' => 'Organigrama',
+                'title' => 'Estructura',
                 'route' => 'admin.organigrama.index',
-                'permission' => 'organigrama.view',
-            ],
-            [
-                'title' => 'Mi organigrama',
-                'route' => 'admin.organigrama.mi_estructura',
-                'permission' => 'organigrama.mi_estructura.view',
+                'any_permission' => ['organigrama.view', 'organigrama.mi_estructura.view'],
             ],
             [
                 'title' => 'Dependencias',
@@ -81,6 +76,14 @@ class Sidebar extends Component
                 'permission' => 'organigrama.edit',
             ];
         }
+
+        $organigramaPermissions = [
+            'organigrama.view',
+            'organigrama.mi_estructura.view',
+            'organigrama.edit',
+            'organigrama.emit',
+            'organigrama.areas.manage',
+        ];
 
         return [
             // SECCIÓN: FRAMEWORK
@@ -136,6 +139,7 @@ class Sidebar extends Component
                     'admin.catalogos',
                     'admin.backups',
                     'admin.firma-electronica',
+                    'admin.organigrama',
                 ],
                 // Lista de permisos: Si el usuario tiene ALGUNO de estos, ve el padre
                 'any_permission' => [
@@ -144,13 +148,14 @@ class Sidebar extends Component
                     'audit.view', 'audit.policies.manage', 'audit.retention.manage',
                     'catalogos.view', 'system.errors', 'architecture.view', 'backup.view',
                     'firma_electronica.config.view', 'firma_electronica.registros.view',
+                    ...$organigramaPermissions,
                 ],
                 'submenu' => [
                     // SUB-NIVEL: ROLES Y PERMISOS (Nivel 3)
                     [
                         'title' => 'Roles & Permisos',
-                        'active_prefixes' => ['admin.roles', 'admin.permissions'],
-                        'any_permission' => ['roles.view', 'permissions.view'],
+                        'active_prefixes' => ['admin.roles', 'admin.permissions', 'admin.organigrama'],
+                        'any_permission' => ['roles.view', 'permissions.view', ...$organigramaPermissions],
                         'submenu' => [
                             [
                                 'title' => 'Roles',
@@ -161,6 +166,12 @@ class Sidebar extends Component
                                 'title' => 'Permisos',
                                 'route' => 'admin.permissions.index',
                                 'permission' => 'permissions.view',
+                            ],
+                            [
+                                'title' => 'Organigrama',
+                                'active_prefixes' => ['admin.organigrama'],
+                                'any_permission' => $organigramaPermissions,
+                                'submenu' => $organigramaSubmenu,
                             ],
                         ]
                     ],
@@ -234,21 +245,6 @@ class Sidebar extends Component
                     ['title' => 'Logotipos', 'route' => 'admin.parametrizacion.logos.index', 'permission' => 'parametrizacion.view'],
                     ['title' => 'Imagen de login', 'route' => 'admin.parametrizacion.login-cover.index', 'permission' => 'parametrizacion.view'],
                 ]
-            ],
-
-            // SECCIÓN: ORGANIGRAMA
-            [
-                'title' => 'Organigrama',
-                'icon' => 'ki-abstract-26',
-                'active_prefixes' => ['admin.organigrama'],
-                'any_permission' => [
-                    'organigrama.view',
-                    'organigrama.mi_estructura.view',
-                    'organigrama.edit',
-                    'organigrama.emit',
-                    'organigrama.areas.manage',
-                ],
-                'submenu' => $organigramaSubmenu,
             ],
         ];
     }

@@ -57,7 +57,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4 pb-6">
         <div class="flex flex-col gap-1">
             <h1 class="text-xl font-semibold leading-none text-mono">
-                Organigrama
+                Estructura
             </h1>
             <p class="text-sm text-secondary-foreground">
                 Fuente única de verdad jerárquica, versionada y auditable de la estructura organizacional.
@@ -118,6 +118,26 @@
     <div id="organigrama_stage" class="kt-card">
         <div class="kt-card-header flex-wrap gap-3 py-4">
             <div class="flex flex-wrap items-center gap-2.5">
+                {{-- Switch: Mi estructura vs Organigrama general --}}
+                <div id="org_scope_switch" class="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="Alcance de visualización">
+                    <button type="button"
+                            data-org-scope="mi_estructura"
+                            class="kt-btn kt-btn-sm {{ $defaultScope === 'mi_estructura' ? 'kt-btn-primary' : 'kt-btn-ghost' }} rounded-md px-3"
+                            title="Ver únicamente mi área y estructura dependiente">
+                        <i class="ki-filled ki-user-tick"></i>
+                        Mi estructura
+                    </button>
+                    @if($canViewGeneral)
+                        <button type="button"
+                                data-org-scope="completo"
+                                class="kt-btn kt-btn-sm {{ $defaultScope === 'completo' ? 'kt-btn-primary' : 'kt-btn-ghost' }} rounded-md px-3"
+                                title="Ver el organigrama general completo">
+                            <i class="ki-filled ki-abstract-26"></i>
+                            Organigrama general
+                        </button>
+                    @endif
+                </div>
+
                 {{-- Selector de Versión --}}
                 <div class="min-w-[230px]">
                     <select id="org_version_select" class="kt-select" data-kt-select="true" data-kt-select-placeholder="Seleccionar versión">
@@ -238,11 +258,25 @@
                     </span>
                     <span class="inline-flex items-center gap-1.5">
                         <span class="w-3 h-0.5 bg-slate-400"></span>
-                        Soporte automático de saltos de nivel jerárquico
+                        <span id="org_scope_footer_label">Soporte automático de saltos de nivel jerárquico</span>
                     </span>
                 </div>
                 <div id="org_dep_legend" class="flex flex-wrap items-center gap-2"></div>
             </div>
+
+            @if($areasAsignadas->isNotEmpty())
+                <div id="org_mi_adscripcion_footer"
+                     class="mt-3 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center gap-2 {{ $defaultScope === 'mi_estructura' ? '' : 'hidden' }}"
+                     style="background-color: #e0f2fe; border: 1px solid #7dd3fc; color: #0c4a6e;">
+                    <i class="ki-filled ki-user-tick text-base"></i>
+                    <span><strong>Tu adscripción vigente:</strong></span>
+                    @foreach($areasAsignadas as $asig)
+                        <span class="kt-badge kt-badge-sm" style="background-color: #ffffff; color: #0c4a6e; border: 1px solid #7dd3fc;">
+                            {{ $asig['area_nombre'] }} · {{ $asig['puesto_nombre'] }} ({{ $asig['es_titular'] ? 'Titular' : 'Adscrito' }})
+                        </span>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         @if(empty($ssoOrganigramaSync))
@@ -595,11 +629,15 @@
 <div id="organigrama-config"
      data-tree-url="{{ route('admin.organigrama.tree') }}"
      data-export-md-url="{{ route('admin.organigrama.export.md') }}"
+     data-mi-equipo-url="{{ url('/organigrama/mi-organigrama/equipo') }}"
+     data-delegaciones-store-url="{{ route('admin.organigrama.delegaciones.store') }}"
+     data-delegaciones-destroy-url="{{ url('/organigrama/mi-organigrama/delegaciones') }}"
      data-save-node-url="{{ route('admin.organigrama.nodos.save') }}"
      data-destroy-node-url="{{ route('admin.organigrama.nodos.destroy', 0) }}"
      data-emit-url="{{ route('admin.organigrama.emitir') }}"
      data-create-draft-url="{{ route('admin.organigrama.borrador.create') }}"
      data-csrf="{{ csrf_token() }}"
+     data-default-scope="{{ $defaultScope }}"
      data-read-only="{{ !empty($ssoOrganigramaSync) ? '1' : '0' }}"
      data-can-edit="{{ empty($ssoOrganigramaSync) && auth()->user()?->can('organigrama.edit') ? '1' : '0' }}"
      data-asignaciones-en-vivo="{{ empty($ssoOrganigramaSync) && $asignacionesEnVivo ? '1' : '0' }}"
