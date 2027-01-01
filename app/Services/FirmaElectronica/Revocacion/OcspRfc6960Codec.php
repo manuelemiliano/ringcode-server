@@ -346,6 +346,9 @@ class OcspRfc6960Codec
         return $clean === '' ? '0' : $clean;
     }
 
+    /**
+     * @param  int<0, 255>  $tag
+     */
     private function derWrap(int $tag, string $content): string
     {
         $len = strlen($content);
@@ -353,7 +356,7 @@ class OcspRfc6960Codec
             $lenBytes = chr($len);
         } else {
             $lenBin = ltrim(pack('N', $len), "\x00");
-            $lenBytes = chr(0x80 | strlen($lenBin)).$lenBin;
+            $lenBytes = chr((0x80 | strlen($lenBin)) & 0xff).$lenBin;
         }
 
         return chr($tag).$lenBytes.$content;

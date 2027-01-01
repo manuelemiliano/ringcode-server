@@ -556,6 +556,9 @@ class SsoClientController extends Controller
         return "\x02" . $this->derLength(strlen($value)) . $value;
     }
 
+    /**
+     * @param  int<0, max>  $length
+     */
     private function derLength(int $length): string
     {
         if ($length < 0x80) {
@@ -568,7 +571,7 @@ class SsoClientController extends Controller
             $length >>= 8;
         }
 
-        return chr(0x80 | strlen($bytes)) . $bytes;
+        return chr((0x80 | strlen($bytes)) & 0xff) . $bytes;
     }
 
 
