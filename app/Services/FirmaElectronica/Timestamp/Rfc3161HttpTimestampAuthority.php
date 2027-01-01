@@ -131,6 +131,9 @@ class Rfc3161HttpTimestampAuthority implements TimestampAuthority
         return "\x04".$this->derLength(strlen($content)).$content;
     }
 
+    /**
+     * @param  int<0, max>  $length
+     */
     private function derLength(int $length): string
     {
         if ($length < 128) {
@@ -139,6 +142,6 @@ class Rfc3161HttpTimestampAuthority implements TimestampAuthority
 
         $packed = ltrim(pack('N', $length), "\x00");
 
-        return chr(0x80 | strlen($packed)).$packed;
+        return chr((0x80 | strlen($packed)) & 0xff).$packed;
     }
 }
